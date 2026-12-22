@@ -1,0 +1,186 @@
+/**
+ * ステージの組み立て。
+ *
+ * 積み木を上から落とすように、横の位置だけを決めて順番に置く。
+ * 高さは、その下にある物の上にぴったり乗るように自動で決まるので、
+ * 重なりやすき間のない配置を簡単に書ける。家の中のたぬきは、屋根より先に置く。
+ */
+import type { MaterialId } from '../materials';
+import { TANUKI } from '../tanuki';
+import type { TanukiKind } from '../tanuki';
+import type { Piece, StageLayout, Terrain } from './types';
+
+/** 柱や梁の太さ。 */
+export const THICK = 0.5;
+
+/** 花火玉の半径。 */
+export const FIREWORK_RADIUS = 0.45;
+
+/** 鐘の大きさ。 */
+export const BELL = { w: 1.3, h: 1.6 } as const;
+
+/** 太鼓の大きさ。皮の面が上を向いているときの幅と高さ。 */
+export const DRUM = { w: 1.9, h: 1 } as const;
+
+/** 座っている物の、中心から底までの深さ（半径に対する割合）。 */
+export const SITTING_FLAT = 0.86;
+
+/** 置いた物が占める範囲。 */
+export interface Placed {
+  /** 何番目に置いたか。 */
+  readonly index: number;
+  readonly left: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly top: number;
+}
+
+/** 横に少し触れているだけの物には、乗っているとみなさない。 */
+const EDGE_TOLERANCE = 0.03;
+
+/** 積み木を順番に置いていく。 */
+export class StageBuilder {
+  private readonly pieces: Piece[] = [];
+  private readonly terrain: Terrain[] = [];
+  private readonly placed: Placed[] = [];
+  private readonly supports: { left: number; right: number; top: number; flat: boolean }[] = [];
+
+  /** 四角い積み木。 */
+  box(material: MaterialId, x: number, w: number, h: number): Placed {
+    const bottom = this.floor(x, w);
+    this.pieces.push({ type: 'box', material, x, y: bottom + h / 2, w, h });
+    return this.occupy(x, w, bottom, h, true);
+  }
+
+  /** 縦に長い柱。 */
+  post(material: MaterialId, x: number, h: number): Placed {
+    return this.box(material, x, THICK, h);
+  }
+
+  /** 横に長い梁。 */
+  beam(material: MaterialId, x: number, w: number): Placed {
+    return this.box(material, x, w, THICK);
+  }
+
+  /** 柱 2 本に梁を渡した門。中に置く物は、先に置いておく。 */
+  gate(material: MaterialId, x: number, w: number, h: number, beamMaterial: MaterialId = material): Placed {
+    this.post(material, x - w / 2 + THICK / 2, h);
+    this.post(material, x + w / 2 - THICK / 2, h);
+    return this.beam(beamMaterial, x, w);
+  }
+
+  /** 三角の屋根。この上には物を置けない。 */
+  roof(material: MaterialId, x: number, w: number, h: number): Placed {
+    const bottom = this.floor(x, w);
+    this.pieces.push({ type: 'roof', material, x, y: bottom + h / 2, w, h });
+    return this.occupy(x, w, bottom, h, false);
+  }
+
+  /** 玉。 */
+  ball(material: MaterialId, x: number, r: number): Placed {
+    // 丸い物は一点で支えられるので、中心の真下だけを見る
+    const bottom = this.floor(x, 0.2);
+    this.pieces.push({ type: 'ball', material, x, y: bottom + r, r });
+    return this.occupy(x, r * 2, bottom, r * 2, false);
+  }
+
+  /** まめだぬき。 */
+  tanuki(kind: TanukiKind, x: number): Placed {
+    const { radius } = TANUKI[kind];
+    const bottom = this.floor(x, radius);
+    this.pieces.push({ type: 'tanuki', kind, x, y: bottom + radius * SITTING_FLAT });
+    return this.occupy(x, radius * 2, bottom, radius * (1 + SITTING_FLAT), false);
+  }
+
+  /** 花火玉。 */
+  firework(x: number): Placed {
+    const bottom = this.floor(x, FIREWORK_RADIUS);
+    this.pieces.push({ type: 'firework', x, y: bottom + FIREWORK_RADIUS * SITTING_FLAT });
+    return this.occupy(x, FIREWORK_RADIUS * 2, bottom, FIREWORK_RADIUS * (1 + SITTING_FLAT), false);
+  }
+
+  /** 梁からひもで鐘をぶら下げる。 */
+  bell(beam: Placed, rope: number, x = (beam.left + beam.right) / 2): Placed {
+    const top = beam.bottom - rope;
+    this.pieces.push({ type: 'bell', x, y: top - BELL.h / 2, beam: beam.index, rope });
+    return this.occupy(x, BELL.w, top - BELL.h, BELL.h, false, false);
+  }
+
+  /**
+   * 太鼓。宙に浮いた台に固定されている。
+   * @param x 中心の横の位置
+   * @param y 中心の高さ
+   * @param angle 皮の面の傾き（ラジアン）。0 で真上を向く
+   */
+  drum(x: number, y: number, angle: number): Placed {
+    this.pieces.push({ type: 'drum', x, y, angle });
+    const w = Math.abs(Math.cos(angle)) * DRUM.w + Math.abs(Math.sin(angle)) * DRUM.h;
+    const h = Math.abs(Math.sin(angle)) * DRUM.w + Math.abs(Math.cos(angle)) * DRUM.h;
+    return this.occupy(x, w, y - h / 2, h, false, false);
+  }
+
+  /** 地面から立ち上がる石垣。 */
+  wall(x: number, w: number, top: number): void {
+    this.addTerrain('wall', x - w / 2, x + w / 2, 0, top);
+  }
+
+  /** 宙に浮いた棚。 */
+  shelf(x: number, w: number, top: number, h: number = THICK): void {
+    this.addTerrain('shelf', x - w / 2, x + w / 2, top - h, top);
+  }
+
+  /** 坂。左端の高さ leftTop から右端の高さ rightTop へ続く。上に積み木は置けない。 */
+  slope(left: number, right: number, leftTop: number, rightTop: number): void {
+    const points = [{ x: left, y: 0 }, { x: right, y: 0 }];
+    if (rightTop > 0) points.push({ x: right, y: rightTop });
+    if (leftTop > 0) points.push({ x: left, y: leftTop });
+    this.terrain.push({ look: 'slope', points });
+    this.supports.push({ left, right, top: Math.max(leftTop, rightTop), flat: false });
+  }
+
+  /** 組み立てを終える。 */
+  build(): StageLayout {
+    const rights = [...this.placed.map((p) => p.right), ...this.supports.map((s) => s.right)];
+    const tops = [...this.placed.map((p) => p.top), ...this.supports.map((s) => s.top)];
+    return {
+      pieces: this.pieces,
+      terrain: this.terrain,
+      right: Math.max(12, ...rights) + 1.6,
+      top: Math.max(0, ...tops),
+    };
+  }
+
+  /** 横の範囲に重なっている物のうち、いちばん高い上面。 */
+  private floor(x: number, w: number): number {
+    const left = x - w / 2 + EDGE_TOLERANCE;
+    const right = x + w / 2 - EDGE_TOLERANCE;
+    const under = this.supports.filter((s) => s.left < right && s.right > left);
+    const top = Math.max(0, ...under.map((s) => s.top));
+    if (under.some((s) => s.top === top && !s.flat)) {
+      throw new Error(`x=${x} の下は平らではないので、物を置けません`);
+    }
+    return top;
+  }
+
+  private addTerrain(look: 'wall' | 'shelf', left: number, right: number, bottom: number, top: number): void {
+    this.terrain.push({
+      look,
+      points: [{ x: left, y: bottom }, { x: right, y: bottom }, { x: right, y: top }, { x: left, y: top }],
+    });
+    this.supports.push({ left, right, top, flat: true });
+  }
+
+  private occupy(x: number, w: number, bottom: number, h: number, flat: boolean, supports = true): Placed {
+    const area: Placed = { index: this.pieces.length - 1, left: x - w / 2, right: x + w / 2, bottom, top: bottom + h };
+    this.placed.push(area);
+    if (supports) this.supports.push({ left: area.left, right: area.right, top: area.top, flat });
+    return area;
+  }
+}
+
+/** ステージの配置を組み立てる。 */
+export function buildStage(assemble: (b: StageBuilder) => void): StageLayout {
+  const builder = new StageBuilder();
+  assemble(builder);
+  return builder.build();
+}
