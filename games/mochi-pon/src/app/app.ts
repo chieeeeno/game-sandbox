@@ -3,15 +3,16 @@ import { GameAudio } from '../audio/audio';
 import * as sounds from '../audio/sounds';
 import { browserStorage, SaveStore } from '../core/storage';
 import { clamp } from '../core/math';
-import { findStage, worldOf } from '../game/stages/index';
+import { findStage, STAGES, worldOf } from '../game/stages/index';
 import type { StageId, WorldId } from '../game/stages/types';
-import { bakeMochi, bakeParticles, bakeStage, bakeTanuki, bakeWorld } from '../gfx/library';
+import { bakeMochi, bakeParticles, bakeStage, bakeTanuki, bakeWorld, isStale } from '../gfx/library';
 import type { Renderer } from '../gfx/renderer';
 import { TextureStore } from '../gfx/textures';
 import { TitleView } from '../gfx/titleView';
 import { h } from '../ui/dom';
 import { bookScreen, mapScreen, titleScreen } from '../ui/screens';
 import type { ScreenActions } from '../ui/screens';
+import { ENDING, OPENING, storyOverlay } from '../ui/story';
 import { Play } from './play';
 
 /** 画面に映している物。 */
@@ -29,6 +30,7 @@ export class App {
 
   private readonly actions: ScreenActions = {
     openTitle: () => void this.openTitle(),
+    start: () => this.start(),
     openMap: (world) => void this.openMap(world ?? worldOf(this.save.nextToPlay)),
     openBook: () => this.ui.replaceChildren(bookScreen(this.save, this.actions)),
     play: (id) => void this.startStage(id),
@@ -60,6 +62,24 @@ export class App {
     this.ui.replaceChildren(titleScreen(this.save, this.actions));
   }
 
+  /** 「あそぶ」を押した。初めてなら、お話を見せてからそのまま最初のステージへ進む。 */
+  private start(): void {
+    if (this.save.data.storySeen || Object.keys(this.save.data.best).length > 0) {
+      this.actions.openMap();
+      return;
+    }
+    this.ui.append(storyOverlay(OPENING(), 'しゅっぱつ！', this.actions.click, () => {
+      this.save.markStorySeen();
+      this.actions.play('1-1');
+    }));
+  }
+
+  /** 最後のステージをクリアしたあとのお話。 */
+  private async showEnding(): Promise<void> {
+    await this.openTitle();
+    this.ui.append(storyOverlay(ENDING(this.save.totalStars, STAGES.length * 3), 'おしまい', this.actions.click, () => this.actions.openTitle()));
+  }
+
   /** ステージ選択を開く。 */
   async openMap(world: WorldId): Promise<void> {
     if (!(await this.showScenery(world, false))) return;
@@ -72,9 +92,10 @@ export class App {
     const stage = findStage(id);
     if (!(await this.prepare(() => bakeStage(this.store, stage)))) return null;
     this.closeScene();
+    this.store.release((key) => isStale(key, worldOf(id), id));
     const play = new Play(stage, {
       renderer: this.renderer, store: this.store, audio: this.audio, save: this.save, surface: this.canvas, ui: this.ui, actions: this.actions,
-      finish: () => void this.openTitle(),
+      finish: () => void this.showEnding(),
     });
     this.scene = { kind: 'play', play };
     this.renderer.root.addChild(play.view.root);
@@ -98,6 +119,7 @@ export class App {
     ]));
     if (!ready) return false;
     this.closeScene();
+    this.store.release((key) => isStale(key, world, null));
     const view = new TitleView(this.store, world, cast);
     this.scene = { kind: 'title', view, world, cast };
     this.renderer.root.addChild(view.root);

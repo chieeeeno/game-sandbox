@@ -69,7 +69,7 @@ export class TitleView {
       // ときどき地面の下から顔を出す
       const cycle = (this.time % 7) / 7;
       const up = Math.max(0, Math.sin(Math.min(1, Math.max(0, (cycle - 0.45) * 2.6)) * Math.PI));
-      this.peeker.root.position.set(portrait ? 2.1 : 4.6, TANUKI.mame.radius * 1.1 - up * TANUKI.mame.radius * 1.9);
+      this.peeker.root.position.set(portrait ? -2 : 4.6, TANUKI.mame.radius * (1.7 - up * 2.3));
       this.peeker.update(dt, 0, 1, false);
     }
   }

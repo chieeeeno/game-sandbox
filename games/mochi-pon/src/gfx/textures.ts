@@ -43,6 +43,16 @@ export class TextureStore {
     return baked;
   }
 
+  /** 残す必要のない絵を捨てて、GPU のメモリを空ける。表示中の絵を渡してはいけない。 */
+  release(isUseless: (key: string) => boolean): void {
+    for (const [key, { texture }] of this.ready) {
+      if (!isUseless(key)) continue;
+      texture.destroy(true);
+      this.ready.delete(key);
+      this.pending.delete(key);
+    }
+  }
+
   /** 絵を表示する部品を作る。大きさはメートル単位になる。 */
   sprite(key: string): Sprite {
     const sprite = new Sprite();

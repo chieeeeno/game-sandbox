@@ -187,7 +187,7 @@ export class StageView {
     this.world.scale.set(view.scale);
     this.world.position.set(width / 2 - view.x * view.scale, height / 2 + view.y * view.scale);
     this.backdrop.update(view, overview(this.viewport, this.session.stage.layout), this.viewport, dt);
-    this.popups.update(dt, (p) => toScreen(view, this.viewport, p));
+    this.popups.update(dt, width, (p) => toScreen(view, this.viewport, p));
   }
 
   /** 片づける。 */
@@ -427,7 +427,8 @@ export class StageView {
       const item = this.queue[this.bonusShown]!;
       item.from = item.to;
       item.hop = 0;
-      this.effects.bonus(item.to, SPARE_BONUS);
+      // 隣と文字が重ならないように、段違いに出す
+      this.effects.bonus({ x: item.to.x, y: item.to.y + (this.bonusShown % 3) * 0.75 }, SPARE_BONUS);
       this.bonusShown++;
       this.onBonus();
     }

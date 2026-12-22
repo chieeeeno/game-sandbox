@@ -15,6 +15,8 @@ import { logoSvg } from './logo';
 /** 画面から呼び出す操作。 */
 export interface ScreenActions {
   readonly openTitle: () => void;
+  /** 題名の「あそぶ」。初めてなら、お話を見せてから最初のステージへ進む。 */
+  readonly start: () => void;
   readonly openMap: (world?: WorldId) => void;
   readonly openBook: () => void;
   readonly play: (id: StageId) => void;
@@ -62,7 +64,7 @@ export function titleScreen(save: SaveStore, actions: ScreenActions): HTMLElemen
     h('div', { class: 'title-logo', html: logoSvg() }),
     h('p', { class: 'title-tagline' }, 'とばせ！ もちうさ だいさくせん'),
     h('div', { class: 'title-menu' },
-      textButton('play', started ? 'つづきから' : 'あそぶ', 'pink big', () => { actions.click(); actions.openMap(); })),
+      textButton('play', started ? 'つづきから' : 'あそぶ', 'pink big', () => { actions.click(); actions.start(); })),
     h('div', { class: 'corner top-right' },
       iconButton('book', 'ずかん', 'green', () => { actions.click(); actions.openBook(); }),
       soundButtons(save, actions)),
@@ -79,7 +81,7 @@ function starCounter(save: SaveStore): HTMLElement {
 /** 道の上の、ステージの印の位置（％）。横長の画面と縦長の画面で並べ方を変える。 */
 const SPOTS = {
   wide: [[9, 70], [29, 36], [50, 66], [71, 34], [91, 60]],
-  tall: [[24, 86], [72, 70], [27, 51], [72, 33], [38, 14]],
+  tall: [[25, 88], [72, 73], [27, 56], [72, 39], [38, 22]],
 } as const;
 
 /** ステージを選ぶ画面。 */
@@ -155,11 +157,11 @@ export function bookScreen(save: SaveStore, actions: ScreenActions): HTMLElement
     return h('article', { class: `card${met ? '' : ' is-unknown'}` }, picture, h('h3', {}, met ? name : '？？？'), h('small', {}, met ? title : 'まだ あっていないよ'), met && h('p', {}, text));
   };
   const notes: Readonly<Record<TanukiKind, string>> = {
-    chibi: 'ちいさくて すばしっこい。すぐ はっぱに もどる',
+    chibi: 'ちいさくて やんちゃ。すぐ はっぱに もどる',
     mame: 'おだんごを もっていった はんにん。くいしんぼう',
-    kasa: 'かさを かぶって ちょっと つよきな おにいさん',
+    kasa: 'ふろしきに おだんごを どっさり かくしている',
     kabuto: 'かぶとで あたまを まもる。いちどでは たおれない',
-    oyabun: 'みんなの おやぶん。おだんごを ひとりじめ している',
+    oyabun: 'おだんごの かんむりを かぶった みんなの おやぶん',
   };
   return h('section', { class: 'screen book-screen' },
     h('header', { class: 'map-head' }, iconButton('back', 'もどる', 'pink', () => { actions.click(); actions.openTitle(); }), h('h1', { class: 'sign' }, 'なかま ずかん'), h('span', { class: 'spacer' })),

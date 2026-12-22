@@ -20,6 +20,8 @@ export interface SaveData {
   music: boolean;
   /** 効果音を鳴らすか。 */
   sound: boolean;
+  /** 始まりのお話を見たか。 */
+  storySeen: boolean;
   /** クリアしたステージの最高記録。 */
   best: Partial<Record<StageId, StageRecord>>;
 }
@@ -32,11 +34,12 @@ export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
 /** 読み込んだ内容を検査し、おかしな部分を既定値に置き換える。 */
 export function sanitizeSave(raw: unknown): SaveData {
-  const save: SaveData = { music: true, sound: true, best: {} };
+  const save: SaveData = { music: true, sound: true, storySeen: false, best: {} };
   if (typeof raw !== 'object' || raw === null) return save;
-  const source = raw as { music?: unknown; sound?: unknown; best?: unknown };
+  const source = raw as { music?: unknown; sound?: unknown; storySeen?: unknown; best?: unknown };
   save.music = source.music !== false;
   save.sound = source.sound !== false;
+  save.storySeen = source.storySeen === true;
   if (typeof source.best !== 'object' || source.best === null) return save;
   for (const { id } of STAGES) {
     const record = (source.best as Record<string, unknown>)[id] as { score?: unknown; stars?: unknown } | undefined;
@@ -61,6 +64,12 @@ export class SaveStore {
     this.data[key] = !this.data[key];
     this.save();
     return this.data[key];
+  }
+
+  /** 始まりのお話を見たことを記録する。 */
+  markStorySeen(): void {
+    this.data.storySeen = true;
+    this.save();
   }
 
   /**

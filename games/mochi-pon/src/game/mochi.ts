@@ -41,8 +41,8 @@ export interface MochiSpec {
 export const MOCHI: Readonly<Record<MochiKind, MochiSpec>> = {
   shiro: {
     name: 'シロ',
-    title: 'つきたてのおもち',
-    description: 'まんなかの力もち。ぽよんとよくはずむ',
+    title: 'かがみもち',
+    description: 'ぽよんと よく はずむ。まっすぐな がんばりやさん',
     radius: 0.5,
     density: 1.25,
     restitution: 0.42,
@@ -52,7 +52,7 @@ export const MOCHI: Readonly<Record<MochiKind, MochiSpec>> = {
   sakura: {
     name: 'サクラ',
     title: 'さくらもち',
-    description: 'とんでいるときに押すと、3つに分かれる。氷がとくい',
+    description: 'とんでいるときに おすと 3つに わかれる。こおりが とくい',
     radius: 0.44,
     density: 1.25,
     restitution: 0.3,
@@ -62,7 +62,7 @@ export const MOCHI: Readonly<Record<MochiKind, MochiSpec>> = {
   yomogi: {
     name: 'ヨモギ',
     title: 'よもぎもち',
-    description: 'とんでいるときに押すと、まっすぐ突っ込む。木がとくい',
+    description: 'とんでいるときに おすと まっすぐ つっこむ。きが とくい',
     radius: 0.46,
     density: 1.3,
     restitution: 0.18,
@@ -72,7 +72,7 @@ export const MOCHI: Readonly<Record<MochiKind, MochiSpec>> = {
   yaki: {
     name: 'ヤキ',
     title: 'やきもち',
-    description: '押すとぷくーっとふくらんで、まわりをふきとばす',
+    description: 'おすと ぷくーっと ふくらんで まわりを ふきとばす',
     radius: 0.5,
     density: 1.3,
     restitution: 0.15,
@@ -82,7 +82,7 @@ export const MOCHI: Readonly<Record<MochiKind, MochiSpec>> = {
   anko: {
     name: 'アンコ',
     title: 'あんころもち',
-    description: 'ずっしり重い。押すと真下にどすんと落ちる。石がとくい',
+    description: 'おすと ましたに どすんと おちる。いしが とくい',
     radius: 0.6,
     density: 2.3,
     restitution: 0.05,

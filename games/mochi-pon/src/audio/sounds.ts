@@ -24,7 +24,7 @@ export function ability(s: Synth, kind: Ability): void {
       [660, 880, 1100].forEach((f, i) => s.tone({ from: f, to: f * 1.3, time: 0.13, gain: 0.22, delay: i * 0.045 }));
       break;
     case 'dash':
-      s.noise({ filter: 'bandpass', from: 700, to: 3400, q: 1.8, time: 0.36, gain: 0.34, attack: 0.02 });
+      s.noise({ filter: 'bandpass', from: 700, to: 3400, q: 1.2, time: 0.4, gain: 0.85, attack: 0.03 });
       s.tone({ type: 'sawtooth', from: 240, to: 760, time: 0.2, gain: 0.08 });
       break;
     case 'puff':

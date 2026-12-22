@@ -1,6 +1,6 @@
 /** 得点や「ぽんっ！」などの、浮かび上がる文字。 */
 import { Container, Text } from 'pixi.js';
-import { easeOutBack } from '../core/math';
+import { clamp, easeOutBack } from '../core/math';
 import type { Vec } from '../core/math';
 import { FONT } from '../ui/font';
 
@@ -42,7 +42,7 @@ export class Popups {
   }
 
   /** 1 コマ進める。 */
-  update(dt: number, toScreen: (p: Vec) => Vec): void {
+  update(dt: number, width: number, toScreen: (p: Vec) => Vec): void {
     for (let i = this.items.length - 1; i >= 0; i--) {
       const item = this.items[i]!;
       item.age += dt;
@@ -53,7 +53,9 @@ export class Popups {
         continue;
       }
       const p = toScreen(item.at);
-      item.text.position.set(p.x, p.y - item.rise * (1 - (1 - t) ** 2));
+      // 画面の端で出ても、文字が切れないようにする
+      const half = item.text.width / 2 + 6;
+      item.text.position.set(clamp(p.x, half, Math.max(half, width - half)), p.y - item.rise * (1 - (1 - t) ** 2));
       item.text.scale.set(easeOutBack(Math.min(1, item.age / 0.22), 2.4));
       item.text.rotation = item.angle;
       item.text.alpha = Math.min(1, (1 - t) * 3.5);

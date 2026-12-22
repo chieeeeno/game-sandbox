@@ -495,6 +495,12 @@ body {
 .hint img { width: 52px; height: 58px; object-fit: contain; }
 .hint p { margin: 0; line-height: 1.4; }
 
+/* 文は空白で区切ってあるので、単語の途中では折り返さない */
+.hint p,
+.card p,
+.panel-note,
+.story-text { word-break: keep-all; overflow-wrap: anywhere; }
+
 .tap-cue {
   position: absolute;
   bottom: calc(var(--bottom) + 16px);
@@ -628,6 +634,42 @@ body {
 
 .badge.is-on { opacity: 1; animation: star-in 0.4s cubic-bezier(0.3, 1.7, 0.5, 1); }
 
+/* ---- お話 ---- */
+.story {
+  width: min(100%, 560px);
+  padding: 16px 16px 20px;
+}
+
+.story-picture {
+  position: relative;
+  height: clamp(150px, 42vh, 270px);
+  overflow: hidden;
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+}
+
+.story-picture.is-night { background: linear-gradient(#2c2c68, #7c5aa6 75%, #5aa583 75%, #4b8f72); }
+.story-picture.is-day { background: linear-gradient(#8fd6f5, #dff4fb 75%, #a5dc7c 75%, #7fc257); }
+
+.story-picture img {
+  position: absolute;
+  bottom: var(--b, 12%);
+  left: var(--x);
+  height: var(--h);
+  translate: -50% 0;
+  animation: hop 0.9s var(--d, 0ms) ease-in-out infinite;
+}
+
+.story-picture img.is-still { animation: none; }
+.story-picture img.is-flipped { scale: -1 1; }
+
+.story-text {
+  min-height: 3.2em;
+  margin: 14px 6px 12px;
+  font-size: clamp(15px, 4.2vmin, 20px);
+  line-height: 1.6;
+}
+
 /* ---- 読み込み中 ---- */
 .loading {
   position: absolute;
@@ -665,6 +707,14 @@ body {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
 
+/* ---- 大きな画面 ---- */
+@media (min-width: 1000px) and (min-height: 640px) {
+  .panel { zoom: 1.22; }
+  .hud { --round-size: 58px; }
+  .plate { font-size: 16px; }
+  .plate b { font-size: 20px; }
+}
+
 /* ---- 縦長の画面 ---- */
 @media (orientation: portrait) {
   .road.wide { display: none; }
@@ -688,9 +738,13 @@ body {
   .sign { padding: 3px 26px 6px; font-size: 18px; }
   .chip { height: 38px; font-size: 15px; }
   .spot { scale: 0.76; }
-  .hint { top: var(--top); padding: 0 16px 3px 6px; }
+  .hint { top: var(--top); max-width: calc(100% - 410px); padding: 0 16px 3px 6px; }
+  .plate span { display: none; }
   .hint img { width: 38px; height: 42px; }
   .panel { width: min(100%, 600px); margin-top: 22px; padding: 34px 20px 16px; }
+  .story { width: min(100%, 680px); display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; column-gap: 14px; margin-top: 0; padding: 16px; }
+  .story-picture { grid-row: 1 / span 2; height: min(66vh, 230px); }
+  .story-text { margin: 0; font-size: 16px; }
   .ribbon { top: -30px; padding: 3px 22px 8px; font-size: 22px; }
   .big-stars { height: 62px; }
   .big-star { width: 64px; height: 64px; }
@@ -700,6 +754,7 @@ body {
   .is-failed .result-face { height: 96px; grid-row: 1; grid-column: 1; }
   .is-failed .panel-note { grid-column: 2; }
   .result-score { font-size: 28px; }
+  .badge { position: static; display: inline-block; margin-left: 8px; vertical-align: 5px; }
   .panel-buttons.row .pill { flex-direction: row; min-height: 50px; gap: 6px; font-size: 16px; }
   .pause-panel { display: grid; grid-template-columns: 1fr auto; align-items: center; }
   .pause-panel .panel-buttons { grid-column: 1 / -1; flex-direction: row; margin-top: 8px; }

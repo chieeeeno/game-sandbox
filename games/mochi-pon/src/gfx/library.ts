@@ -12,7 +12,7 @@ import type { BlockShape } from '../game/entities';
 import type { MaterialId } from '../game/materials';
 import type { MochiKind } from '../game/mochi';
 import { worldOf } from '../game/stages/index';
-import type { StageDef, WorldId } from '../game/stages/types';
+import type { StageDef, StageId, WorldId } from '../game/stages/types';
 import type { TanukiKind } from '../game/tanuki';
 import type { TextureStore } from './textures';
 
@@ -86,6 +86,13 @@ export function bakeWorld(store: TextureStore, world: WorldId): Promise<unknown>
 /** 粒の絵を用意する。 */
 export function bakeParticles(store: TextureStore): Promise<unknown> {
   return Promise.all(PARTICLE_KINDS.map((kind) => store.bake(`particle/${kind}`, () => particleArt(kind), 0.8)));
+}
+
+/** ほかの世界の背景や、ほかのステージの足場の絵か。大きいので、使い終わったら捨てる。 */
+export function isStale(key: string, world: WorldId, stage: StageId | null): boolean {
+  const [kind, owner] = key.split('/');
+  if (kind === 'terrain') return owner !== stage;
+  return ['sky', 'scenery', 'ground', 'deep', 'decor'].includes(kind ?? '') && owner !== String(world);
 }
 
 /** 1 ステージで使う絵をすべて用意する。 */
