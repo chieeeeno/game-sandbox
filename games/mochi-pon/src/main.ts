@@ -1,6 +1,7 @@
 /** 起動。 */
 import './style.css';
 import { App } from './app/app';
+import { registerOffline } from './app/offline';
 import { Renderer } from './gfx/renderer';
 import { h } from './ui/dom';
 import { loadFont } from './ui/font';
@@ -22,6 +23,7 @@ async function start(root: HTMLElement): Promise<void> {
   await app.openTitle();
 }
 
+registerOffline();
 const root = document.querySelector<HTMLElement>('#app');
 if (!root) throw new Error('#app が見つかりません');
 start(root).catch((error: unknown) => {

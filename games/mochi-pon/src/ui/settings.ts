@@ -37,8 +37,14 @@ export function settingsDialog(save: SaveStore, actions: Pick<ScreenActions, 'to
 
   // 記録を消すのは取り返しがつかないので、もう一度たしかめる
   const eraser = h('div', { class: 'eraser' });
-  const ask = (): void => eraser.replaceChildren(h('button', { class: 'quiet', onClick: () => { actions.click(); confirm(); } }, 'きろくを けして さいしょから'));
-  const confirm = (): void => eraser.replaceChildren(
+  const close = h('div', { class: 'panel-buttons' }, textButton('check', 'とじる', 'pink', () => { actions.click(); onClose(); }));
+  const show = (question: boolean, ...children: HTMLElement[]): void => {
+    // たしかめている間は、間違えて押さないように「とじる」を隠す
+    close.hidden = question;
+    eraser.replaceChildren(...children);
+  };
+  const ask = (): void => show(false, h('button', { class: 'quiet', onClick: () => { actions.click(); confirm(); } }, 'きろくを けして さいしょから'));
+  const confirm = (): void => show(true,
     h('p', { class: 'panel-note' }, 'ほしも おめかしも ぜんぶ きえるよ。ほんとうに けす？'),
     h('div', { class: 'panel-buttons row' },
       textButton('back', 'やめる', 'blue', () => { actions.click(); ask(); }),
@@ -47,6 +53,5 @@ export function settingsDialog(save: SaveStore, actions: Pick<ScreenActions, 'to
 
   return dialog('settings-panel', 'せってい',
     ...ROWS.filter(({ key }) => key !== 'vibration' || actions.canVibrate).map(row),
-    h('div', { class: 'panel-buttons' }, textButton('check', 'とじる', 'pink', () => { actions.click(); onClose(); })),
-    eraser);
+    close, eraser);
 }

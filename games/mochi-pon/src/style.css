@@ -161,6 +161,7 @@ body {
 
 .round.is-off { filter: grayscale(0.75) brightness(0.95); }
 .is-hidden { visibility: hidden; }
+[hidden] { display: none !important; }
 
 /* ---- 共通の画面 ---- */
 .screen {
