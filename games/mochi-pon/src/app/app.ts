@@ -99,8 +99,11 @@ export class App {
 
   /** 設定の小窓を、今の画面の上に出す。 */
   private openSettings(): void {
-    const panel = settingsDialog(this.save, this.actions, () => void this.openTitle(), () => void this.openTitle());
-    this.ui.append(panel);
+    this.ui.append(settingsDialog(this.save, this.actions, () => void this.openTitle(), () => {
+      // 最初からなので、お話ももう一度見せる
+      this.told.clear();
+      void this.openTitle();
+    }));
   }
 
   /** 「あそぶ」を押した。初めてなら、お話を見せてからそのまま最初のステージへ進む。 */

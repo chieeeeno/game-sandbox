@@ -56,6 +56,19 @@ describe('Controls', () => {
     expect(target.onTap).not.toHaveBeenCalled();
   });
 
+  it('小窓のボタンを選んでいるときの Space は、そのボタンを押すのに使える', () => {
+    aimable = false;
+    const overlay = document.createElement('div');
+    overlay.className = 'overlay';
+    const button = document.createElement('button');
+    overlay.append(button);
+    document.body.replaceChildren(overlay);
+    const event = new KeyboardEvent('keydown', { code: 'Space', bubbles: true, cancelable: true });
+    button.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(target.onTap).not.toHaveBeenCalled();
+  });
+
   it('2 本目の指や右クリックでは、狙いが乱れない', () => {
     pointer('pointerdown', 100, 100, 1);
     pointer('pointerdown', 300, 300, 2);

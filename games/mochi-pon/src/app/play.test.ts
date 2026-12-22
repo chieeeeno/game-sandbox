@@ -126,6 +126,17 @@ describe('遊んでいるとき', () => {
     expect(ui.querySelector('.pause-panel')).toBeNull();
   });
 
+  it('小窓が開いてしばらくすると、キーボードで進めるボタンが選ばれている', () => {
+    const { play, ui } = start('1-1');
+    run(play, 1);
+    play.pause();
+    run(play, 0.2);
+    expect(document.activeElement?.closest('.overlay')).toBeFalsy();
+    run(play, 0.6);
+    expect(document.activeElement?.textContent).toContain('つづける');
+    expect(ui.contains(document.activeElement)).toBe(true);
+  });
+
   it('使い切って失敗したら、残念の小窓を出す。記録はしない', () => {
     const { play, ui, save } = start('1-1');
     play.session.waiting.splice(1);

@@ -304,6 +304,11 @@ export class Play {
   private openDialog(dialog: HTMLElement): void {
     this.dialog = dialog;
     this.context.ui.append(dialog);
+    // キーボードで遊んでいる人が、そのまま Enter や Space で進めるようにする。
+    // 技を出そうとして押した Space で進んでしまわないように、少し間を置く
+    this.later(600, () => {
+      if (this.dialog === dialog) dialog.querySelector<HTMLButtonElement>('.pill.pink')?.focus({ preventScroll: true });
+    });
   }
 
   private closeDialog(): void {

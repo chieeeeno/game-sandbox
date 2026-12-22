@@ -144,6 +144,29 @@ describe('App', () => {
     await vi.waitFor(() => expect(has('.settings-panel')).toBe(false));
   });
 
+  it('記録を消すと、本当に最初からになる。新しい世界のお話も、もう一度見られる', async () => {
+    saveCleared(5);
+    boot();
+    await app.openMap(2);
+    press('.spot.is-next');
+    expect(has('.story')).toBe(true);
+    await app.openTitle();
+    press('[aria-label="せってい"]');
+    press('.quiet');
+    press('.eraser .pill.pink');
+    await vi.waitFor(() => expect(ui.querySelector('.pill.big')?.textContent).toContain('あそぶ'));
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).best).toEqual({});
+    await app.openMap(2);
+    expect(ui.querySelectorAll('.spot.is-locked')).toHaveLength(5);
+    // 全部のステージを開けて、もう一度 2-1 に入ると、またお話から始まる
+    await app.openTitle();
+    press('[aria-label="せってい"]');
+    [...ui.querySelectorAll<HTMLButtonElement>('.setting')].at(-1)!.click();
+    await app.openMap(2);
+    press('.spot');
+    expect(has('.story')).toBe(true);
+  });
+
   it('おだいを選ぶと、今日のおだいが始まる。やりなおしても、おだいのまま', async () => {
     saveCleared(3);
     boot();

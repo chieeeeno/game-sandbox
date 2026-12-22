@@ -137,6 +137,8 @@ export class Controls {
   }
 
   private onKeyDown(event: KeyboardEvent): void {
+    // 小窓のボタンを選んでいるときは、キーボードでそのボタンを押せるようにする
+    if (event.target instanceof Element && event.target.closest('.overlay')) return;
     if (event.code.startsWith('Arrow')) {
       if (!this.target.canAim() || this.pointer) return;
       event.preventDefault();
