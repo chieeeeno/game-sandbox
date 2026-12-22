@@ -1,0 +1,30 @@
+/** 効果音の名前の一覧。 */
+
+/** 効果音の名前。 */
+export type SoundId =
+  | 'laser'
+  | 'enemyShot'
+  | 'lock'
+  | 'lockEmpty'
+  | 'missile'
+  | 'explosionSmall'
+  | 'explosionMedium'
+  | 'explosionLarge'
+  | 'hit'
+  | 'armor'
+  | 'playerHit'
+  | 'roll'
+  | 'deflect'
+  | 'boost'
+  | 'pickup'
+  | 'select'
+  | 'confirm'
+  | 'back'
+  | 'warning'
+  | 'radio'
+  | 'voice'
+  | 'charge'
+  | 'beam'
+  | 'gate'
+  | 'flyby'
+  | 'alarm';
