@@ -3,15 +3,27 @@
   <head>
     <meta charset="utf-8" />
     <title>アストラ・ランス</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="ブラウザで遊べる 3D スペースシューティング。" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#05070d" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23090d18'/%3E%3Cpath d='M16 3l3 15 9 6-9-1-3 6-3-6-9 1 9-6z' fill='%23f3f6f8'/%3E%3C/svg%3E" />
-    <style>
-      html, body { margin: 0; height: 100%; background: #000; }
-      canvas { display: block; width: 100vw; height: 100vh; }
-    </style>
   </head>
   <body>
-    <canvas id="view"></canvas>
+    <main id="app">
+      <canvas id="view"></canvas>
+      <!-- 飛行中の計器。中身は ui/hud.ts が作る -->
+      <div id="hud"></div>
+      <div id="banner" class="banner"></div>
+      <!-- スマホ用の操作部品。中身は ui/touchControls.ts が作る -->
+      <div id="touch"></div>
+      <button id="pause" type="button" aria-label="一時停止"><i></i><i></i></button>
+      <div id="screens">
+        <div class="screen boot"><p>読み込んでいます…</p></div>
+      </div>
+    </main>
+    <noscript>このゲームを遊ぶには、JavaScript を有効にしてください。</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

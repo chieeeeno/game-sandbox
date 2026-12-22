@@ -620,7 +620,7 @@ export interface Warship {
 }
 
 /** 船体の断面。割合で表す。 */
-interface HullProfile {
+export interface HullProfile {
   /** 前後の位置（-0.5 が船首、0.5 が船尾）。 */
   readonly z: number;
   /** 幅の割合。 */
@@ -632,7 +632,7 @@ interface HullProfile {
 }
 
 /** 味方の艦の輪郭。丸みがあり、船首が細い。 */
-const ALLY_PROFILE: readonly HullProfile[] = [
+export const ALLY_PROFILE: readonly HullProfile[] = [
   { z: -0.5, w: 0.1, h: 0.14, y: -0.05 },
   { z: -0.42, w: 0.34, h: 0.36, y: -0.02 },
   { z: -0.22, w: 0.62, h: 0.56, y: 0 },
@@ -642,7 +642,7 @@ const ALLY_PROFILE: readonly HullProfile[] = [
 ];
 
 /** 敵の艦の輪郭。くさび形で、後ろほど大きい。 */
-const ENEMY_PROFILE: readonly HullProfile[] = [
+export const ENEMY_PROFILE: readonly HullProfile[] = [
   { z: -0.5, w: 0.06, h: 0.08, y: -0.12 },
   { z: -0.36, w: 0.36, h: 0.26, y: -0.08 },
   { z: -0.1, w: 0.62, h: 0.42, y: -0.03 },

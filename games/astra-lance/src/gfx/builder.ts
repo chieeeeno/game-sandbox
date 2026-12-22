@@ -377,6 +377,36 @@ export class MeshBuilder {
 }
 
 /**
+ * 形状を前後 2 つに切り分ける。艦が折れて沈む様子に使う。
+ * @param geometry 切り分ける形状（三角形ごとに頂点を持つもの）
+ * @param z 切る位置
+ * @returns 前側と後ろ側の形状
+ */
+export function splitGeometry(geometry: BufferGeometry, z: number): [BufferGeometry, BufferGeometry] {
+  const position = geometry.getAttribute('position');
+  const sides: [number[], number[]] = [[], []];
+  for (let i = 0; i < position.count; i += 3) {
+    const middle = (position.getZ(i) + position.getZ(i + 1) + position.getZ(i + 2)) / 3;
+    sides[middle < z ? 0 : 1].push(i, i + 1, i + 2);
+  }
+  const pick = (vertices: readonly number[]): BufferGeometry => {
+    const part = new BufferGeometry();
+    for (const name of Object.keys(geometry.attributes)) {
+      const source = geometry.getAttribute(name);
+      const { itemSize } = source;
+      const values = new Float32Array(vertices.length * itemSize);
+      vertices.forEach((vertex, i) => {
+        for (let k = 0; k < itemSize; k++) values[i * itemSize + k] = source.getComponent(vertex, k);
+      });
+      part.setAttribute(name, new BufferAttribute(values, itemSize));
+    }
+    part.computeBoundingSphere();
+    return part;
+  };
+  return [pick(sides[0]), pick(sides[1])];
+}
+
+/**
  * 位置・回転・拡大率から変換行列を作る。
  * @param at 位置
  * @param rotate 回転（ラジアン）

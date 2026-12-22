@@ -139,6 +139,10 @@ export class HullMaterial extends MeshStandardMaterial {
         /* glsl */ `#include <begin_vertex>
         vSurface = aSurface;
         vObjPos = position;
+        #ifdef USE_INSTANCING
+          // 引き伸ばして並べた部品でも、模様の大きさがそろうようにする
+          vObjPos *= vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+        #endif
         vObjNormal = normal;`,
       );
     shader.fragmentShader = shader.fragmentShader

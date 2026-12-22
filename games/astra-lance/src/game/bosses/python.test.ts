@@ -27,7 +27,7 @@ function setup(): { world: World; boss: PythonBoss } {
   const world = new World(new Player(), new ScoreKeeper(), NO_EFFECTS, EMPTY_VIEWS, DIFFICULTY_TUNING.normal);
   world.player.position.set(0, 0, 300);
   world.player.invulnerable = 1e9;
-  const boss = new PythonBoss({ textures, beams: { add: vi.fn() }, bump: false, center: new Vector3(), radius: 430 });
+  const boss = new PythonBoss({ textures, beams: { add: vi.fn() }, bump: false, density: 1, center: new Vector3(), radius: 430 });
   world.extraTargets = boss.targets;
   return { world, boss };
 }

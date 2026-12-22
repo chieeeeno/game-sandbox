@@ -2,6 +2,9 @@
 import type { Object3D } from 'three';
 import { Vector3 } from 'three';
 import { clamp } from '../../core/math';
+import type { BeamOutput } from './laser';
+import type { SharedTextures } from '../../gfx/textures';
+import type { Obstacle } from '../collision';
 import type { HitKind, Target } from '../target';
 import type { World } from '../world';
 
@@ -126,6 +129,52 @@ export class AttackTimer {
   }
 }
 
+/** ボスを作るのに必要なもの。 */
+export interface BossContext {
+  /** 使い回す模様。 */
+  readonly textures: SharedTextures;
+  /** 光の帯を足す先。 */
+  readonly beams: BeamOutput;
+  /** 細かい凹凸を付けるか。 */
+  readonly bump: boolean;
+  /** 細かい部品の量（1 が標準）。 */
+  readonly density: number;
+  /** 戦域の中心。 */
+  readonly center: Vector3;
+  /** 戦域の半径。 */
+  readonly radius: number;
+}
+
+/** 親の動きに付いていく部品。 */
+export class MountedPart {
+  /** 1 つ前のフレームの位置。 */
+  private readonly before = new Vector3();
+  /** 位置を一度でも決めたか。 */
+  private placed = false;
+
+  /**
+   * @param part 撃てる部品
+   * @param local 親を基準にした位置
+   */
+  constructor(
+    readonly part: BossPart,
+    readonly local: Vector3,
+  ) {}
+
+  /**
+   * 親の現在の位置に合わせて、部品の位置と速度を更新する。
+   * @param parent 親の表示物（matrixWorld が最新であること）
+   * @param dt 経過秒数
+   */
+  follow(parent: Object3D, dt: number): void {
+    const { position, velocity } = this.part;
+    position.copy(this.local).applyMatrix4(parent.matrixWorld);
+    if (this.placed && dt > 0) velocity.copy(position).sub(this.before).divideScalar(dt);
+    this.before.copy(position);
+    this.placed = true;
+  }
+}
+
 /** ボス。 */
 export interface Boss {
   /** 場面に置く表示物。 */
@@ -140,6 +189,8 @@ export interface Boss {
   readonly focus: Vector3;
   /** おおよその大きさ。登場の演出でカメラの距離を決める。 */
   readonly size: number;
+  /** ぶつかると危ない部分。ボスの動きに合わせて位置が変わる。 */
+  readonly obstacles: readonly Obstacle[];
   /**
    * 1 フレーム分動かす。
    * @param dt 経過秒数

@@ -11,6 +11,7 @@ import type { Boss } from '../game/bosses/boss';
 import { CameraRig } from '../game/camera';
 import { Director } from '../game/director';
 import type { StageEvent } from '../game/director';
+import type { Effects } from '../game/effects';
 import { ArenaFlight, RailFlight } from '../game/flight';
 import type { FlightControl } from '../game/flight';
 import { createHudModel } from '../game/hudModel';
@@ -45,6 +46,8 @@ export type SessionPhase =
   | 'boss'
   /** ボスが崩れていく演出。 */
   | 'bossDeath'
+  /** 崩れる要塞からの脱出。 */
+  | 'escape'
   /** 帰還の演出。 */
   | 'outro'
   /** 撃墜された。 */
@@ -62,6 +65,10 @@ export interface StageContext {
   readonly center: Vector3;
   /** 戦域の半径。 */
   readonly radius: number;
+  /** 脱出するときのレール。脱出のないステージでは null。 */
+  readonly escapeRail: Rail | null;
+  /** 爆発などの演出。 */
+  readonly effects: () => Effects;
 }
 
 /** ステージの内容と、その見た目の作り方。 */
@@ -80,8 +87,8 @@ export interface StagePackage {
 interface Checkpoint {
   /** レール上の距離。 */
   readonly distance: number;
-  /** ボス戦から始めるか。 */
-  readonly boss: boolean;
+  /** どこから始めるか。 */
+  readonly from: 'rail' | 'boss' | 'escape';
   /** その時点の得点。 */
   readonly score: ScoreSnapshot;
 }
@@ -105,8 +112,8 @@ export class StageSession {
   readonly player = new Player();
   /** 戦場。 */
   readonly world: World;
-  /** レール上の操縦。 */
-  readonly railFlight: RailFlight;
+  /** レール上の操縦。脱出が始まると、脱出用のものに替わる。 */
+  railFlight: RailFlight;
   /** ボス戦の操縦。 */
   readonly arenaFlight: ArenaFlight;
   /** 現在のボス。 */
@@ -117,8 +124,8 @@ export class StageSession {
   private readonly weapons = new PlayerWeapons();
   /** カメラの動き。 */
   private readonly rig: CameraRig;
-  /** 進行係。 */
-  private readonly director: Director;
+  /** 進行係。脱出が始まると、脱出用のものに替わる。 */
+  private director: Director;
   /** 無線。 */
   private readonly radio = new RadioQueue();
   /** 敵と品物の表示物。 */
@@ -151,6 +158,10 @@ export class StageSession {
   private toastId = 0;
   /** ボスの出現位置までの距離。 */
   private readonly bossAt: number;
+  /** 脱出までの残り時間（秒）。 */
+  private countdown = 0;
+  /** 帰還の演出で、僚機を並ばせるか。 */
+  private escorted = false;
   /** 計算用の一時領域。 */
   private readonly temp = new Vector3();
   /** 計算用の一時領域。 */
@@ -176,7 +187,8 @@ export class StageSession {
     this.score = new ScoreKeeper(tuning.score);
     this.views = new GameViews(gfx.textures, gfx.profile.bump);
     this.world = new World(this.player, this.score, new BattleEffects(gfx, audio, this.rig), this.views, tuning);
-    const rail = new Rail(data.railPoints.map((p) => new Vector3(...p)));
+    const toRail = (points: StageData['railPoints']): Rail => new Rail(points.map((p) => new Vector3(...p)));
+    const rail = toRail(data.railPoints);
     this.railFlight = new RailFlight(rail, data.cruise);
     const center = rail.sample(rail.length, this.frame).position.clone();
     this.arenaFlight = new ArenaFlight(center, data.arenaRadius);
@@ -186,10 +198,17 @@ export class StageSession {
     this.wingmen = new Wingmen(gfx);
     this.renderer = new WorldRenderer(gfx);
     this.reticle = new ReticleView(gfx.markers);
-    this.context = { gfx, rail, center, radius: data.arenaRadius };
+    this.context = {
+      gfx,
+      rail,
+      center,
+      radius: data.arenaRadius,
+      escapeRail: data.escape ? toRail(data.escape.railPoints) : null,
+      effects: () => this.world.effects,
+    };
     this.scene = stage.createScene(this.context);
     this.world.obstacles = this.scene.obstacles;
-    this.checkpoint = { distance: 0, boss: false, score: this.score.snapshot() };
+    this.checkpoint = { distance: 0, from: 'rail', score: this.score.snapshot() };
     gfx.scene.add(this.scene.group, this.views.group, this.playerView.object, this.wingmen.group, this.renderer.group);
   }
 
@@ -338,6 +357,9 @@ export class StageSession {
       case 'bossDeath':
         this.updateBossDeath(dt);
         break;
+      case 'escape':
+        this.updateEscape(dt, control);
+        break;
       case 'outro':
         this.updateOutro(dt);
         break;
@@ -349,6 +371,7 @@ export class StageSession {
     }
     this.updateViews(dt, control);
     this.updateHud(dt);
+    this.gfx.update(dt);
   }
 
   /**
@@ -433,6 +456,18 @@ export class StageSession {
    * @param control 操作内容
    */
   private updateRail(dt: number, control: ControlFrame): void {
+    this.flyRail(dt, control);
+    if (this.phaseTime > 5) this.wingmen.leave();
+    this.runEvents();
+    if (!this.player.alive) this.die();
+  }
+
+  /**
+   * レールに沿って飛び、戦場と武器とカメラを進める。
+   * @param dt 経過秒数
+   * @param control 操作内容
+   */
+  private flyRail(dt: number, control: ControlFrame): void {
     const { player, world, railFlight } = this;
     this.applyControls(dt, control);
     railFlight.update(dt, this.toFlight(control), player);
@@ -446,10 +481,7 @@ export class StageSession {
       railFlight.vy *= 0.3;
     }
     this.weapons.update(dt, this.toWeapons(control), world);
-    if (this.phaseTime > 5) this.wingmen.leave();
-    this.runEvents();
     this.rig.followRail(dt, railFlight, player);
-    if (!player.alive) this.die();
   }
 
   /** 進んだ距離に応じた出来事を起こす。 */
@@ -487,7 +519,7 @@ export class StageSession {
         this.railFlight.factor = event.factor;
         break;
       case 'checkpoint':
-        this.checkpoint = { distance: event.at, boss: false, score: this.score.snapshot() };
+        this.checkpoint = { distance: event.at, from: 'rail', score: this.score.snapshot() };
         break;
       case 'boss':
         this.beginBoss();
@@ -511,13 +543,15 @@ export class StageSession {
     this.boss = boss;
     this.gfx.scene.add(boss.object);
     world.extraTargets = boss.targets;
+    world.obstacles = [...this.scene.obstacles, ...boss.obstacles];
+    this.scene.cue('boss');
 
     // 戦域の手前の端から、中心へ向かって飛び込む
-    const rail = this.railFlight.rail.sample(this.railFlight.rail.length, this.frame);
+    const rail = this.context.rail.sample(this.context.rail.length, this.frame);
     player.position.copy(rail.position).addScaledVector(rail.forward, -this.arenaFlight.radius * 0.74);
     player.forward.copy(rail.forward);
     this.arenaFlight.begin(rail.forward);
-    this.checkpoint = { distance: this.bossAt, boss: true, score: this.score.snapshot() };
+    this.checkpoint = { distance: this.bossAt, from: 'boss', score: this.score.snapshot() };
     player.heal(30);
 
     this.hud.visible = false;
@@ -659,7 +693,67 @@ export class StageSession {
     boss.dispose();
     this.boss = null;
     world.extraTargets = [];
-    this.beginOutro();
+    world.obstacles = this.scene.obstacles;
+    if (this.stage.data.escape && this.context.escapeRail) this.beginEscape();
+    else this.beginOutro();
+  }
+
+  /** 崩れる要塞からの脱出を始める。 */
+  private beginEscape(): void {
+    const { escape } = this.stage.data;
+    const { escapeRail } = this.context;
+    const { world, player } = this;
+    if (!escape || !escapeRail) return;
+    world.clear();
+    this.renderer.clear();
+    this.playerView.releaseTrails();
+    this.gfx.post.settings.flash.setRGB(3.4, 2.6, 3.6);
+    this.scene.cue('escape');
+    this.railFlight = new RailFlight(escapeRail, escape.cruise);
+    this.director = new Director(escape.events);
+    this.railFlight.update(0, HANDS_OFF, player);
+    world.rail = escapeRail;
+    this.syncRail();
+    this.checkpoint = { distance: 0, from: 'escape', score: this.score.snapshot() };
+    this.countdown = escape.limit;
+    player.heal(40);
+    player.invulnerable = 1.5;
+    this.hud.visible = true;
+    this.hud.progress = 0;
+    this.hud.hint = 'boost';
+    this.hintTime = 5;
+    this.audio.playMusic(escape.music, 0.4);
+    this.audio.play('warning', 0.8, 0, 1.1);
+    this.rig.align();
+    this.enter('escape');
+    this.rig.followRail(0.016, this.railFlight, player);
+  }
+
+  /**
+   * 脱出を進める。
+   * @param dt 経過秒数
+   * @param control 操作内容
+   */
+  private updateEscape(dt: number, control: ControlFrame): void {
+    const { escape } = this.stage.data;
+    if (!escape) return;
+    this.flyRail(dt, control);
+    this.runEvents();
+    this.rig.shake(dt * 0.55);
+    // 外へ出たら、制限時間は関係なくなる
+    const outside = this.director.remaining === 0;
+    if (!outside) this.countdown -= dt;
+    this.hud.countdown = outside ? null : this.countdown;
+    this.hud.progress = clamp(this.railFlight.distance / escape.finishAt, 0, 1);
+    if (this.countdown <= 0) this.world.player.hp = 0;
+    if (!this.player.alive) {
+      this.hud.countdown = null;
+      this.die();
+    } else if (this.railFlight.distance >= escape.finishAt) {
+      this.arenaFlight.begin(this.railFlight.frame.forward);
+      this.arenaFlight.speed = 120;
+      this.beginOutro();
+    }
   }
 
   /** 帰還の演出を始める。 */
@@ -670,7 +764,20 @@ export class StageSession {
     this.audio.playMusic('ending', 1.5);
     this.hud.banner = { kind: 'clear', title: '作戦成功', sub: 'MISSION COMPLETE' };
     this.world.clear();
+    this.world.rail = null;
+    this.world.carrier.set(0, 0, 0);
+    this.scene.cue('outro');
+    this.hud.visible = false;
+    this.hud.countdown = null;
+    this.hud.progress = null;
+    this.escorted = true;
     const { player } = this;
+    player.invulnerable = 999;
+    const special = this.scene.outroShots?.(player);
+    if (special) {
+      this.sequence = new ShotSequence(special);
+      return;
+    }
     const { forward } = player;
     const right = new Vector3().crossVectors(forward, new Vector3(0, 1, 0)).normalize();
     const at = (camera: PerspectiveCamera, x: number, y: number, z: number): void => {
@@ -708,7 +815,10 @@ export class StageSession {
     this.arenaFlight.center.copy(this.player.position);
     this.arenaFlight.update(dt, HANDS_OFF, this.player, null);
     this.world.update(dt);
-    if (this.sequence?.update(dt, this.gfx.camera)) return;
+    const playing = this.sequence?.update(dt, this.gfx.camera) ?? false;
+    this.rig.applyShake(dt);
+    this.gfx.camera.updateMatrixWorld();
+    if (playing) return;
     this.sequence = null;
     this.hud.banner = null;
     this.result = this.score.finish();
@@ -755,11 +865,17 @@ export class StageSession {
     this.gfx.clearEffects();
     this.timeScale = 1;
     this.slowTime = 0;
-    if (checkpoint.boss) {
+    if (checkpoint.from === 'boss') {
       this.beginBoss();
       player.hp = 100;
       return;
     }
+    if (checkpoint.from === 'escape') {
+      this.beginEscape();
+      player.hp = 100;
+      return;
+    }
+    this.scene.reset(checkpoint.distance);
     world.rail = this.railFlight.rail;
     this.director.seek(checkpoint.distance);
     this.railFlight.factor = this.director.speedAt(checkpoint.distance);
@@ -782,6 +898,7 @@ export class StageSession {
     const { gfx, player, world } = this;
     this.playerView.update(dt, player, this.weapons.muzzleFlash, world.carrier);
     if (this.phase === 'intro' || this.phase === 'rail') this.wingmen.update(dt, gfx.time, this.railFlight.rail, this.railFlight.distance);
+    else if (this.escorted) this.wingmen.escort(gfx.time, player.position, player.quaternion);
     this.renderer.update(dt, world);
     this.scene.update({ dt, time: gfx.time, distance: this.railFlight.distance, player: player.position, camera: gfx.camera });
     gfx.focusShadow(player.position);

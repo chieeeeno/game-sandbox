@@ -2,7 +2,7 @@
 import { Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { MeshBuilder, signedVolume } from './builder';
+import { MeshBuilder, signedVolume, splitGeometry } from './builder';
 
 /**
  * 頂点の値に異常がなく、向きの長さが 1 であることを確かめる。
@@ -80,5 +80,14 @@ describe('MeshBuilder', () => {
     const surface = geometry.getAttribute('aSurface');
     expect(surface.getX(0)).toBeCloseTo(2.5);
     expect(surface.getY(0)).toBeCloseTo(1);
+  });
+
+  it('形状を前後に切り分けても、面と付属の値が失われない', () => {
+    const whole = new MeshBuilder().box(1, 1, 1, { at: [0, 0, -5], glow: 2 }).box(1, 1, 1, { at: [0, 0, 5] }).build();
+    const [front, back] = splitGeometry(whole, 0);
+    expect(front.getAttribute('position').count).toBe(36);
+    expect(back.getAttribute('position').count).toBe(36);
+    expect(front.getAttribute('aSurface').getX(0)).toBe(2);
+    expect(back.getAttribute('position').getZ(0)).toBeGreaterThan(0);
   });
 });

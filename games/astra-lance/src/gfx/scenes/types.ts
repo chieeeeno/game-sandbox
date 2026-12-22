@@ -1,6 +1,8 @@
 /** ステージの景色に共通の約束。 */
 import type { Group, PerspectiveCamera, Vector3 } from 'three';
+import type { CameraShot } from '../../app/cameraShots';
 import type { Obstacle } from '../../game/collision';
+import type { Player } from '../../game/player';
 import type { LightingTheme } from '../graphics';
 import type { SkyTheme } from '../sky/sky';
 
@@ -60,6 +62,16 @@ export interface StageScene {
    * @param name 合図の名前
    */
   cue(name: string): void;
+  /**
+   * 途中からやり直すときに、動く景色をその地点の状態に戻す。
+   * @param distance やり直す地点の、レール上の距離
+   */
+  reset(distance: number): void;
+  /**
+   * 帰還の演出で使う画面を作る。省略すると、どのステージにも共通の画面を使う。
+   * @param player 自機
+   */
+  outroShots?(player: Player): CameraShot[];
   /** 使い終わった資源を解放する。 */
   dispose(): void;
 }

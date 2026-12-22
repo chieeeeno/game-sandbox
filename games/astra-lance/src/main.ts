@@ -1,48 +1,43 @@
-/** ゲームの入口（開発中の仮の形）。 */
-import { StageSession } from './app/session';
-import { STAGES } from './app/stages';
-import { SILENT_AUDIO } from './audio/output';
-import { InputManager } from './core/input';
-import { createDefaultSave } from './core/storage';
-import { computeViewport } from './core/viewport';
-import { Autopilot } from './dev/autopilot';
-import { startViewer } from './dev/viewer';
-import { Graphics } from './gfx/graphics';
+/** ゲームの入口。 */
+import '@fontsource/chakra-petch/latin-500.css';
+import '@fontsource/chakra-petch/latin-700.css';
+import './style.css';
+import { createApp } from './app/app';
+import { GameAudio } from './audio/audio';
+import { browserStorage, SaveStore } from './core/storage';
+import { find, h } from './ui/dom';
 
-const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
-const hash = window.location.hash;
-if (hash.startsWith('#viewer-')) {
-  startViewer(canvas, hash.replace('#viewer-', ''));
-} else {
-  const query = new URLSearchParams(window.location.search);
-  const gfx = new Graphics(canvas, (query.get('q') as 'high') ?? 'ultra');
-  const view = computeViewport(window.innerWidth, window.innerHeight, false);
-  gfx.resize(view, window.devicePixelRatio);
-  const input = new InputManager();
-  input.attach(canvas, () => view);
-  const stage = STAGES[Number(query.get('stage') ?? '1') as 1]!;
-  gfx.setTheme(stage.atmosphere.sky, stage.atmosphere.lighting);
-  const session = new StageSession(stage, gfx, SILENT_AUDIO, createDefaultSave().settings);
-  const pilot = query.has('auto') ? new Autopilot() : null;
-  await session.prepare();
-  session.start();
-  let last = performance.now();
-  const step = (dt: number): void => {
-    session.update(dt, pilot ? pilot.decide(dt, session) : input.update());
-    gfx.update(dt);
-  };
-  Object.assign(window, { __session: session, __gfx: gfx, __step: step });
-  const at = Number(query.get('at') ?? '0');
-  if (at > 0) {
-    session.player.invulnerable = 1e9;
-    while (session.railFlight.distance < at && session.phase !== 'boss') step(1 / 30);
-  }
-  const frame = (now: number): void => {
-    step(Math.min(0.05, (now - last) / 1000));
-    last = now;
-    gfx.render();
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
-  document.body.dataset.ready = '1';
+/**
+ * 動かせないことを画面に伝える。
+ * @param title 見出し
+ * @param detail 説明
+ */
+function showProblem(title: string, detail: string): void {
+  find(document, '#screens').replaceChildren(h('div', { class: 'screen dim' }, h('h2', {}, title), h('p', {}, detail)));
 }
+
+/** ゲームを組み立てて始める。 */
+function boot(): void {
+  const mobile = window.matchMedia('(pointer: coarse)').matches;
+  const audio = new GameAudio(mobile ? 32000 : 44100);
+  const app = createApp(find(document, '#app'), new SaveStore(browserStorage()), audio);
+  if (!app) {
+    showProblem('このブラウザでは遊べません', '3D 描画（WebGL 2）が使えません。Chrome・Safari・Edge・Firefox の最新版でお試しください。');
+    return;
+  }
+  app.start();
+  void audio.prepareEffects();
+  if (import.meta.env.DEV) void import('./dev/tools').then(({ installDevTools }) => installDevTools(app));
+}
+
+// 最初の「読み込んでいます」の表示が画面に出てから、重い準備を始める
+requestAnimationFrame(() =>
+  setTimeout(() => {
+    try {
+      boot();
+    } catch (error) {
+      console.error(error);
+      showProblem('起動できませんでした', 'ページを読み込み直してください。続く場合は、別のブラウザでお試しください。');
+    }
+  }, 0),
+);

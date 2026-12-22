@@ -295,6 +295,11 @@ export class AsteroidBeltScene implements StageScene {
   }
 
   /** @inheritdoc */
+  reset(): void {
+    // 動く景色がないので、戻すものもない
+  }
+
+  /** @inheritdoc */
   dispose(): void {
     this.rocks.dispose();
     for (const item of this.disposables) item.dispose();

@@ -71,6 +71,39 @@ export class Wingmen {
     if (this.leaving < 0) this.leaving = 0;
   }
 
+  /**
+   * 自機のすぐ後ろに並ばせる。帰還の演出で使う。
+   * @param time 経過時間（秒）
+   * @param position 自機の位置
+   * @param quaternion 自機の向き
+   */
+  escort(time: number, position: Vector3, quaternion: Quaternion): void {
+    this.group.visible = true;
+    this.models.forEach((model, i) => {
+      const side = i === 0 ? 1 : -1;
+      model.position
+        .set(side * (14 + Math.sin(time * 0.8 + i) * 0.7), -2 + i * 2.2 + Math.cos(time * 1.1 + i * 2) * 0.6, 9 + i * 4)
+        .applyQuaternion(quaternion)
+        .add(position);
+      model.quaternion.copy(quaternion);
+      this.drawFlames(model, 0);
+    });
+  }
+
+  /**
+   * 噴射炎を描く。
+   * @param model 機体
+   * @param boost 加速の度合い（0〜1）
+   */
+  private drawFlames(model: Group, boost: number): void {
+    for (const engine of [1, -1]) {
+      const x = PLAYER_ENGINE[0] * engine;
+      this.a.set(x, PLAYER_ENGINE[1], PLAYER_ENGINE[2]).applyQuaternion(model.quaternion).add(model.position);
+      this.b.set(x, PLAYER_ENGINE[1], PLAYER_ENGINE[2] + 5 + boost * 8).applyQuaternion(model.quaternion).add(model.position);
+      this.gfx.beams.add(this.a, this.b, 0.6, FLAME, 1 + boost, BeamStyle.flame);
+    }
+  }
+
   /** 表示を消す。 */
   hide(): void {
     this.group.visible = false;
@@ -101,11 +134,7 @@ export class Wingmen {
       rail.toWorld(z, x, y, model.position);
       this.turn.setFromAxisAngle(this.axis, -side * Math.sin(Math.min(1, away * 2.4) * Math.PI * 0.5) * 1.1 * (away > 0 ? 1 : 0));
       model.quaternion.copy(this.frame.quaternion).multiply(this.turn);
-      for (const engine of [1, -1]) {
-        this.a.set(PLAYER_ENGINE[0] * engine, PLAYER_ENGINE[1], PLAYER_ENGINE[2]).applyQuaternion(model.quaternion).add(model.position);
-        this.b.set(PLAYER_ENGINE[0] * engine, PLAYER_ENGINE[1], PLAYER_ENGINE[2] + 5 + slide * 8).applyQuaternion(model.quaternion).add(model.position);
-        this.gfx.beams.add(this.a, this.b, 0.6, FLAME, 1 + slide, BeamStyle.flame);
-      }
+      this.drawFlames(model, slide);
     });
   }
 }

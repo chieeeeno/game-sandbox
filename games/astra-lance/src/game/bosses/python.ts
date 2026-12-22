@@ -10,27 +10,11 @@ import {
   buildSerpentTail,
 } from '../../gfx/bossModels';
 import { HullMaterial } from '../../gfx/materials';
-import type { SharedTextures } from '../../gfx/textures';
 import { rotateTowards } from '../homing';
 import type { World } from '../world';
 import { AttackTimer, BossPart, partsRatio } from './boss';
-import type { Boss } from './boss';
+import type { Boss, BossContext } from './boss';
 import { LaserCannon } from './laser';
-import type { BeamOutput } from './laser';
-
-/** ボスを作るのに必要なもの。 */
-export interface BossContext {
-  /** 使い回す模様。 */
-  readonly textures: SharedTextures;
-  /** 光の帯を足す先。 */
-  readonly beams: BeamOutput;
-  /** 細かい凹凸を付けるか。 */
-  readonly bump: boolean;
-  /** 戦域の中心。 */
-  readonly center: Vector3;
-  /** 戦域の半径。 */
-  readonly radius: number;
-}
 
 /** 節の数（頭と尾を含む）。 */
 const SEGMENTS = 16;
@@ -122,6 +106,8 @@ export class PythonBoss implements Boss {
   readonly focus = new Vector3();
   /** @inheritdoc */
   readonly size = 118;
+  /** @inheritdoc */
+  readonly obstacles = [];
   /** 頭。 */
   readonly head = new BossPart('頭部', 1050, 13, 6, 3000);
   /** 胴体の核。 */
