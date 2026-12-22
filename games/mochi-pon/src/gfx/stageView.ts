@@ -139,6 +139,7 @@ export class StageView {
         this.sling.release(event.power);
         this.queue.shift()?.view.destroy();
         this.clearTrail();
+        this.hitSomeone = false;
         break;
       }
       case 'impact':
@@ -151,7 +152,6 @@ export class StageView {
       case 'vanish':
         // 1 匹も倒せずに消えたら、残ったたぬきが笑う
         if (!this.hitSomeone) for (const view of this.tanukis.values()) view.show('laugh', 1.6);
-        this.hitSomeone = false;
         break;
       case 'gone':
         this.hitSomeone = true;

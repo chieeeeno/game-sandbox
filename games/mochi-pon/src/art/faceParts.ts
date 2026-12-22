@@ -6,7 +6,7 @@ export const FACE_INK = '#43291f';
 
 /** つやのある丸い目。lash を付けると、まつげが生える。 */
 export function eye(x: number, y: number, { rx = 12, ry = 15, lash = 0, iris = '#8d5b48', look = 0 } = {}): string {
-  const lashes = lash === 0 ? '' : `<path d="M${lash * (rx - 2)} ${-ry + 5}l${lash * 8} -5M${lash * (rx + 0.5)} ${-ry + 12}l${lash * 8.5} -1.500" fill="none" stroke="${FACE_INK}" stroke-width="4" stroke-linecap="round"/>`;
+  const lashes = lash === 0 ? '' : `<path d="M${lash * (rx - 2)} ${-ry + 5}l${lash * 8} -5M${lash * (rx + 0.5)} ${-ry + 12}l${lash * 8.5} -1.5" fill="none" stroke="${FACE_INK}" stroke-width="4" stroke-linecap="round"/>`;
   return `<g transform="translate(${x} ${y})">${lashes}<ellipse rx="${rx}" ry="${ry}" fill="${FACE_INK}"/><ellipse cx="${look * 1.5}" cy="${ry * 0.42}" rx="${rx * 0.66}" ry="${ry * 0.44}" fill="${iris}"/>
 <ellipse cx="${-rx * 0.24 + look * 2}" cy="${-ry * 0.38}" rx="${rx * 0.42}" ry="${ry * 0.38}" fill="#fff"/><circle cx="${rx * 0.36 + look * 2}" cy="${ry * 0.32}" r="${rx * 0.19}" fill="#fff"/></g>`;
 }
@@ -29,7 +29,7 @@ export function lineEyes(gap: number, y: number, kind: 'closed' | 'happy' | 'tig
     // ふんばっている目
     strain: 'M-13 -7L12 2',
   }[kind];
-  const stroke = `fill="none" stroke="${FACE_INK}" stroke-width="7.500" stroke-linecap="round" stroke-linejoin="round"`;
+  const stroke = `fill="none" stroke="${FACE_INK}" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"`;
   return `<g ${stroke}><path d="${left}" transform="translate(${-gap} ${y})"/><path d="${left}" transform="translate(${gap} ${y}) scale(-1 1)"/></g>`;
 }
 
@@ -43,7 +43,7 @@ export function cheeks(gap: number, y: number, color = '#ff7f9c', size = 1): str
 
 /** うさぎの小さな鼻。 */
 export function nose(y: number, color = '#ff8fa8'): string {
-  return `<path d="M-6.500 ${y - 3.5}Q0 ${y - 7} 6.500 ${y - 3.5}Q6 ${y + 1.5} 0 ${y + 4.5}Q-6 ${y + 1.5} -6.500 ${y - 3.5}Z" fill="${color}"/>`;
+  return `<path d="M-6.5 ${y - 3.5}Q0 ${y - 7} 6.5 ${y - 3.5}Q6 ${y + 1.5} 0 ${y + 4.5}Q-6 ${y + 1.5} -6.5 ${y - 3.5}Z" fill="${color}"/>`;
 }
 
 /** 口の形。 */
@@ -51,7 +51,7 @@ export type MouthKind = 'cat' | 'smile' | 'open' | 'cheer' | 'grit' | 'wavy' | '
 
 /** 口。 */
 export function mouth(y: number, kind: MouthKind): string {
-  const line = `fill="none" stroke="${FACE_INK}" stroke-width="5.500" stroke-linecap="round" stroke-linejoin="round"`;
+  const line = `fill="none" stroke="${FACE_INK}" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"`;
   const opened = (d: string, tongueY: number): string => {
     const id = uid('m');
     return `<defs><clipPath id="${id}"><path d="${d}"/></clipPath></defs><path d="${d}" fill="#9c3b46"/><g clip-path="url(#${id})"><ellipse cx="0" cy="${tongueY}" rx="13" ry="10" fill="#ff8d9c"/></g><path d="${d}" ${line}/>`;
@@ -66,9 +66,9 @@ export function mouth(y: number, kind: MouthKind): string {
     case 'cheer':
       return opened(`M-18 ${y - 5}Q0 ${y + 1} 18 ${y - 5}Q18 ${y + 22} 0 ${y + 22}Q-18 ${y + 22} -18 ${y - 5}Z`, y + 21);
     case 'grit':
-      return `<path d="M-14 ${y - 3}q4.500 -5 9.500 0t9.500 0t9.500 0" ${line}/>`;
+      return `<path d="M-14 ${y - 3}q4.5 -5 9.5 0t9.5 0t9.5 0" ${line}/>`;
     case 'wavy':
-      return `<path d="M-17 ${y + 2}q5.500 -8 11 0t11 0t11 0" ${line}/>`;
+      return `<path d="M-17 ${y + 2}q5.5 -8 11 0t11 0t11 0" ${line}/>`;
     case 'pout':
       return `<path d="M-9 ${y + 3}Q0 ${y - 7} 9 ${y + 3}" ${line}/>`;
     case 'oh':

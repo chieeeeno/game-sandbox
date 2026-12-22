@@ -77,7 +77,7 @@ ${stroke(INK, 36)}${stroke(part === 'back' ? '#b87642' : '#d69a5e', 25)}${part =
 /** お供えの台に積んだ、お月見のお団子。 */
 export function dangoPileArt(): Art {
   const id = uid('g');
-  const ball = (x: number, y: number): string => `<circle cx="${x}" cy="${y}" r="21" fill="url(#${id})" stroke="${INK}" stroke-width="5.500"/><path d="M${x - 11} ${y - 7}q4 -7 11 -7" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`;
+  const ball = (x: number, y: number): string => `<circle cx="${x}" cy="${y}" r="21" fill="url(#${id})" stroke="${INK}" stroke-width="5.5"/><path d="M${x - 11} ${y - 7}q4 -7 11 -7" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`;
   const rows = [[-54, -18, 18, 54], [-36, 0, 36], [-18, 18], [0]];
   const pile = rows.map((xs, i) => xs.map((x) => ball(x, -78 - i * 31)).join('')).join('');
   const body = `<defs>${radial(id, [[0, '#ffffff'], [0.6, '#fff6e6'], [1, '#f0d3ba']], 'cx="0.38" cy="0.3" r="0.85"')}</defs>

@@ -40,35 +40,35 @@ function leaf(x: number, y: number, angle: number, size: number): string {
 
 /** 三色団子の串。 */
 function dango(x: number, y: number, angle: number, size = 1): string {
-  const ball = (cy: number, color: string): string => `<circle cy="${cy}" r="16" fill="${color}" stroke="${LINE}" stroke-width="5.500"/><path d="M-8 ${cy - 6}q3 -5 8 -5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`;
+  const ball = (cy: number, color: string): string => `<circle cy="${cy}" r="16" fill="${color}" stroke="${LINE}" stroke-width="5.5"/><path d="M-8 ${cy - 6}q3 -5 8 -5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`;
   return `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${size})"><path d="M0 46V-62" stroke="${LINE}" stroke-width="10" stroke-linecap="round"/><path d="M0 46V-62" stroke="#efc98d" stroke-width="4" stroke-linecap="round"/>${ball(8, '#a5d977')}${ball(-20, '#fffaf0')}${ball(-48, '#ffa9bd')}</g>`;
 }
 
 /** 前足。 */
 function arm(x: number, y: number, angle: number, fur: Fur): string {
-  return `<ellipse rx="15" ry="25" transform="translate(${x} ${y}) rotate(${angle})" fill="${fur.dark}" stroke="${LINE}" stroke-width="6.500"/>`;
+  return `<ellipse rx="15" ry="25" transform="translate(${x} ${y}) rotate(${angle})" fill="${fur.dark}" stroke="${LINE}" stroke-width="6.5"/>`;
 }
 
 /** 白目のある、くりくりした目。pupil を小さくすると、びっくりした目になる。 */
 function roundEyes(y: number, size: number, pupil: number, look = 0): string {
-  const one = (x: number): string => `<g transform="translate(${x} ${y})"><ellipse rx="${size}" ry="${size * 1.1}" fill="#fff" stroke="${FACE_INK}" stroke-width="4"/><ellipse cx="${look}" cy="1.500" rx="${pupil}" ry="${pupil * 1.12}" fill="${FACE_INK}"/><circle cx="${look - pupil * 0.3}" cy="${-pupil * 0.36}" r="${pupil * 0.36}" fill="#fff"/><circle cx="${look + pupil * 0.36}" cy="${pupil * 0.5}" r="${pupil * 0.17}" fill="#fff"/></g>`;
+  const one = (x: number): string => `<g transform="translate(${x} ${y})"><ellipse rx="${size}" ry="${size * 1.1}" fill="#fff" stroke="${FACE_INK}" stroke-width="4"/><ellipse cx="${look}" cy="1.5" rx="${pupil}" ry="${pupil * 1.12}" fill="${FACE_INK}"/><circle cx="${look - pupil * 0.3}" cy="${-pupil * 0.36}" r="${pupil * 0.36}" fill="#fff"/><circle cx="${look + pupil * 0.36}" cy="${pupil * 0.5}" r="${pupil * 0.17}" fill="#fff"/></g>`;
   return one(-36) + one(36);
 }
 
 /** 牙がのぞく、にやりとした口。 */
 function smirk(y: number): string {
-  return `<path d="M-17 ${y - 1}Q-8 ${y + 8} 0 ${y}Q8 ${y + 8} 17 ${y - 1}" fill="none" stroke="${FACE_INK}" stroke-width="5.500" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 ${y + 5}l4.500 8.500 4 -9.500z" fill="#fff" stroke="${FACE_INK}" stroke-width="3" stroke-linejoin="round"/>`;
+  return `<path d="M-17 ${y - 1}Q-8 ${y + 8} 0 ${y}Q8 ${y + 8} 17 ${y - 1}" fill="none" stroke="${FACE_INK}" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 ${y + 5}l4.5 8.5 4 -9.500z" fill="#fff" stroke="${FACE_INK}" stroke-width="3" stroke-linejoin="round"/>`;
 }
 
 /** 顔の表情。どのたぬきにも共通の部分。 */
 function faceOf(fur: Fur, extra: { readonly idleArms?: string; readonly brows?: string } = {}): Record<TanukiFace, string> {
   const blush = cheeks(63, 10, '#ff7a72', 0.86);
-  const nose = `<ellipse cy="-2" rx="11" ry="8" fill="${FACE_INK}"/><ellipse cx="-3.500" cy="-4.500" rx="3.600" ry="2.200" fill="#fff" opacity="0.85"/>`;
+  const nose = `<ellipse cy="-2" rx="11" ry="8" fill="${FACE_INK}"/><ellipse cx="-3.5" cy="-4.5" rx="3.6" ry="2.2" fill="#fff" opacity="0.85"/>`;
   const down = arm(-72, 50, 28, fur) + arm(72, 50, -28, fur);
   const drum = arm(-50, 54, 58, fur) + arm(50, 54, -58, fur);
   const up = arm(-80, 14, -30, fur) + arm(80, 14, 30, fur);
   const lids = extra.brows ?? '';
-  const plaster = `<g transform="translate(44 -58) rotate(24)"><rect x="-19" y="-8" width="38" height="16" rx="7" fill="#ffd9a8" stroke="${LINE}" stroke-width="4"/><path d="M-5 -3v6M0 -3v6M5 -3v6" stroke="#d99a5e" stroke-width="2.500" stroke-linecap="round"/></g>`;
+  const plaster = `<g transform="translate(44 -58) rotate(24)"><rect x="-19" y="-8" width="38" height="16" rx="7" fill="#ffd9a8" stroke="${LINE}" stroke-width="4"/><path d="M-5 -3v6M0 -3v6M5 -3v6" stroke="#d99a5e" stroke-width="2.5" stroke-linecap="round"/></g>`;
   return {
     idle: `${blush}${nose}${roundEyes(-22, 14.5, 10, 0)}${lids}${smirk(14)}${extra.idleArms ?? down}`,
     blink: `${blush}${nose}${lineEyes(36, -20, 'closed')}${lids}${smirk(14)}${extra.idleArms ?? down}`,
@@ -91,7 +91,7 @@ interface Design {
 
 function chibi(): Design {
   // 赤い前かけの赤ちゃん
-  const bib = `<path d="M-52 26Q0 48 52 26Q58 74 0 84Q-58 74 -52 26Z" fill="#f0626b" stroke="${LINE}" stroke-width="6.500" stroke-linejoin="round"/><path d="M-40 38Q0 55 40 38" fill="none" stroke="#ff9aa0" stroke-width="5" stroke-linecap="round"/><circle cy="65" r="8" fill="#ffe08a"/>`;
+  const bib = `<path d="M-52 26Q0 48 52 26Q58 74 0 84Q-58 74 -52 26Z" fill="#f0626b" stroke="${LINE}" stroke-width="6.5" stroke-linejoin="round"/><path d="M-40 38Q0 55 40 38" fill="none" stroke="#ff9aa0" stroke-width="5" stroke-linecap="round"/><circle cy="65" r="8" fill="#ffe08a"/>`;
   return { fur: BABY, wear: bib, hat: leaf(4, -96, -8, 0.92), faces: faceOf(BABY) };
 }
 
@@ -102,11 +102,11 @@ function mame(): Design {
 function kasa(): Design {
   // 唐草模様の風呂敷に、お団子をどっさり包んでいる
   const curl = (x: number, y: number, s: number): string => `<path d="M${x} ${y}c${-9 * s} ${-3 * s} ${-9 * s} ${-15 * s} ${1 * s} ${-14 * s}c${7 * s} ${1 * s} ${6 * s} ${10 * s} ${-1 * s} ${8 * s}"/>`;
-  const bundle = `<g transform="translate(-84 -4)"><circle r="46" fill="#4a9a63" stroke="${LINE}" stroke-width="${WIDTH}"/><g fill="none" stroke="#e8f7d8" stroke-width="4.500" stroke-linecap="round">${curl(-14, -8, 1.1)}${curl(-20, 26, 1)}${curl(-2, 34, 0.9)}${curl(-32, 6, 0.8)}</g></g>`;
-  const knot = `<g stroke="${LINE}" stroke-width="6.500" stroke-linejoin="round" fill="#4a9a63"><path d="M-92 4Q-40 40 0 38Q40 40 92 4L90 22Q44 56 0 52Q-44 56 -90 22Z"/><path d="M0 44C-14 30 -36 40 -34 54C-32 64 -10 60 0 48Z"/><path d="M0 44C14 30 36 40 34 54C32 64 10 60 0 48Z"/><circle cy="46" r="9"/></g>`;
+  const bundle = `<g transform="translate(-84 -4)"><circle r="46" fill="#4a9a63" stroke="${LINE}" stroke-width="${WIDTH}"/><g fill="none" stroke="#e8f7d8" stroke-width="4.5" stroke-linecap="round">${curl(-14, -8, 1.1)}${curl(-20, 26, 1)}${curl(-2, 34, 0.9)}${curl(-32, 6, 0.8)}</g></g>`;
+  const knot = `<g stroke="${LINE}" stroke-width="6.5" stroke-linejoin="round" fill="#4a9a63"><path d="M-92 4Q-40 40 0 38Q40 40 92 4L90 22Q44 56 0 52Q-44 56 -90 22Z"/><path d="M0 44C-14 30 -36 40 -34 54C-32 64 -10 60 0 48Z"/><path d="M0 44C14 30 36 40 34 54C32 64 10 60 0 48Z"/><circle cy="46" r="9"/></g>`;
   const id = uid('k');
   const hat = `<defs>${linear(id, [[0, '#f7dc9c'], [1, '#d9ab5f']])}</defs><path d="M0 -146Q12 -146 24 -132L112 -56Q122 -44 104 -42Q0 -66 -104 -42Q-122 -44 -112 -56L-24 -132Q-12 -146 0 -146Z" fill="url(#${id})" stroke="${LINE}" stroke-width="${WIDTH}" stroke-linejoin="round"/>
-<g fill="none" stroke="#b98440" stroke-width="4.500" stroke-linecap="round"><path d="M-28 -122Q0 -130 28 -122M-52 -101Q0 -114 52 -101M-77 -79Q0 -95 77 -79"/><path d="M-8 -138L-52 -58M8 -138L52 -58M0 -138V-62"/></g><path d="M-44 -112Q-24 -132 -12 -138" stroke="#fff3cf" stroke-width="6" stroke-linecap="round" fill="none"/>`;
+<g fill="none" stroke="#b98440" stroke-width="4.5" stroke-linecap="round"><path d="M-28 -122Q0 -130 28 -122M-52 -101Q0 -114 52 -101M-77 -79Q0 -95 77 -79"/><path d="M-8 -138L-52 -58M8 -138L52 -58M0 -138V-62"/></g><path d="M-44 -112Q-24 -132 -12 -138" stroke="#fff3cf" stroke-width="6" stroke-linecap="round" fill="none"/>`;
   return { fur: BROWN, behind: bundle, wear: knot, hat, faces: faceOf(BROWN) };
 }
 
@@ -115,19 +115,19 @@ function kabuto(): Design {
   // 金の鍬形がついた、紺色のかぶと
   const horns = `<path d="M-9 -84C-46 -98 -74 -134 -66 -172C-46 -140 -24 -122 0 -116C24 -122 46 -140 66 -172C74 -134 46 -98 9 -84Z" fill="#ffd24a" stroke="${LINE}" stroke-width="7" stroke-linejoin="round"/><path d="M-56 -146Q-44 -120 -18 -106" fill="none" stroke="#fff2b0" stroke-width="5" stroke-linecap="round"/>`;
   const bowl = `<defs>${linear(id, [[0, '#7486c9'], [1, '#3c4a86']])}</defs><g stroke="${LINE}" stroke-linejoin="round"><path d="M-88 -52Q-122 -58 -116 -22Q-112 -2 -92 -8Q-82 -26 -88 -52Z" fill="#e8505b" stroke-width="7"/><path d="M88 -52Q122 -58 116 -22Q112 -2 92 -8Q82 -26 88 -52Z" fill="#e8505b" stroke-width="7"/>
-<path d="M-94 -46C-96 -122 96 -122 94 -46Q0 -72 -94 -46Z" fill="url(#${id})" stroke-width="${WIDTH}"/></g><g fill="none" stroke="#2c3765" stroke-width="4" stroke-linecap="round"><path d="M-54 -62Q-50 -88 -30 -98M54 -62Q50 -88 30 -98"/></g><path d="M-98 -44Q0 -74 98 -44L94 -30Q0 -58 -94 -30Z" fill="#ffd24a" stroke="${LINE}" stroke-width="6.500" stroke-linejoin="round"/><g fill="${LINE}"><circle cx="-60" cy="-45" r="3"/><circle cx="-20" cy="-53" r="3"/><circle cx="20" cy="-53" r="3"/><circle cx="60" cy="-45" r="3"/></g><path d="M-74 -70Q-62 -90 -44 -98" stroke="#b9c5f2" stroke-width="6.500" stroke-linecap="round" fill="none"/>`;
+<path d="M-94 -46C-96 -122 96 -122 94 -46Q0 -72 -94 -46Z" fill="url(#${id})" stroke-width="${WIDTH}"/></g><g fill="none" stroke="#2c3765" stroke-width="4" stroke-linecap="round"><path d="M-54 -62Q-50 -88 -30 -98M54 -62Q50 -88 30 -98"/></g><path d="M-98 -44Q0 -74 98 -44L94 -30Q0 -58 -94 -30Z" fill="#ffd24a" stroke="${LINE}" stroke-width="6.5" stroke-linejoin="round"/><g fill="${LINE}"><circle cx="-60" cy="-45" r="3"/><circle cx="-20" cy="-53" r="3"/><circle cx="20" cy="-53" r="3"/><circle cx="60" cy="-45" r="3"/></g><path d="M-74 -70Q-62 -90 -44 -98" stroke="#b9c5f2" stroke-width="6.5" stroke-linecap="round" fill="none"/>`;
   // 胸当て
-  const plate = `<path d="M-64 30Q0 46 64 30L70 78Q0 96 -70 78Z" fill="#4f5f9f" stroke="${LINE}" stroke-width="6.500" stroke-linejoin="round"/><g stroke="#ff8088" stroke-width="5.500" stroke-linecap="round" stroke-dasharray="3 12"><path d="M-54 48Q0 62 54 48M-56 64Q0 79 56 64" fill="none"/></g>`;
+  const plate = `<path d="M-64 30Q0 46 64 30L70 78Q0 96 -70 78Z" fill="#4f5f9f" stroke="${LINE}" stroke-width="6.5" stroke-linejoin="round"/><g stroke="#ff8088" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="3 12"><path d="M-54 48Q0 62 54 48M-56 64Q0 79 56 64" fill="none"/></g>`;
   return { fur: BROWN, wear: plate, hat: bowl + horns, faces: faceOf(BROWN) };
 }
 
 function oyabun(): Design {
   // お団子を独り占めして、王さま気どり
   const cape = `<path d="M-70 -6C-118 10 -142 60 -132 100C-90 112 90 112 132 100C142 60 118 10 70 -6Z" fill="#d8434f" stroke="${LINE}" stroke-width="${WIDTH}" stroke-linejoin="round"/><path d="M-122 88Q-120 50 -100 26M122 88Q120 50 100 26" fill="none" stroke="#a82f3c" stroke-width="6" stroke-linecap="round"/>`;
-  const collar = `<path d="M-96 6Q-108 24 -96 36Q-86 48 -70 42Q-58 56 -40 48Q-24 62 0 52Q24 62 40 48Q58 56 70 42Q86 48 96 36Q108 24 96 6Q50 36 0 34Q-50 36 -96 6Z" fill="#fffaf2" stroke="${LINE}" stroke-width="6.500" stroke-linejoin="round"/><g fill="${LINE}"><ellipse cx="-80" cy="27" rx="3" ry="5"/><ellipse cx="-50" cy="38" rx="3" ry="5"/><ellipse cx="-24" cy="43" rx="3" ry="5"/><ellipse cx="24" cy="43" rx="3" ry="5"/><ellipse cx="50" cy="38" rx="3" ry="5"/><ellipse cx="80" cy="27" rx="3" ry="5"/></g><circle cy="48" r="12" fill="#ffd24a" stroke="${LINE}" stroke-width="5.500"/>`;
-  const ball = (x: number, y: number, color: string): string => `<circle cx="${x}" cy="${y}" r="15" fill="${color}" stroke="${LINE}" stroke-width="6"/><path d="M${x - 7} ${y - 5}q3 -4 7 -4" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/>`;
+  const collar = `<path d="M-96 6Q-108 24 -96 36Q-86 48 -70 42Q-58 56 -40 48Q-24 62 0 52Q24 62 40 48Q58 56 70 42Q86 48 96 36Q108 24 96 6Q50 36 0 34Q-50 36 -96 6Z" fill="#fffaf2" stroke="${LINE}" stroke-width="6.5" stroke-linejoin="round"/><g fill="${LINE}"><ellipse cx="-80" cy="27" rx="3" ry="5"/><ellipse cx="-50" cy="38" rx="3" ry="5"/><ellipse cx="-24" cy="43" rx="3" ry="5"/><ellipse cx="24" cy="43" rx="3" ry="5"/><ellipse cx="50" cy="38" rx="3" ry="5"/><ellipse cx="80" cy="27" rx="3" ry="5"/></g><circle cy="48" r="12" fill="#ffd24a" stroke="${LINE}" stroke-width="5.5"/>`;
+  const ball = (x: number, y: number, color: string): string => `<circle cx="${x}" cy="${y}" r="15" fill="${color}" stroke="${LINE}" stroke-width="6"/><path d="M${x - 7} ${y - 5}q3 -4 7 -4" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>`;
   const id = uid('q');
-  const crown = `<defs>${linear(id, [[0, '#ffe58a'], [1, '#f5b52e']])}</defs><path d="M-56 -76L-66 -134L-30 -110L0 -148L30 -110L66 -134L56 -76Q0 -94 -56 -76Z" fill="url(#${id})" stroke="${LINE}" stroke-width="${WIDTH}" stroke-linejoin="round"/><path d="M-52 -88Q0 -106 52 -88" fill="none" stroke="#d9902a" stroke-width="5"/><g stroke="${LINE}" stroke-width="4"><circle cy="-108" r="8" fill="#f0626b"/><circle cx="-30" cy="-101" r="5.500" fill="#7fd0f0"/><circle cx="30" cy="-101" r="5.500" fill="#7fd0f0"/></g>${ball(-66, -142, '#ffa9bd')}${ball(0, -158, '#fffaf0')}${ball(66, -142, '#a5d977')}`;
+  const crown = `<defs>${linear(id, [[0, '#ffe58a'], [1, '#f5b52e']])}</defs><path d="M-56 -76L-66 -134L-30 -110L0 -148L30 -110L66 -134L56 -76Q0 -94 -56 -76Z" fill="url(#${id})" stroke="${LINE}" stroke-width="${WIDTH}" stroke-linejoin="round"/><path d="M-52 -88Q0 -106 52 -88" fill="none" stroke="#d9902a" stroke-width="5"/><g stroke="${LINE}" stroke-width="4"><circle cy="-108" r="8" fill="#f0626b"/><circle cx="-30" cy="-101" r="5.5" fill="#7fd0f0"/><circle cx="30" cy="-101" r="5.5" fill="#7fd0f0"/></g>${ball(-66, -142, '#ffa9bd')}${ball(0, -158, '#fffaf0')}${ball(66, -142, '#a5d977')}`;
   const thick = `<path d="M-60 -52Q-40 -58 -18 -42M60 -52Q40 -58 18 -42" fill="none" stroke="${FACE_INK}" stroke-width="12" stroke-linecap="round"/>`;
   return { fur: DEEP, behind: cape, wear: collar, hat: crown, faces: faceOf(DEEP, { brows: thick }) };
 }
@@ -138,15 +138,15 @@ const DESIGNS: Readonly<Record<TanukiKind, () => Design>> = { chibi, mame, kasa,
 function bodyArt({ fur, behind = '', wear = '' }: Design): string {
   const id = uid('b');
   const ear = (side: -1 | 1): string => `<g transform="translate(${side * 62} -74) rotate(${side * 24})"><circle r="27" fill="${fur.base}" stroke="${LINE}" stroke-width="${WIDTH}"/><circle cy="3" r="15" fill="${fur.dark}"/><circle cy="7" r="8" fill="#e79a8c"/></g>`;
-  const foot = (x: number): string => `<g transform="translate(${x} 88)"><ellipse rx="27" ry="14.500" fill="${fur.dark}" stroke="${LINE}" stroke-width="6.500"/><g fill="#e8b79c"><ellipse cy="2.500" rx="8.500" ry="5"/><circle cx="-11" cy="-3" r="3"/><circle cx="0" cy="-6" r="3"/><circle cx="11" cy="-3" r="3"/></g></g>`;
+  const foot = (x: number): string => `<g transform="translate(${x} 88)"><ellipse rx="27" ry="14.5" fill="${fur.dark}" stroke="${LINE}" stroke-width="6.5"/><g fill="#e8b79c"><ellipse cy="2.5" rx="8.5" ry="5"/><circle cx="-11" cy="-3" r="3"/><circle cx="0" cy="-6" r="3"/><circle cx="11" cy="-3" r="3"/></g></g>`;
   const patch = (side: -1 | 1): string => `<ellipse cx="${side * 41}" cy="-17" rx="30" ry="23" transform="rotate(${side * 32} ${side * 41} -17)" fill="${fur.dark}"/>`;
   return `<defs>${radial(`${id}g`, [[0, fur.light], [0.55, fur.base], [1, fur.shade]], 'cx="0.42" cy="0.28" r="0.85"')}<clipPath id="${id}c"><path d="${BODY}"/></clipPath></defs>
 ${behind}${ear(-1)}${ear(1)}
-<path d="${BODY}" fill="${LINE}" stroke="${LINE}" stroke-width="${WIDTH}" transform="translate(0 2.500)"/><path d="${BODY}" fill="url(#${id}g)"/>
+<path d="${BODY}" fill="${LINE}" stroke="${LINE}" stroke-width="${WIDTH}" transform="translate(0 2.5)"/><path d="${BODY}" fill="url(#${id}g)"/>
 <g clip-path="url(#${id}c)"><path d="M-104 -4C-96 -40 -58 -46 -30 -42C-14 -40 -8 -58 0 -58C8 -58 14 -40 30 -42C58 -46 96 -40 104 -4C92 26 48 38 0 38C-48 38 -92 26 -104 -4Z" fill="${fur.cream}"/>${patch(-1)}${patch(1)}<ellipse cy="8" rx="33" ry="23" fill="${fur.cream}"/>
 <ellipse cy="72" rx="66" ry="42" fill="${fur.cream}"/><path d="M-110 40Q-70 96 10 92Q80 86 108 20V120H-110Z" fill="${fur.shade}" opacity="0.28"/></g>
-<g fill="${fur.cream}"><ellipse cx="-31" cy="-57" rx="11" ry="6.500" transform="rotate(-14 -31 -57)"/><ellipse cx="31" cy="-57" rx="11" ry="6.500" transform="rotate(14 31 -57)"/></g>
-${wear === '' ? `<path d="M-5.500 60l11 11M5.500 60l-11 11" stroke="${fur.shade}" stroke-width="5" stroke-linecap="round"/>` : ''}
+<g fill="${fur.cream}"><ellipse cx="-31" cy="-57" rx="11" ry="6.5" transform="rotate(-14 -31 -57)"/><ellipse cx="31" cy="-57" rx="11" ry="6.5" transform="rotate(14 31 -57)"/></g>
+${wear === '' ? `<path d="M-5.5 60l11 11M5.5 60l-11 11" stroke="${fur.shade}" stroke-width="5" stroke-linecap="round"/>` : ''}
 <path d="M-66 -50Q-54 -70 -32 -78" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity="0.5"/>
 <path d="${BODY}" fill="none" stroke="${LINE}" stroke-width="${WIDTH}" stroke-linejoin="round"/>${foot(-44)}${foot(44)}${wear}`;
 }

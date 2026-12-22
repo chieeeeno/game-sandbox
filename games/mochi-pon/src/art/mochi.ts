@@ -46,7 +46,7 @@ const SQUARE = 'M-58 -87Q0 -97 58 -87Q88 -82 93 -52Q101 2 94 55Q89 86 58 91Q0 98
 
 /** 前足。 */
 function paw(x: number, y: number, angle: number, dough: Dough): string {
-  return `<ellipse cx="0" cy="0" rx="13.500" ry="17" transform="translate(${x} ${y}) rotate(${angle})" fill="${dough.light}" stroke="${dough.line}" stroke-width="6"/>`;
+  return `<ellipse cx="0" cy="0" rx="13.5" ry="17" transform="translate(${x} ${y}) rotate(${angle})" fill="${dough.light}" stroke="${dough.line}" stroke-width="6"/>`;
 }
 
 /** 前足のポーズ。 */
@@ -76,14 +76,14 @@ function speckle(seed: number, count: number, draw: (x: number, y: number, angle
 /** 桜の花。 */
 function blossom(x: number, y: number, size: number): string {
   const petal = 'M0 -3C-13 -11 -11 -27 -4 -29L0 -24L4 -29C11 -27 13 -11 0 -3Z';
-  return `<g transform="translate(${x} ${y}) scale(${size})">${[0, 72, 144, 216, 288].map((a) => `<path d="${petal}" transform="rotate(${a})" fill="#fff0f4" stroke="#e2738f" stroke-width="3.500" stroke-linejoin="round"/>`).join('')}<circle r="5.500" fill="#ffd45e"/><g stroke="#e2738f" stroke-width="2" stroke-linecap="round">${[36, 108, 180, 252, 324].map((a) => `<path d="M0 -7V-13" transform="rotate(${a})"/>`).join('')}</g></g>`;
+  return `<g transform="translate(${x} ${y}) scale(${size})">${[0, 72, 144, 216, 288].map((a) => `<path d="${petal}" transform="rotate(${a})" fill="#fff0f4" stroke="#e2738f" stroke-width="3.5" stroke-linejoin="round"/>`).join('')}<circle r="5.5" fill="#ffd45e"/><g stroke="#e2738f" stroke-width="2" stroke-linecap="round">${[36, 108, 180, 252, 324].map((a) => `<path d="M0 -7V-13" transform="rotate(${a})"/>`).join('')}</g></g>`;
 }
 
 function shiro(): Design {
   const dough: Dough = { light: '#ffffff', base: '#fff8ee', shade: '#f0d6cb', inner: '#ffb7c8', line: INK };
   const id = uid('o');
   const mikan = `<defs>${radial(id, [[0, '#ffcf7a'], [0.55, '#ffa53a'], [1, '#f0811e']], 'cx="0.38" cy="0.32" r="0.8"')}</defs>
-<g transform="translate(0 -103) rotate(-5)"><path d="M-29 1C-29 -18 -15 -25 0 -25C15 -25 29 -18 29 1C29 17 15 23 0 23C-15 23 -29 17 -29 1Z" fill="url(#${id})" stroke="${INK}" stroke-width="7"/><g fill="#e8761c" opacity="0.75"><circle cx="13" cy="8" r="1.900"/><circle cx="3" cy="13" r="1.900"/><circle cx="20" cy="0" r="1.700"/><circle cx="-10" cy="12" r="1.700"/></g><ellipse cx="-11" cy="-9" rx="7" ry="4.500" fill="#fff" opacity="0.8" transform="rotate(-30 -11 -9)"/>
+<g transform="translate(0 -103) rotate(-5)"><path d="M-29 1C-29 -18 -15 -25 0 -25C15 -25 29 -18 29 1C29 17 15 23 0 23C-15 23 -29 17 -29 1Z" fill="url(#${id})" stroke="${INK}" stroke-width="7"/><g fill="#e8761c" opacity="0.75"><circle cx="13" cy="8" r="1.9"/><circle cx="3" cy="13" r="1.9"/><circle cx="20" cy="0" r="1.7"/><circle cx="-10" cy="12" r="1.7"/></g><ellipse cx="-11" cy="-9" rx="7" ry="4.5" fill="#fff" opacity="0.8" transform="rotate(-30 -11 -9)"/>
 <path d="M0 -24q-1 -5 2 -9" fill="none" stroke="#5f8a3a" stroke-width="6" stroke-linecap="round"/><path d="M2 -28C14 -46 34 -43 40 -34C30 -22 13 -20 2 -28Z" fill="#8fd05e" stroke="#3f7030" stroke-width="5" stroke-linejoin="round"/><path d="M9 -30Q22 -36 31 -34" fill="none" stroke="#3f7030" stroke-width="3" stroke-linecap="round"/></g>`;
   const blush = cheeks(62, 27);
   const base = blush + nose(15);
@@ -104,7 +104,7 @@ function shiro(): Design {
 function sakura(): Design {
   const dough: Dough = { light: '#ffe6ec', base: '#ffc2d0', shade: '#f191aa', inner: '#ff93ad', line: '#7a3d48' };
   // 道明寺粉のつぶつぶ
-  const grains = speckle(8, 46, (x, y, angle, pick) => `<ellipse cx="${x}" cy="${y}" rx="6.500" ry="4.500" transform="rotate(${angle} ${x} ${y})" fill="${pick < 0.6 ? '#ffe3ea' : '#f7a5ba'}" opacity="0.75"/>`);
+  const grains = speckle(8, 46, (x, y, angle, pick) => `<ellipse cx="${x}" cy="${y}" rx="6.5" ry="4.5" transform="rotate(${angle} ${x} ${y})" fill="${pick < 0.6 ? '#ffe3ea' : '#f7a5ba'}" opacity="0.75"/>`);
   const id = uid('l');
   // 桜の葉を、エプロンのように巻く
   const leaf = 'M-101 20C-84 34 -74 28 -62 42C-50 38 -44 52 -31 52C-22 46 -10 60 2 57C14 60 24 47 35 51C46 50 52 38 64 41C74 28 86 32 101 17C106 60 88 98 0 99C-88 98 -106 60 -101 20Z';
@@ -129,11 +129,11 @@ function sakura(): Design {
 function yomogi(): Design {
   const dough: Dough = { light: '#e3f5c8', base: '#bfe196', shade: '#8abb62', inner: '#ffc0b0', line: '#3f5a2c' };
   // 練りこんだよもぎの葉
-  const herbs = speckle(21, 26, (x, y, angle, pick) => `<ellipse cx="${x}" cy="${y}" rx="${round(3 + pick * 3)}" ry="2.400" transform="rotate(${angle} ${x} ${y})" fill="${pick < 0.5 ? '#82b257' : '#a2cf78'}" opacity="0.85"/>`);
+  const herbs = speckle(21, 26, (x, y, angle, pick) => `<ellipse cx="${x}" cy="${y}" rx="${round(3 + pick * 3)}" ry="2.4" transform="rotate(${angle} ${x} ${y})" fill="${pick < 0.5 ? '#82b257' : '#a2cf78'}" opacity="0.85"/>`);
   const sprout = `<g stroke="#3f7030" stroke-width="6" stroke-linejoin="round"><path d="M0 -86Q-2 -100 0 -110" fill="none" stroke-linecap="round"/><path d="M0 -108C-8 -132 -34 -132 -42 -122C-36 -104 -14 -98 0 -108Z" fill="#8fd05e"/><path d="M0 -108C6 -136 32 -140 43 -130C38 -110 16 -100 0 -108Z" fill="#a9e077"/></g>`;
   // ねじりハチマキ。結び目を横に出す
-  const band = `<path d="M-91 -36Q0 -66 91 -36L95 -17Q0 -47 -95 -17Z" fill="#fff" stroke="${dough.line}" stroke-width="6.500" stroke-linejoin="round"/><g stroke="#ff6f7d" stroke-width="7" stroke-linecap="round"><path d="M-68 -38l-7 11M-40 -46l-5 11M-13 -50l-2 11M14 -50l2 11M41 -46l5 11M68 -38l7 11"/></g>
-<g transform="translate(-92 -28)" fill="#fff" stroke="${dough.line}" stroke-width="6" stroke-linejoin="round"><path d="M0 0C-22 -26 -40 -22 -38 -10C-36 0 -14 6 0 0Z"/><path d="M0 0C-30 6 -40 22 -30 28C-20 32 -4 14 0 0Z"/><circle r="8.500"/></g>`;
+  const band = `<path d="M-91 -36Q0 -66 91 -36L95 -17Q0 -47 -95 -17Z" fill="#fff" stroke="${dough.line}" stroke-width="6.5" stroke-linejoin="round"/><g stroke="#ff6f7d" stroke-width="7" stroke-linecap="round"><path d="M-68 -38l-7 11M-40 -46l-5 11M-13 -50l-2 11M14 -50l2 11M41 -46l5 11M68 -38l7 11"/></g>
+<g transform="translate(-92 -28)" fill="#fff" stroke="${dough.line}" stroke-width="6" stroke-linejoin="round"><path d="M0 0C-22 -26 -40 -22 -38 -10C-36 0 -14 6 0 0Z"/><path d="M0 0C-30 6 -40 22 -30 28C-20 32 -4 14 0 0Z"/><circle r="8.5"/></g>`;
   const base = cheeks(62, 32, '#ff8f7a') + nose(20, '#ef7f70');
   const eye = { iris: '#5d8a3f' };
   return {
@@ -158,7 +158,7 @@ function yaki(): Design {
 <g stroke="#7a4119" stroke-width="8" stroke-linecap="round" opacity="0.75"><path d="M-50 -82L-34 -58"/><path d="M-16 -88L2 -60"/><path d="M22 -86L38 -60"/><path d="M56 -78L68 -58"/></g>`;
   const band = uid('n');
   // 海苔
-  const nori = `<defs>${linear(band, [[0, '#3f5a49'], [1, '#22372d']])}</defs><path d="M-99 45Q0 62 99 45Q100 62 94 80Q0 100 -94 80Q-100 62 -99 45Z" fill="url(#${band})" stroke="#1c2b24" stroke-width="6.500" stroke-linejoin="round"/><path d="M-82 58Q-40 66 -12 66" fill="none" stroke="#7fa58d" stroke-width="5" stroke-linecap="round" opacity="0.8"/><g fill="#6d9079" opacity="0.6"><circle cx="30" cy="74" r="2.500"/><circle cx="52" cy="66" r="2.200"/><circle cx="-34" cy="80" r="2.500"/><circle cx="68" cy="74" r="2"/><circle cx="6" cy="83" r="2.200"/></g>`;
+  const nori = `<defs>${linear(band, [[0, '#3f5a49'], [1, '#22372d']])}</defs><path d="M-99 45Q0 62 99 45Q100 62 94 80Q0 100 -94 80Q-100 62 -99 45Z" fill="url(#${band})" stroke="#1c2b24" stroke-width="6.5" stroke-linejoin="round"/><path d="M-82 58Q-40 66 -12 66" fill="none" stroke="#7fa58d" stroke-width="5" stroke-linecap="round" opacity="0.8"/><g fill="#6d9079" opacity="0.6"><circle cx="30" cy="74" r="2.5"/><circle cx="52" cy="66" r="2.2"/><circle cx="-34" cy="80" r="2.5"/><circle cx="68" cy="74" r="2"/><circle cx="6" cy="83" r="2.2"/></g>`;
   // 湯気
   const steam = '<g fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity="0.92"><path d="M-14 -106q-10 -10 0 -20t0 -20"/><path d="M14 -110q-9 -9 0 -18t0 -16"/></g>';
   const base = cheeks(65, 20, '#ff6f4f', 1.18) + nose(9, '#ee7a57');
@@ -184,8 +184,8 @@ function anko(): Design {
   const id = uid('a');
   // あんこのフード。ふちは、とろりと垂れた形にする
   const hood = 'M0 -96C56 -96 92 -62 98 -12C104 40 98 74 74 86C62 90 60 74 64 58C68 42 74 20 62 2C52 -12 44 -34 24 -28C10 -24 8 -10 -4 -12C-18 -14 -22 -34 -38 -26C-56 -16 -72 8 -66 40C-64 58 -62 78 -72 86C-98 76 -104 40 -98 -12C-92 -62 -56 -96 0 -96Z';
-  const beans = speckle(33, 60, (x, y, angle, pick) => `<ellipse cx="${x}" cy="${y}" rx="8" ry="5.500" transform="rotate(${angle} ${x} ${y})" fill="${pick < 0.5 ? '#6b3a49' : '#a8707f'}" opacity="${pick < 0.5 ? 0.8 : 0.7}"/>`);
-  const wear = `<defs>${linear(id, [[0, '#a56b7b'], [0.5, '#8a5161'], [1, '#6f3d4c']])}<clipPath id="${id}h"><path d="${hood}"/></clipPath></defs><path d="${hood}" fill="url(#${id})"/><g clip-path="url(#${id}h)">${beans}</g><path d="${hood}" fill="none" stroke="${dough.line}" stroke-width="7" stroke-linejoin="round"/><path d="M-70 -44Q-52 -72 -22 -80" fill="none" stroke="#dba9b5" stroke-width="10" stroke-linecap="round"/><circle cx="-79" cy="-24" r="5.500" fill="#dba9b5"/>`;
+  const beans = speckle(33, 60, (x, y, angle, pick) => `<ellipse cx="${x}" cy="${y}" rx="8" ry="5.5" transform="rotate(${angle} ${x} ${y})" fill="${pick < 0.5 ? '#6b3a49' : '#a8707f'}" opacity="${pick < 0.5 ? 0.8 : 0.7}"/>`);
+  const wear = `<defs>${linear(id, [[0, '#a56b7b'], [0.5, '#8a5161'], [1, '#6f3d4c']])}<clipPath id="${id}h"><path d="${hood}"/></clipPath></defs><path d="${hood}" fill="url(#${id})"/><g clip-path="url(#${id}h)">${beans}</g><path d="${hood}" fill="none" stroke="${dough.line}" stroke-width="7" stroke-linejoin="round"/><path d="M-70 -44Q-52 -72 -22 -80" fill="none" stroke="#dba9b5" stroke-width="10" stroke-linecap="round"/><circle cx="-79" cy="-24" r="5.5" fill="#dba9b5"/>`;
   const base = cheeks(44, 34, '#ff7f9c', 0.92) + nose(22, '#e8798d');
   // おっとりした性格なので、まゆげはいつも下がっている
   const gentle = brows(30, -13, -5, 6.5);
@@ -223,9 +223,9 @@ export function mochiRig(kind: MochiKind): MochiRig {
 /** 体。下の方に影、左上につやを入れて、ぷっくりさせる。 */
 function bodyArt({ dough, silhouette, pattern, wear }: Design): string {
   const id = uid('b');
-  const foot = (x: number): string => `<ellipse cx="${x}" cy="88" rx="23" ry="12.500" fill="${dough.light}" stroke="${dough.line}" stroke-width="6.500"/>`;
+  const foot = (x: number): string => `<ellipse cx="${x}" cy="88" rx="23" ry="12.5" fill="${dough.light}" stroke="${dough.line}" stroke-width="6.5"/>`;
   return `<defs>${radial(`${id}g`, [[0, dough.light], [0.5, dough.base], [1, dough.shade]], 'cx="0.4" cy="0.3" r="0.82"')}<clipPath id="${id}c"><path d="${silhouette}"/></clipPath></defs>
-<path d="${silhouette}" fill="${dough.line}" stroke="${dough.line}" stroke-width="${LINE}" stroke-linejoin="round" transform="translate(0 2.500)"/>
+<path d="${silhouette}" fill="${dough.line}" stroke="${dough.line}" stroke-width="${LINE}" stroke-linejoin="round" transform="translate(0 2.5)"/>
 <path d="${silhouette}" fill="url(#${id}g)"/>
 <g clip-path="url(#${id}c)">${pattern}<path d="M-110 30Q-60 88 10 84Q80 78 108 4V120H-110Z" fill="${dough.shade}" opacity="0.5"/></g>
 <path d="M-72 -34Q-58 -62 -30 -74" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" opacity="0.95"/><circle cx="-79" cy="-13" r="6" fill="#fff" opacity="0.95"/>
@@ -239,6 +239,6 @@ function earArt({ dough, ear }: Design, side: -1 | 1, unit: number): Art {
   const inside = 'M-9 4C-14 -22 -13 -60 -2 -66C11 -61 14 -24 9 4Z';
   const color = ear.color ?? dough.base;
   const light = ear.color ?? dough.light;
-  const body = `<g transform="rotate(${side * ear.tilt}) scale(${side} 1)"><defs>${linear(id, [[0, light], [1, color]])}</defs><path d="${outside}" fill="url(#${id})" stroke="${dough.line}" stroke-width="${LINE}" stroke-linejoin="round"/><path d="${inside}" fill="${dough.inner}"/><path d="M-7 -14C-9 -34 -7 -50 -2 -56" fill="none" stroke="#fff" stroke-width="4.500" stroke-linecap="round" opacity="0.6"/></g>`;
+  const body = `<g transform="rotate(${side * ear.tilt}) scale(${side} 1)"><defs>${linear(id, [[0, light], [1, color]])}</defs><path d="${outside}" fill="url(#${id})" stroke="${dough.line}" stroke-width="${LINE}" stroke-linejoin="round"/><path d="${inside}" fill="${dough.inner}"/><path d="M-7 -14C-9 -34 -7 -50 -2 -56" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" opacity="0.6"/></g>`;
   return { body, box: { x: -62, y: -100, w: 124, h: 126 }, unit };
 }

@@ -11,6 +11,7 @@ import type { StageId, WorldId } from '../game/stages/types';
 import { bakeMochi, bakeParticles, bakeStage, bakeTanuki, bakeWorld } from '../gfx/library';
 import type { Renderer } from '../gfx/renderer';
 import type { TextureStore } from '../gfx/textures';
+import { TanukiView } from '../gfx/characterViews';
 import { TitleView } from '../gfx/titleView';
 import { FakeStore, stubCanvas } from '../testing/fakes';
 import { Play } from './play';
@@ -132,6 +133,26 @@ describe('遊んでいるとき', () => {
     run(play, 20, () => ui.querySelector('.result-panel') !== null);
     expect(ui.querySelector('.result-panel')?.textContent).toContain('ざんねん');
     expect(save.data.best).toEqual({});
+  });
+
+  it('たぬきは、1 匹も倒せなかったときだけ笑う', () => {
+    const laugh = vi.spyOn(TanukiView.prototype, 'show');
+    const laughs = (): number => laugh.mock.calls.filter(([face]) => face === 'laugh').length;
+    const { play } = start('1-3');
+    // 3 つに分かれて 1 匹だけ倒し、残りは 1 つずつ消えていく
+    play.session.aim(pullFrom(1.35, 0.5));
+    play.session.launch();
+    run(play, 0.4);
+    play.session.useAbility();
+    play.session.world.tanukis[0]!.body.setTransform({ x: 60, y: 1 }, 0);
+    run(play, 15, () => play.session.canAim);
+    expect(play.session.world.tanukis).toHaveLength(3);
+    expect(laughs()).toBe(0);
+    // 次は 1 匹も倒せない
+    play.session.aim(pullFrom(1.4, 0.4));
+    play.session.launch();
+    run(play, 15, () => play.session.canAim);
+    expect(laughs()).toBeGreaterThan(0);
   });
 
   it('途中でやめたあとに、結果の小窓が遅れて出たりしない', () => {
