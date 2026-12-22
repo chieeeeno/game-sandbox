@@ -222,8 +222,12 @@ export class Hud {
 
     this.set('banner', model.banner ? `${model.banner.kind}|${model.banner.title}` : '', () => {
       const { banner } = model;
-      this.banner.className = banner ? `banner on ${banner.kind}` : 'banner';
-      if (!banner) return;
+      if (!banner) {
+        // 位置や文字はそのままにして、薄れて消えるようにする
+        this.banner.classList.remove('on');
+        return;
+      }
+      this.banner.className = `banner on ${banner.kind}`;
       this.banner.replaceChildren(h('p', {}, banner.sub), h('h2', {}, banner.title));
     });
   }

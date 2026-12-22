@@ -95,7 +95,7 @@ export const ENEMY_SPECS: Readonly<Record<EnemyKind, EnemySpec>> = {
   gunship: {
     label: '攻撃機',
     model: 'gunship',
-    hp: 330,
+    hp: 460,
     radius: 9,
     score: 1200,
     maxLocks: 6,

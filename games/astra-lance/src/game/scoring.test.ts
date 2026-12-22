@@ -24,6 +24,15 @@ describe('ScoreKeeper', () => {
     expect(score.chainRatio).toBe(0);
   });
 
+  it('ミサイルやボスの部品は、連続撃墜には数えるが撃墜数には含めない', () => {
+    const score = new ScoreKeeper();
+    score.addKill(100);
+    score.addKill(50, false);
+    expect(score.kills).toBe(1);
+    expect(score.chain).toBe(2);
+    expect(score.score).toBe(150);
+  });
+
   it('難易度の倍率が得点に掛かる', () => {
     expect(new ScoreKeeper(1.4).addKill(100)).toBe(140);
   });

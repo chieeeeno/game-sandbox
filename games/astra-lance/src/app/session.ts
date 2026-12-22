@@ -662,7 +662,7 @@ export class StageSession {
     this.hud.visible = false;
     this.hud.boss = null;
     this.audio.playMusic(null, 2.4);
-    this.score.addKill(10000);
+    this.score.addKill(10000, false);
   }
 
   /**
@@ -773,6 +773,11 @@ export class StageSession {
     this.escorted = true;
     const { player } = this;
     player.invulnerable = 999;
+    player.bank = 0;
+    // 水平に、惑星を背にして飛び去る。正面から映したときに、背景に惑星が入る
+    const planet = this.stage.atmosphere.sky.planets[0]?.direction;
+    if (planet) this.arenaFlight.begin(new Vector3(-planet.x, 0, -planet.z).normalize());
+    this.arenaFlight.update(0, HANDS_OFF, player, null);
     const special = this.scene.outroShots?.(player);
     if (special) {
       this.sequence = new ShotSequence(special);
@@ -907,7 +912,7 @@ export class StageSession {
     gfx.dust.update(gfx.camera.position, player.velocity, (0.5 + Math.max(0, player.thrust) * 0.8) * speed);
     const post = gfx.post.settings;
     post.radial = damp(post.radial, Math.max(0, player.thrust) * 0.075, 6, dt);
-    post.aberration = 0.006 + Math.max(0, player.thrust) * 0.012 + this.rig.trauma * 0.02;
+    post.aberration = 0.004 + Math.max(0, player.thrust) * 0.006 + this.rig.trauma * 0.01;
     post.hurt = damp(post.hurt, player.alive && player.hp < 30 ? 0.22 + 0.12 * Math.sin(gfx.time * 6) : 0, 5, dt);
     post.glitch = Math.max(0, post.glitch - dt * 3);
     post.flash.multiplyScalar(Math.exp(-3.4 * dt));

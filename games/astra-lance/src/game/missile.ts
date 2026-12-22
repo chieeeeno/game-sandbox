@@ -31,7 +31,7 @@ export interface MissileSpec {
 export const PLAYER_MISSILE: MissileSpec = { speed: 300, turn: 7.5, life: 4.2, damage: 62, radius: 2 };
 
 /** 敵のミサイルの性能。 */
-export const ENEMY_MISSILE: MissileSpec = { speed: 74, turn: 1.15, life: 6.5, damage: 16, radius: 2.4 };
+export const ENEMY_MISSILE: MissileSpec = { speed: 74, turn: 1.15, life: 6.5, damage: 13, radius: 2.4 };
 
 /** 計算用の一時領域。 */
 const desired = new Vector3();

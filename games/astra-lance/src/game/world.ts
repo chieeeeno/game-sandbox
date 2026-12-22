@@ -56,7 +56,7 @@ const turn = new Quaternion();
 const ZERO = new Vector3();
 
 /** 敵の弾 1 発の威力。 */
-const ENEMY_SHOT_DAMAGE = 9;
+const ENEMY_SHOT_DAMAGE = 8;
 /** 敵の弾の、自機の前進を基準にした速さ。 */
 const ENEMY_SHOT_SPEED = 92;
 
@@ -298,11 +298,24 @@ export class World {
    * @param size 爆発の大きさ
    * @param score 基本点
    * @param velocity 倒した物の速度
+   * @param counted 撃墜数に含めるか
    */
-  recordKill(position: Vector3, size: number, score: number, velocity: Vector3): void {
-    const points = this.score.addKill(score);
+  recordKill(position: Vector3, size: number, score: number, velocity: Vector3, counted = false): void {
+    const points = this.score.addKill(score, counted);
     this.notices.push({ type: 'kill', points, position: position.clone() });
     this.effects.explosion(position, size, velocity);
+  }
+
+  /**
+   * ボスの部品が壊れたことを記録する。自機が傷ついていれば、修理品を落とす。
+   * @param position 位置
+   * @param size 爆発の大きさ
+   * @param score 基本点
+   * @param velocity 部品の速度
+   */
+  recordBreak(position: Vector3, size: number, score: number, velocity: Vector3): void {
+    this.recordKill(position, size, score, velocity);
+    if (this.player.hp < 60) this.dropPickup('repair', position);
   }
 
   /**
@@ -523,9 +536,8 @@ export class World {
       const enemy = this.enemies[i] as Enemy;
       if (enemy.alive) continue;
       if (!enemy.escaped) {
-        this.recordKill(enemy.position, enemy.radius, enemy.spec.score, enemy.velocity);
-        // 大型機は、傷ついているときほど修理品を落とす
-        if (enemy.kind === 'gunship') this.dropPickup(this.player.hp < 60 ? 'repair' : 'power', enemy.position);
+        this.recordKill(enemy.position, enemy.radius, enemy.spec.score, enemy.velocity, true);
+        this.dropReward(enemy);
       }
       enemy.dispose();
       this.enemies.splice(i, 1);
@@ -533,6 +545,17 @@ export class World {
     for (let i = this.missiles.length - 1; i >= 0; i--) {
       if (!(this.missiles[i] as Missile).alive) this.missiles.splice(i, 1);
     }
+  }
+
+  /**
+   * 倒した敵に応じて品物を落とす。
+   * @param enemy 倒した敵
+   */
+  private dropReward(enemy: Enemy): void {
+    const hurt = this.player.hp < 60;
+    if (enemy.kind === 'gunship') this.dropPickup(hurt ? 'repair' : 'power', enemy.position);
+    // ボス戦では回復の機会が少ないので、傷ついているときに護衛を倒せば修理品が出るようにする
+    else if (enemy.motion.kind === 'dogfight' && hurt) this.dropPickup('repair', enemy.position);
   }
 
   /** 敵の弾とミサイルをすべて消す。ボスを倒した直後などに使う。 */

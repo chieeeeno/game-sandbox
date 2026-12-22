@@ -78,7 +78,8 @@ describe('PythonBoss', () => {
     expect(boss.defeated).toBe(false);
     destroy(boss.head);
     expect(boss.defeated).toBe(true);
-    expect(world.score.kills).toBe(6);
+    expect(world.score.maxChain).toBe(6);
+    expect(world.score.kills).toBe(0);
     expect(boss.ratio).toBe(0);
   });
 

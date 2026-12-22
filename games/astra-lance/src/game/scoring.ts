@@ -89,10 +89,11 @@ export class ScoreKeeper {
   /**
    * 撃墜を記録する。
    * @param base 敵の基本点
+   * @param counted 撃墜数に含めるか。撃ち落としたミサイルやボスの部品は、連続撃墜だけに数える
    * @returns 実際に入った点
    */
-  addKill(base: number): number {
-    this.kills++;
+  addKill(base: number, counted = true): number {
+    if (counted) this.kills++;
     this.chain++;
     this.chainTime = CHAIN_WINDOW;
     this.maxChain = Math.max(this.maxChain, this.chain);

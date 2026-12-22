@@ -71,7 +71,7 @@ export function buildHazardPart(kind: Exclude<HazardKind, 'laser'>): BufferGeome
     else b.box(x * 2.06, length / pieces, z * 2.06, { at: [0, at, 0], color });
   }
   if (long === 'x') {
-    b.box(x * 2, 0.4, 0.6, { at: [0, 0, z * 1.1], color: STRIPE.lamp, glow: 4 });
+    b.box(x * 2, 0.4, 0.6, { at: [0, 0, z * 1.1], color: STRIPE.lamp, glow: 2 });
   } else {
     // 先端の押しつぶす部分
     b.box(x * 2.3, 3, z * 2.3, { at: [0, -y + 1.4, 0], color: STRIPE.dark });

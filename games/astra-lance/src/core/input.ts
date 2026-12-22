@@ -337,6 +337,14 @@ export class InputManager {
     if (down) this.scheme = 'mouse';
   }
 
+  /**
+   * まだ何も操作されていないときに使う機器を決める。スマホで始めるときに呼ぶ。
+   * @param scheme 機器
+   */
+  prefer(scheme: ControlScheme): void {
+    this.scheme = scheme;
+  }
+
   /** すべてのキーとボタンを離したことにする。 */
   releaseAll(): void {
     this.keys.clear();

@@ -63,8 +63,10 @@ function nextPaint(): Promise<void> {
 function detectGpu(): string | null {
   const gl = document.createElement('canvas').getContext('webgl2');
   if (!gl) return null;
-  const info = gl.getExtension('WEBGL_debug_renderer_info');
-  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
+  let name = String(gl.getParameter(gl.RENDERER) ?? '');
+  // Chrome と Safari は本当の名前を隠しているので、専用の機能で調べる
+  const info = /webkit/i.test(name) ? gl.getExtension('WEBGL_debug_renderer_info') : null;
+  if (info) name = String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL) ?? '');
   gl.getExtension('WEBGL_lose_context')?.loseContext();
   return name;
 }
@@ -373,7 +375,10 @@ export class App {
     await nextPaint();
     await session.prepare();
     briefing.progress(0.8);
-    await this.audio.prepareMusic([stage.data.music, stage.data.bossMusic, 'ending']);
+    // 音楽の準備が遅い端末では、出来上がりを待たずに出撃できるようにする
+    const { music, bossMusic, escape } = stage.data;
+    const tracks = [music, bossMusic, ...(escape ? [escape.music] : []), 'ending'] as const;
+    await Promise.race([this.audio.prepareMusic(tracks), new Promise((resolve) => setTimeout(resolve, 7000))]);
     this.session = session;
     briefing.ready(() => {
       this.enterFullscreen();
@@ -397,6 +402,7 @@ export class App {
   private beginPlay(): void {
     this.mode = 'play';
     this.input.releaseAll();
+    if (this.touching) this.input.prefer('touch');
     this.resolution.reset();
     this.gfx.setScale(1);
     this.show(null);

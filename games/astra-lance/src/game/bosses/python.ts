@@ -109,7 +109,7 @@ export class PythonBoss implements Boss {
   /** @inheritdoc */
   readonly obstacles = [];
   /** 頭。 */
-  readonly head = new BossPart('頭部', 1050, 13, 6, 3000);
+  readonly head = new BossPart('頭部', 1350, 13, 6, 3000);
   /** 胴体の核。 */
   readonly cores: BossPart[];
   /** 節ごとの当たり判定。 */
@@ -129,7 +129,7 @@ export class PythonBoss implements Boss {
   /** ばらつきを作る乱数。 */
   private readonly random = new Random(1984);
   /** 頭のレーザー。 */
-  private readonly laser = new LaserCannon({ charge: 1.5, fire: 2, width: 5.5, length: 620, damage: 24, color: LASER_COLOR });
+  private readonly laser = new LaserCannon({ charge: 1.7, fire: 1.7, width: 5, length: 520, damage: 14, color: LASER_COLOR });
   /** 頭からの扇状の弾。 */
   private readonly fan = new AttackTimer(2.7, 2.2);
   /** 胴体からのミサイル。 */
@@ -137,7 +137,7 @@ export class PythonBoss implements Boss {
   /** 突進。 */
   private readonly charge = new AttackTimer(13, 9);
   /** レーザー。 */
-  private readonly sweep = new AttackTimer(8.5, 3);
+  private readonly sweep = new AttackTimer(10, 4);
   /** 突進を続ける残り時間（秒）。 */
   private charging = 0;
   /** 経過時間（秒）。 */
@@ -184,7 +184,7 @@ export class PythonBoss implements Boss {
         this.parts.push(new BossPart('尾', 1, 7, 0, 0));
       } else {
         group.add(new Mesh(core ? cored : plain, own));
-        this.parts.push(core ? new BossPart('冷却核', 165, 9.5, 3, 1200) : new BossPart('胴体', 1, 8.5, 0, 0));
+        this.parts.push(core ? new BossPart('冷却核', 220, 9.5, 4, 1200) : new BossPart('胴体', 1, 8.5, 0, 0));
         group.scale.setScalar(1.04 - i * 0.018);
       }
       group.traverse((node) => (node.castShadow = node.receiveShadow = true));
@@ -273,7 +273,7 @@ export class PythonBoss implements Boss {
     const pace = this.laser.state !== 'idle' ? 34 : this.charging > 0 ? 112 : this.exposed ? 80 : 64;
     this.speed = damp(this.speed, pace, 1.8, dt);
     aim.copy(goal).sub(this.head.position).normalize();
-    rotateTowards(this.heading, aim, (this.charging > 0 ? 0.95 : this.laser.state === 'fire' ? 0.42 : 0.85) * dt);
+    rotateTowards(this.heading, aim, (this.charging > 0 ? 0.95 : this.laser.state === 'fire' ? 0.26 : 0.85) * dt);
     this.head.velocity.copy(this.heading).multiplyScalar(this.speed);
     this.head.position.addScaledVector(this.head.velocity, dt);
     this.focus.copy(this.head.position);
@@ -317,7 +317,7 @@ export class PythonBoss implements Boss {
       // 光が消えて、焼け焦げた色になる
       material.hull.uGlow.value = 0;
       material.color.setScalar(0.32);
-      world.recordKill(part.position, 15, part.score, part.velocity);
+      world.recordBreak(part.position, 15, part.score, part.velocity);
       const left = this.cores.filter((core) => !core.destroyed).length;
       if (left === 3) this.message = '冷却核、残り 3 つ。動きが荒くなっています！';
     }

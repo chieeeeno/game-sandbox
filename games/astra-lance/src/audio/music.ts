@@ -3,14 +3,22 @@
  *
  * 遊んでいる最中に 1 音ずつ鳴らすとスマホには重いので、
  * 読み込みの間に 1 曲分をまとめて合成し、出来上がった音を繰り返し再生する。
+ *
+ * ブラウザの合成処理は、まだ鳴っていない音符も含めて全部品を毎回計算する。
+ * 曲全体を一度に組むと急激に遅くなるので、数小節ずつに分けて並列に合成し、
+ * 余韻ごと重ね合わせて 1 曲に戻す。
  */
 import type { DrumId } from './dsp';
 import { DRUM_IDS, renderDrum } from './dsp';
 import { midiToFrequency } from './songs';
-import type { InstrumentId, Note, Song } from './songs';
+import type { Hit, InstrumentId, Note, Song } from './songs';
 
-/** 曲の終わりの余韻の長さ（秒）。次の周の始まりに重ねる。 */
-const TAIL = 2.4;
+/** 区切りの終わりの余韻の長さ（秒）。次の区切りの始まりに重ねる。 */
+const TAIL = 2.8;
+/** 一度に合成する小節数。旋律が小節をまたがないので、小節の境目で分けられる。 */
+const SECTION_BARS = 4;
+/** 同時に合成する区切りの数。 */
+const PARALLEL = 4;
 
 /** 楽器ごとの音量と、響きの量。 */
 interface ChannelMix {
@@ -52,15 +60,23 @@ const DRUM_MIX: Readonly<Record<DrumId, { readonly gain: number; readonly pan: n
   clap: { gain: 0.36, pan: 0, reverb: 0.26 },
 };
 
+/** すべての区切りで使い回す素材。 */
+interface Materials {
+  /** 残響の元になる雑音。 */
+  readonly impulse: AudioBuffer;
+  /** 打楽器の音。 */
+  readonly drums: ReadonlyMap<DrumId, AudioBuffer>;
+}
+
 /**
  * 残響の元になる、だんだん小さくなる雑音を作る。
- * @param context 音の合成先
+ * @param rate 1 秒あたりの標本数
  * @param seconds 長さ（秒）
  * @returns 雑音
  */
-function createImpulse(context: BaseAudioContext, seconds: number): AudioBuffer {
-  const length = Math.floor(context.sampleRate * seconds);
-  const buffer = context.createBuffer(2, length, context.sampleRate);
+function createImpulse(rate: number, seconds: number): AudioBuffer {
+  const length = Math.floor(rate * seconds);
+  const buffer = new AudioBuffer({ length, numberOfChannels: 2, sampleRate: rate });
   for (let channel = 0; channel < 2; channel++) {
     const data = buffer.getChannelData(channel);
     let smooth = 0;
@@ -74,8 +90,27 @@ function createImpulse(context: BaseAudioContext, seconds: number): AudioBuffer 
   return buffer;
 }
 
-/** 1 曲分の音を組み立てる。 */
-class SongRenderer {
+/**
+ * 使い回す素材をそろえる。
+ * @param song 譜面
+ * @param rate 1 秒あたりの標本数
+ * @returns 素材
+ */
+function createMaterials(song: Song, rate: number): Materials {
+  const drums = new Map<DrumId, AudioBuffer>();
+  const used = new Set(song.drums.map((hit) => hit.drum));
+  for (const id of DRUM_IDS) {
+    if (!used.has(id)) continue;
+    const samples = renderDrum(id, rate);
+    const buffer = new AudioBuffer({ length: samples.length, numberOfChannels: 1, sampleRate: rate });
+    buffer.getChannelData(0).set(samples);
+    drums.set(id, buffer);
+  }
+  return { impulse: createImpulse(rate, 2.2), drums };
+}
+
+/** 曲の 1 区切り分の音を組み立てる。 */
+class SectionRenderer {
   /** 1 拍の長さ（秒）。 */
   private readonly beat: number;
   /** 残響への入口。 */
@@ -86,27 +121,28 @@ class SongRenderer {
   private readonly master: GainNode;
   /** 低音の太鼓に合わせて音量が下がる通り道。 */
   private readonly ducked: GainNode;
+  /** この区切りの始まりの拍。 */
+  private readonly start: number;
 
   /**
    * @param context 音の合成先
    * @param song 譜面
+   * @param materials 使い回す素材
+   * @param firstBar 始まりの小節
    */
   constructor(
     private readonly context: OfflineAudioContext,
     private readonly song: Song,
+    private readonly materials: Materials,
+    firstBar: number,
   ) {
     this.beat = 60 / song.bpm;
-    const compressor = context.createDynamicsCompressor();
-    compressor.threshold.value = -15;
-    compressor.ratio.value = 3.2;
-    compressor.attack.value = 0.006;
-    compressor.release.value = 0.16;
-    compressor.connect(context.destination);
-    this.master = this.gain(1, compressor);
+    this.start = firstBar * 4;
+    this.master = this.gain(1, context.destination);
     this.ducked = this.gain(1, this.master);
 
     const convolver = context.createConvolver();
-    convolver.buffer = createImpulse(context, 2.2);
+    convolver.buffer = materials.impulse;
     convolver.connect(this.gain(0.55, this.master));
     this.reverb = this.gain(1, convolver);
 
@@ -197,7 +233,7 @@ class SongRenderer {
    * @param target つなぐ先
    */
   private play(instrument: InstrumentId, note: Note, target: AudioNode): void {
-    const from = note.at * this.beat;
+    const from = (note.at - this.start) * this.beat;
     const until = from + note.length * this.beat;
     const f = midiToFrequency(note.pitch);
     const v = note.velocity;
@@ -275,70 +311,106 @@ class SongRenderer {
     }
   }
 
-  /** 打楽器を並べる。 */
-  private scheduleDrums(): void {
-    const { context, song, beat } = this;
-    const used = new Set(song.drums.map((hit) => hit.drum));
-    const channels = new Map<DrumId, { buffer: AudioBuffer; target: AudioNode }>();
-    for (const id of DRUM_IDS) {
-      if (!used.has(id)) continue;
-      const samples = renderDrum(id, context.sampleRate);
-      const buffer = context.createBuffer(1, samples.length, context.sampleRate);
-      buffer.getChannelData(0).set(samples);
-      const mix = DRUM_MIX[id];
-      const panner = context.createStereoPanner();
-      panner.pan.value = mix.pan;
-      panner.connect(this.master);
-      const level = this.gain(mix.gain, panner);
-      level.connect(this.gain(mix.reverb, this.reverb));
-      channels.set(id, { buffer, target: level });
-    }
-    for (const hit of song.drums) {
-      const channel = channels.get(hit.drum);
-      if (!channel) continue;
+  /**
+   * 打楽器を並べる。
+   * @param hits 打楽器の並び
+   */
+  private scheduleDrums(hits: readonly Hit[]): void {
+    const { context, beat, materials } = this;
+    const channels = new Map<DrumId, AudioNode>();
+    for (const hit of hits) {
+      const buffer = materials.drums.get(hit.drum);
+      if (!buffer) continue;
+      let target = channels.get(hit.drum);
+      if (!target) {
+        const mix = DRUM_MIX[hit.drum];
+        const panner = context.createStereoPanner();
+        panner.pan.value = mix.pan;
+        panner.connect(this.master);
+        const level = this.gain(mix.gain, panner);
+        level.connect(this.gain(mix.reverb, this.reverb));
+        target = level;
+        channels.set(hit.drum, target);
+      }
+      const from = (hit.at - this.start) * beat;
       const source = context.createBufferSource();
-      source.buffer = channel.buffer;
-      source.connect(this.gain(hit.velocity, channel.target));
-      source.start(hit.at * beat);
+      source.buffer = buffer;
+      source.connect(this.gain(hit.velocity, target));
+      source.start(from);
       if (hit.drum === 'kick') {
         const { gain } = this.ducked;
-        gain.setValueAtTime(1 - 0.45 * hit.velocity, hit.at * beat);
-        gain.linearRampToValueAtTime(1, hit.at * beat + Math.min(0.2, beat * 0.24));
+        gain.setValueAtTime(1 - 0.45 * hit.velocity, from);
+        gain.linearRampToValueAtTime(1, from + Math.min(0.2, beat * 0.24));
       }
     }
   }
 
   /**
-   * 1 曲分を合成する。
+   * この区切りの音を合成する。
    * @returns 余韻を含む音
    */
   render(): Promise<AudioBuffer> {
+    const end = this.start + SECTION_BARS * 4;
+    const inside = (item: { readonly at: number }): boolean => item.at >= this.start && item.at < end;
     for (const [instrument, notes] of Object.entries(this.song.parts) as [InstrumentId, readonly Note[]][]) {
+      const here = notes.filter(inside);
+      if (here.length === 0) continue;
       const target = this.channel(MIX[instrument]);
-      for (const note of notes) this.play(instrument, note, target);
+      for (const note of here) this.play(instrument, note, target);
     }
-    this.scheduleDrums();
+    this.scheduleDrums(this.song.drums.filter(inside));
     return this.context.startRendering();
   }
 }
 
 /**
- * 曲の終わりの余韻を始まりに重ね、音量をそろえて、途切れずに繰り返せる音にする。
- * @param source 余韻を含む音（左右）
- * @param loopLength 繰り返す長さ（標本数）
- * @returns 繰り返せる音（左右）
+ * 区切りの音を、曲の中の決まった位置に足す。曲の終わりを越えた余韻は、始まりに回り込ませる。
+ * @param loop 曲全体の音（この値に足し込む）
+ * @param section 区切りの音
+ * @param offset 区切りの始まりの位置（標本数）
  */
-export function foldTail(source: readonly Float32Array[], loopLength: number): Float32Array<ArrayBuffer>[] {
-  const channels = source.map((data) => {
-    const loop = new Float32Array(loopLength);
-    loop.set(data.subarray(0, loopLength));
-    for (let i = loopLength; i < data.length; i++) loop[(i - loopLength) % loopLength]! += data[i] as number;
-    return loop;
-  });
-  let peak = 1e-6;
-  for (const channel of channels) for (const value of channel) peak = Math.max(peak, Math.abs(value));
-  for (const channel of channels) for (let i = 0; i < loopLength; i++) channel[i]! *= 0.86 / peak;
-  return channels;
+export function mixInto(loop: Float32Array, section: Float32Array, offset: number): void {
+  let position = offset % loop.length;
+  for (let i = 0; i < section.length; i++) {
+    loop[position]! += section[i] as number;
+    position++;
+    if (position === loop.length) position = 0;
+  }
+}
+
+/**
+ * 左右の音の最大値をそろえる。
+ * @param channels 左右の音（この値を書き換える）
+ * @param peak そろえる最大値
+ */
+export function normalize(channels: readonly Float32Array[], peak: number): void {
+  let highest = 1e-6;
+  for (const channel of channels) for (const value of channel) highest = Math.max(highest, Math.abs(value));
+  for (const channel of channels) for (let i = 0; i < channel.length; i++) channel[i]! *= peak / highest;
+}
+
+/**
+ * 音の強弱の差を整えて、小さな音量でも聴きやすくする。
+ * @param channels 左右の音
+ * @param rate 1 秒あたりの標本数
+ * @returns 整えた音
+ */
+function master(channels: readonly Float32Array<ArrayBuffer>[], rate: number): Promise<AudioBuffer> {
+  const length = channels[0]?.length ?? 1;
+  const context = new OfflineAudioContext(2, length, rate);
+  const buffer = context.createBuffer(2, length, rate);
+  channels.forEach((data, i) => buffer.copyToChannel(data, i));
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  const compressor = context.createDynamicsCompressor();
+  compressor.threshold.value = -15;
+  compressor.ratio.value = 3.2;
+  compressor.attack.value = 0.006;
+  compressor.release.value = 0.16;
+  source.connect(compressor);
+  compressor.connect(context.destination);
+  source.start();
+  return context.startRendering();
 }
 
 /**
@@ -348,11 +420,22 @@ export function foldTail(source: readonly Float32Array[], loopLength: number): F
  * @returns 音
  */
 export async function renderSong(song: Song, rate: number): Promise<AudioBuffer> {
-  const loopLength = Math.round(song.bars * 4 * (60 / song.bpm) * rate);
-  const context = new OfflineAudioContext(2, loopLength + Math.ceil(TAIL * rate), rate);
-  const rendered = await new SongRenderer(context, song).render();
-  const channels = foldTail([rendered.getChannelData(0), rendered.getChannelData(1)], loopLength);
-  const buffer = context.createBuffer(2, loopLength, rate);
-  channels.forEach((data, i) => buffer.copyToChannel(data, i));
-  return buffer;
+  const barLength = (4 * 60 * rate) / song.bpm;
+  const loopLength = Math.round(song.bars * barLength);
+  const loop = [new Float32Array(loopLength), new Float32Array(loopLength)];
+  const materials = createMaterials(song, rate);
+  const starts = Array.from({ length: Math.ceil(song.bars / SECTION_BARS) }, (_, i) => i * SECTION_BARS);
+  const worker = async (): Promise<void> => {
+    for (let bar = starts.shift(); bar !== undefined; bar = starts.shift()) {
+      const context = new OfflineAudioContext(2, Math.ceil(SECTION_BARS * barLength + TAIL * rate), rate);
+      const section = await new SectionRenderer(context, song, materials, bar).render();
+      const offset = Math.round(bar * barLength);
+      loop.forEach((channel, i) => mixInto(channel, section.getChannelData(i), offset));
+    }
+  };
+  await Promise.all(Array.from({ length: PARALLEL }, worker));
+  normalize(loop, 0.95);
+  const finished = await master(loop, rate);
+  normalize([finished.getChannelData(0), finished.getChannelData(1)], 0.86);
+  return finished;
 }

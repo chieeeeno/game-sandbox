@@ -224,7 +224,7 @@ export class Graphics {
    * @param lighting 明かりの指定
    */
   setTheme(sky: SkyTheme, lighting: LightingTheme): void {
-    this.sky.setTheme(sky, this.profile);
+    this.sky.setTheme(sky, this.profile, this.textures.noise);
     this.scene.environment = this.sky.environment;
     this.scene.environmentIntensity = lighting.reflection;
     this.setLighting(lighting);

@@ -126,12 +126,21 @@ describe('World', () => {
     expect(world.notices.filter((n) => n.type === 'pickup')).toHaveLength(2);
   });
 
+  it('ボスの部品を壊すと、傷ついているときだけ修理品が出る', () => {
+    world.recordBreak(new Vector3(0, 0, -200), 10, 100, new Vector3());
+    expect(world.pickups).toHaveLength(0);
+    world.player.hp = 30;
+    world.recordBreak(new Vector3(0, 0, -200), 10, 100, new Vector3());
+    expect(world.pickups.map((item) => item.kind)).toEqual(['repair']);
+  });
+
   it('敵のミサイルは撃ち落とせる', () => {
     world.launchEnemyMissile(new Vector3(0, 0, -120), new Vector3(0, 0, 1));
     const weapons = new PlayerWeapons();
     run(1.5, (dt) => weapons.update(dt, { ...HOLD_FIRE, fire: true }, world));
     expect(world.missiles).toHaveLength(0);
-    expect(world.score.kills).toBe(1);
+    expect(world.score.kills).toBe(0);
+    expect(world.score.maxChain).toBe(1);
     expect(world.player.hp).toBe(100);
   });
 

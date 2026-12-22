@@ -215,6 +215,7 @@ export class Planet implements SkyObject {
    * @param sunDirection 太陽の方向（参照を持ち続ける）
    * @param sunColor 太陽の色（参照を持ち続ける）
    * @param textureSize 模様の横幅
+   * @param noise 近くで見たときの細かい模様
    */
   constructor(
     renderer: WebGLRenderer,
@@ -222,6 +223,7 @@ export class Planet implements SkyObject {
     sunDirection: Vector3,
     sunColor: Color,
     textureSize: number,
+    noise: Texture,
   ) {
     this.direction = options.direction.clone().normalize();
     this.size = options.size;
@@ -238,6 +240,7 @@ export class Planet implements SkyObject {
       uAir: { value: new Color(options.atmosphere) },
       uHaze: { value: options.haze },
       uTerra: { value: terra ? 1 : 0 },
+      uNoise: { value: noise },
       uTime: { value: 0 },
     };
     const varying = /* glsl */ `
@@ -264,6 +267,7 @@ export class Planet implements SkyObject {
         fragmentShader: /* glsl */ `
           uniform sampler2D uSurface;
           uniform sampler2D uClouds;
+          uniform sampler2D uNoise;
           uniform vec3 uSun;
           uniform vec3 uSunColor;
           uniform vec3 uAir;
@@ -281,7 +285,10 @@ export class Planet implements SkyObject {
             vec3 color = albedo * max(facing, 0.0) * uSunColor * 1.9;
             if (uTerra > 0.5) {
               vec2 drift = vec2(uTime * 0.0006, 0.0);
-              float cloud = texture2D(uClouds, vUv + drift).r;
+              // 焼き付けた模様だけでは近くでぼやけるので、細かい雲を重ねる
+              float wisps = texture2D(uNoise, (vUv + drift) * vec2(46.0, 23.0)).r * 0.6 + texture2D(uNoise, (vUv + drift) * vec2(150.0, 75.0)).g * 0.4;
+              float base = texture2D(uClouds, vUv + drift).r;
+              float cloud = smoothstep(0.16, 0.92, base * 0.82 + (wisps - 0.42) * 0.9 * smoothstep(0.02, 0.4, base));
               // 雲の影を、太陽と反対側に少しずらして落とす
               float shadow = texture2D(uClouds, vUv + drift + vec2(0.0022, 0.0016)).r;
               color *= 1.0 - shadow * 0.55;

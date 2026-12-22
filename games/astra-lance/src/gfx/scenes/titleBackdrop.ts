@@ -59,6 +59,7 @@ export class TitleBackdrop {
       }),
       0xa39483,
       gfx.profile.bump,
+      gfx.profile.density,
     );
     gfx.scene.add(this.view.object, this.rocks.group);
   }

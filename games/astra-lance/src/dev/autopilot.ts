@@ -21,6 +21,8 @@ export class Autopilot {
   private time = 0;
   /** ミサイルのボタンを押し続けている時間（秒）。 */
   private holding = 0;
+  /** ボス戦で、離脱を続ける残り時間（秒）。 */
+  private retreat = 0;
 
   /**
    * 状況を見て、操作内容を決める。
@@ -33,7 +35,8 @@ export class Autopilot {
     const { frame } = this;
     Object.assign(frame, createControlFrame());
     if (session.phase === 'rail') this.flyRail(session);
-    else if (session.phase === 'boss') this.flyArena(session);
+    else if (session.phase === 'boss') this.flyArena(dt, session);
+    else if (session.phase === 'escape') this.flyRail(session);
     else return frame;
 
     const { world, player } = session;
@@ -88,9 +91,10 @@ export class Autopilot {
 
   /**
    * ボス戦の操縦。撃てる部品へ向かい、近づきすぎたら離れる。
+   * @param dt 経過秒数
    * @param session ステージの進行
    */
-  private flyArena(session: StageSession): void {
+  private flyArena(dt: number, session: StageSession): void {
     const { world, player, arenaFlight, boss } = session;
     let best: Target | null = null;
     let score = Number.POSITIVE_INFINITY;
@@ -105,17 +109,30 @@ export class Autopilot {
       }
     }
     const goal = best?.position ?? boss?.focus;
-    if (!goal) return;
+    if (!goal || !boss) return;
     const distance = goal.distanceTo(player.position);
-    const steer = arenaFlight.steerTowards(player.position, goal, 1);
-    if (distance < 60) {
-      this.frame.steerX = Math.sin(this.time) > 0 ? 1 : -1;
-      this.frame.steerY = 0.5;
-      this.frame.boost = true;
+    // 行く手に船体や岩があれば、早めに離脱する
+    const blocked = world.nearby.some((obstacle) => {
+      offset.copy(obstacle.center).sub(player.position);
+      const ahead = offset.dot(player.forward);
+      return ahead > 0 && ahead < 95 + obstacle.radius * 0.6 && offset.addScaledVector(player.forward, -ahead).length() < obstacle.radius * 0.7 + 12;
+    });
+    this.retreat -= dt;
+    if (this.retreat <= 0 && (distance < 85 || blocked)) this.retreat = 2.6;
+    if (this.retreat > 0) {
+      // ボスから離れる向きに、横と上へそれながら逃げる
+      offset.copy(player.position).sub(boss.focus).normalize();
+      offset.set(offset.x + offset.z * 0.9, offset.y + 0.35, offset.z - offset.x * 0.9).multiplyScalar(300).add(player.position);
+      const away = arenaFlight.steerTowards(player.position, offset, 1);
+      this.frame.steerX = away.x;
+      this.frame.steerY = away.y;
+      this.frame.boost = Math.abs(away.x) < 0.7;
+      this.frame.brake = !this.frame.boost;
       return;
     }
+    const steer = arenaFlight.steerTowards(player.position, goal, 1);
     this.frame.steerX = steer.x;
     this.frame.steerY = steer.y;
-    this.frame.brake = distance < 160 && Math.abs(steer.x) > 0.8;
+    this.frame.brake = Math.abs(steer.x) > 0.9;
   }
 }

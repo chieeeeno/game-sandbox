@@ -137,6 +137,14 @@ describe('InputManager', () => {
     expect(input.update([fakePad([1, -1], [7, 9])]).pause).toBe(false);
   });
 
+  it('始めに使う機器を指定でき、別の機器を触れば切り替わる', () => {
+    const input = new InputManager();
+    input.prefer('touch');
+    expect(input.update().scheme).toBe('touch');
+    input.keyDown('KeyW', 0);
+    expect(input.update().scheme).toBe('keyboard');
+  });
+
   it('上下反転はマウス以外に効く', () => {
     const input = new InputManager();
     input.invertY = true;

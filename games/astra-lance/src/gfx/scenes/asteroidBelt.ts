@@ -169,6 +169,7 @@ export class AsteroidBeltScene implements StageScene {
       [...corridor, ...turretRocks, ...near, ...later, ...giants, ...this.surroundCave(rail), ...this.arenaRocks(rail, arenaRadius)],
       0xa39483,
       bump,
+      density,
     );
     this.group.add(this.rocks.group);
     for (const rock of [...corridor, ...turretRocks]) this.obstacles.push(sphereObstacle(rock.position, rock.radius * 0.9));

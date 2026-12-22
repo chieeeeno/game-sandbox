@@ -68,7 +68,7 @@ export class ErebusBoss implements Boss {
   /** @inheritdoc */
   readonly obstacles: Obstacle[];
   /** 艦橋。 */
-  readonly bridge = new BossPart('艦橋', 1150, 21, 8, 4000);
+  readonly bridge = new BossPart('艦橋', 2500, 21, 8, 4000);
   /** 防御膜の発生器。 */
   readonly generators: BossPart[] = [];
   /** 砲台。 */
@@ -88,7 +88,7 @@ export class ErebusBoss implements Boss {
   /** 艦橋を守る防御膜。 */
   private readonly shield: Mesh<SphereGeometry, ShieldMaterial>;
   /** 主砲。 */
-  private readonly cannon = new LaserCannon({ charge: 2.5, fire: 2.8, width: 12, length: 1000, damage: 34, color: CANNON_COLOR });
+  private readonly cannon = new LaserCannon({ charge: 2.5, fire: 2.8, width: 12, length: 1000, damage: 28, color: CANNON_COLOR });
   /** 主砲を撃つ間隔。 */
   private readonly cannonTimer = new AttackTimer(9.5, 6);
   /** ミサイルを撃つ間隔。 */
@@ -125,7 +125,7 @@ export class ErebusBoss implements Boss {
     this.object.position.copy(center);
     const ship = buildWarship({ faction: 'enemy', ...HULL, seed: 7, detail: Math.round(950 * density), splitBow: true });
     this.hullMaterial = this.keep(
-      new HullMaterial(textures, { tile: 28, windows: 2.6, windowColor: 0xffa060, rim: 0xff7a5c, rimPower: 0.45, bump }),
+      new HullMaterial(textures, { tile: 28, windows: 2.6, windowColor: 0xffa060, rim: 0xff7a5c, rimPower: 0.22, bump }),
     );
     this.hull = new Mesh(this.keep(ship.geometry), this.hullMaterial);
     this.hull.castShadow = this.hull.receiveShadow = true;
@@ -174,7 +174,7 @@ export class ErebusBoss implements Boss {
    */
   private addBox(local: readonly [number, number, number], half: readonly [number, number, number]): void {
     this.boxes.push({
-      obstacle: boxObstacle(new Vector3(...local), new Vector3(...half), new Quaternion(), 24),
+      obstacle: boxObstacle(new Vector3(...local), new Vector3(...half), new Quaternion(), 14),
       local: new Vector3(...local),
     });
   }
@@ -201,7 +201,7 @@ export class ErebusBoss implements Boss {
       group.traverse((node) => (node.castShadow = true));
       this.object.add(group);
       this.turrets.push({
-        mount: new MountedPart(new BossPart('砲台', 150, 10, 3, 800), new Vector3(x, y + 7, z)),
+        mount: new MountedPart(new BossPart('砲台', 240, 10, 4, 800), new Vector3(x, y + 7, z)),
         head: rotating,
         material,
         timer: new AttackTimer(3.1, 1.6 + i * 0.45),
@@ -223,7 +223,7 @@ export class ErebusBoss implements Boss {
       mesh.scale.setScalar(1.25);
       mesh.castShadow = true;
       this.object.add(mesh);
-      const part = new BossPart('防御膜発生器', 330, 12, 5, 1500);
+      const part = new BossPart('防御膜発生器', 620, 12, 6, 1500);
       this.generators.push(part);
       this.generatorMaterials.push(material);
       this.mounts.push(new MountedPart(part, at.clone().add(new Vector3(0, 14, 0))));
@@ -311,7 +311,7 @@ export class ErebusBoss implements Boss {
       if (!part.destroyed || material.hull.uGlow.value === 0) return;
       material.hull.uGlow.value = 0;
       material.color.setScalar(0.28);
-      world.recordKill(part.position, size, part.score, part.velocity);
+      world.recordBreak(part.position, size, part.score, part.velocity);
     };
     for (const turret of this.turrets) {
       const { part } = turret.mount;

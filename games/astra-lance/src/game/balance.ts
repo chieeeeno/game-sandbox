@@ -50,9 +50,9 @@ export const PLAYER = {
 
 /** 機銃の段階ごとの数値。 */
 export const GUN_LEVELS = [
-  { interval: 0.095, damage: 9, barrels: 2 },
-  { interval: 0.085, damage: 11, barrels: 2 },
-  { interval: 0.075, damage: 11, barrels: 4 },
+  { interval: 0.1, damage: 7, barrels: 2 },
+  { interval: 0.092, damage: 9, barrels: 2 },
+  { interval: 0.085, damage: 6.5, barrels: 4 },
 ] as const;
 
 /** 機銃の弾の速さ。 */

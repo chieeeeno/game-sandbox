@@ -83,6 +83,7 @@ const VERTEX = /* glsl */ `
   varying float vSeed;
   varying vec3 vColorA;
   varying vec3 vColorB;
+  varying float vNear;
   void main() {
     float age = uTime - aStart.w;
     float t = age / max(aVelocity.w, 1e-4);
@@ -106,6 +107,8 @@ const VERTEX = /* glsl */ `
       float s = sin(angle);
       mv.xy += mat2(c, s, -s, c) * corner * size;
     }
+    // カメラのすぐ近くの大きな粒子は薄くして、画面が真っ白になるのを防ぐ
+    vNear = mix(0.12, 1.0, smoothstep(size * 0.25, size * 1.6 + 3.0, -mv.z));
     vUv = corner;
     vAge = t;
     vKind = aColorA.w;
@@ -124,6 +127,7 @@ const FRAGMENT = /* glsl */ `
   varying float vSeed;
   varying vec3 vColorA;
   varying vec3 vColorB;
+  varying float vNear;
   void main() {
     float r = length(vUv);
     vec3 light = vec3(0.0);
@@ -163,7 +167,7 @@ const FRAGMENT = /* glsl */ `
       light = base * g * (1.0 - vAge);
     }
     if (cover < 0.004 && light.r + light.g + light.b < 0.004) discard;
-    gl_FragColor = vec4(light, cover);
+    gl_FragColor = vec4(light * vNear, cover * vNear);
   }`;
 
 /** 粒子をまとめて管理する。 */

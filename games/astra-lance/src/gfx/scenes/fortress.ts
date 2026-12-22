@@ -2,7 +2,7 @@
 import { Color, Group, InstancedMesh, Matrix4, Mesh, PointLight, Quaternion, Vector3 } from 'three';
 import type { BufferGeometry, PerspectiveCamera } from 'three';
 import type { CameraShot } from '../../app/cameraShots';
-import { clamp, lerp, Random } from '../../core/math';
+import { clamp, fbm3, lerp, Random } from '../../core/math';
 import { RailFrame } from '../../core/rail';
 import type { Rail } from '../../core/rail';
 import { verticalFov } from '../../game/camera';
@@ -50,10 +50,10 @@ const INTERIOR: LightingTheme = {
 
 /** 中枢の部屋の明かり。 */
 const CORE: LightingTheme = {
-  sun: 0.9,
-  upper: 0xc0a6ff,
-  lower: 0x6b5a9c,
-  ambient: 1.9,
+  sun: 1.7,
+  upper: 0xc9b4ff,
+  lower: 0x7f6cb4,
+  ambient: 2.7,
   reflection: 1,
   fog: 0x120a22,
   fogDensity: 0.0011,
@@ -184,12 +184,12 @@ export class FortressScene implements StageScene {
 
     const wall = new HullMaterial(textures, {
       tile: 46,
-      windows: 2.6,
+      windows: 3.4,
       windowColor: 0xffa35c,
       color: 0x9a8f92,
       bump: profile.bump,
       rim: 0xff9560,
-      rimPower: 0.45,
+      rimPower: 0.16,
     });
     this.halo = this.buildExterior(wall);
     this.buildChamber(center);
@@ -220,9 +220,12 @@ export class FortressScene implements StageScene {
       for (let i = 0; i < count; i++) {
         const angle = ((i + random.next() * 0.3) / count) * Math.PI * 2;
         // 中央が手前へふくらんだ、盾のような形にする
-        const depth = 30 + (r / 960) ** 2 * 330;
-        const tall = random.chance(0.08) ? random.range(120, 260) : random.range(24, 84);
-        const size = new Vector3(spacing * random.range(0.62, 1.02), spacing * random.range(0.62, 1.02), tall + 120);
+        const depth = shieldDepth(r);
+        // 大きな区画ごとに高さをそろえ、ところどころに塔や溝を作る
+        const district = fbm3(Math.cos(angle) * r * 0.006 + 9, Math.sin(angle) * r * 0.006 + 9, 3, 3);
+        const trench = Math.abs(r - 430) < 20 || Math.abs(r - 760) < 20 || Math.abs(Math.sin(angle * 5)) < 9 / r;
+        const tall = trench ? 6 : random.chance(0.035) ? random.range(150, 260) : Math.floor(district * 5) * 26 + random.range(0, 12);
+        const size = new Vector3(spacing * random.range(0.97, 1.05), spacing * random.range(0.97, 1.05), tall + 120);
         blocks.push({ position: place(Math.cos(angle) * r, Math.sin(angle) * r, depth + 60 - tall / 2), size });
       }
     }
@@ -264,6 +267,14 @@ export class FortressScene implements StageScene {
     spires.computeBoundingSphere();
     this.exterior.add(spires);
     this.disposables.push(spire, spires);
+
+    // 塊だけでは散らかって見えるので、同心円の城壁と放射状の梁で骨組みを見せる
+    const frameGeometry = buildFramework();
+    const framework = new Mesh(frameGeometry, wall);
+    framework.position.copy(front.position);
+    framework.quaternion.copy(front.quaternion);
+    this.exterior.add(framework);
+    this.disposables.push(frameGeometry);
 
     const portGeometry = buildPort();
     const port = new Mesh(portGeometry, wall);
@@ -396,7 +407,7 @@ export class FortressScene implements StageScene {
     } else if (this.place === 'core') {
       front.position.copy(player).add(this.temp.set(0, 26, 0));
       front.color.setRGB(0.8, 0.75, 1);
-      front.intensity = 900;
+      front.intensity = 2200;
       back.intensity = 0;
     } else {
       front.intensity = 0;
@@ -584,6 +595,65 @@ function buildSpire(): BufferGeometry {
     });
   }
   b.sphere(3, 1, { at: [0, 0, -420], color: 0xff6a3a, glow: 8 });
+  return b.build();
+}
+
+/**
+ * 中央からの距離に応じた、外壁の奥行きを求める。中央が手前へふくらんだ盾の形になる。
+ * @param r 中央からの距離
+ * @returns 奥行き（手前が負）
+ */
+function shieldDepth(r: number): number {
+  return 30 + (r / 960) ** 2 * 330;
+}
+
+/**
+ * 外壁の骨組みを作る。同心円の城壁と、中央から縁へ伸びる梁からなる。
+ * @returns 形状
+ */
+function buildFramework(): BufferGeometry {
+  const b = new MeshBuilder();
+  const random = new Random(64);
+  for (const [radius, thickness, height] of [
+    [250, 34, 96],
+    [520, 30, 104],
+    [955, 62, 210],
+  ] as const) {
+    const count = Math.round(radius / 9);
+    const width = ((Math.PI * 2 * radius) / count) * 0.985;
+    for (let i = 0; i < count; i++) {
+      b.group([0, 0, 0], [0, 0, (i / count) * Math.PI * 2], 1, () => {
+        const top = height * random.range(0.94, 1.02);
+        b.hull(
+          [
+            { z: -top, w: width, h: thickness * 0.5 },
+            { z: -top * 0.82, w: width, h: thickness },
+            { z: 40, w: width, h: thickness * 1.25 },
+          ],
+          0.1,
+          { at: [0, radius, shieldDepth(radius)], color: i % 4 === 0 ? 0x6c646c : 0xa8a0a6 },
+        );
+        if (i % 2 === 0) b.box(width * 0.7, 2.2, 3, { at: [0, radius - thickness * 0.52, shieldDepth(radius) - top * 0.8], color: 0xff8a48, glow: 5 });
+      });
+    }
+  }
+  for (let i = 0; i < 12; i++) {
+    b.group([0, 0, 0], [0, 0, ((i + 0.5) / 12) * Math.PI * 2], 1, () => {
+      // 梁は、ふくらんだ外壁に沿って少しずつ奥へ傾ける
+      const steps = 6;
+      for (let k = 0; k < steps; k++) {
+        const inner = 262 + (k * 670) / steps;
+        const outer = 262 + ((k + 1) * 670) / steps;
+        const middle = (inner + outer) / 2;
+        const slope = Math.atan2(shieldDepth(outer) - shieldDepth(inner), outer - inner);
+        b.group([0, middle, shieldDepth(middle) - 74], [slope, 0, 0], 1, () => {
+          b.box(30, outer - inner + 6, 40, { color: k % 2 ? 0x8a8288 : 0xa39ba1 });
+          b.box(12, outer - inner - 10, 10, { at: [0, 0, -24], color: 0x5a535a });
+          for (const side of [-1, 1]) b.box(1.8, outer - inner - 24, 1.8, { at: [side * 11, 0, -21], color: 0xff7a40, glow: 4 });
+        });
+      }
+    });
+  }
   return b.build();
 }
 

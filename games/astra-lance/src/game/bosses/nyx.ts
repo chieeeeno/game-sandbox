@@ -66,7 +66,7 @@ export class NyxBoss implements Boss {
   /** @inheritdoc */
   readonly obstacles: Obstacle[];
   /** 炉心。 */
-  readonly heart = new BossPart('炉心', 1900, 19, 8, 6000);
+  readonly heart = new BossPart('炉心', 3300, 19, 8, 6000);
   /** 制御ノード。 */
   readonly nodes: BossPart[] = [];
   /** 輪。 */
@@ -123,7 +123,7 @@ export class NyxBoss implements Boss {
     this.object.position.copy(center);
     this.heart.position.copy(center);
     this.heart.vulnerable = false;
-    this.obstacles = [sphereObstacle(center, 26, 20)];
+    this.obstacles = [sphereObstacle(center, 26, 14)];
 
     const core = new MeshBuilder().sphere(17, 4, { color: 0xb070ff, glow: 2.6 });
     for (const tilt of [0, 1.05, 2.1]) core.ring(18.6, 0.7, 40, { rotate: [tilt, tilt * 0.7, 0], color: 0xf0dcff, glow: 3 });
@@ -138,7 +138,7 @@ export class NyxBoss implements Boss {
     this.object.add(this.heartMesh, this.shell);
     this.addRings();
     this.lasers = [0, 1, 2].map(
-      () => new LaserCannon({ charge: 1.9, fire: 4.6, width: 4.2, length: 420, damage: 20, color: LASER_COLOR }),
+      () => new LaserCannon({ charge: 1.9, fire: 4.6, width: 4.2, length: 420, damage: 16, color: LASER_COLOR }),
     );
     this.targets = [...this.nodes, this.heart];
     this.pose(0);
@@ -174,7 +174,7 @@ export class NyxBoss implements Boss {
         mesh.rotation.z = angle;
         mesh.scale.setScalar(1.15);
         spin.add(mesh);
-        const part = new BossPart('制御ノード', 230, 11, 4, 1200);
+        const part = new BossPart('制御ノード', 330, 11, 5, 1200);
         this.nodes.push(part);
         return { mount: new MountedPart(part, local), mesh, material };
       });
@@ -241,7 +241,7 @@ export class NyxBoss implements Boss {
         material.flash = part.flash;
         if (!part.destroyed || !mesh.visible) continue;
         mesh.visible = false;
-        world.recordKill(part.position, 17, part.score, part.velocity);
+        world.recordBreak(part.position, 17, part.score, part.velocity);
         const left = this.nodes.filter((node) => !node.destroyed).length;
         if (left === 3) this.message = '制御ノード、残り 3 つです！';
       }

@@ -88,10 +88,13 @@ export class RockField {
    * @param rocks 並べる岩
    * @param color 岩の色
    * @param bump 細かい凹凸を付けるか
+   * @param detail 形の細かさ（1 が標準）。小さいほど軽い
    */
-  constructor(textures: SharedTextures, rocks: readonly RockPlacement[], color: number, bump: boolean) {
+  constructor(textures: SharedTextures, rocks: readonly RockPlacement[], color: number, bump: boolean, detail = 1) {
     this.material = new RockMaterial(textures, { color, bump, spin: true, tile: 1.4 });
-    for (let i = 0; i < ROCK_VARIANTS; i++) this.geometries.push(createRockGeometry(i + 1, 4), createRockGeometry(i + 1, 12));
+    for (let i = 0; i < ROCK_VARIANTS; i++) {
+      this.geometries.push(createRockGeometry(i + 1, detail < 0.6 ? 3 : 4), createRockGeometry(i + 1, detail < 0.6 ? 6 : detail < 0.9 ? 8 : 12));
+    }
 
     const buckets = new Map<string, RockPlacement[]>();
     rocks.forEach((rock, i) => {

@@ -62,7 +62,7 @@ export const FLEET_ATMOSPHERE: Atmosphere = {
     sun: 3.8,
     upper: 0x9ab0d8,
     lower: 0x4f86c8,
-    ambient: 1.25,
+    ambient: 1.6,
     reflection: 1.3,
     fog: 0x0a1526,
     fogDensity: 0.00022,
@@ -188,7 +188,7 @@ export class OrbitalFleetScene implements StageScene {
       windows: 2.6,
       windowColor,
       rim,
-      rimPower: 0.4,
+      rimPower: 0.2,
       bump: this.gfx.profile.bump,
     });
     this.disposables.push(material);

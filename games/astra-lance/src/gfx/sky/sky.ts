@@ -150,8 +150,9 @@ export class Sky {
    * 空全体を切り替える。計算が重いので、読み込み画面の間に呼ぶ。
    * @param theme 見た目の指定
    * @param profile 画質の設定
+   * @param noise 惑星の細かい模様に使う雲の模様
    */
-  setTheme(theme: SkyTheme, profile: QualityProfile): void {
+  setTheme(theme: SkyTheme, profile: QualityProfile, noise: Texture): void {
     this.clear();
     this.sunDirection.copy(theme.sunDirection).normalize();
     this.sunColor.set(theme.sunColor);
@@ -164,7 +165,7 @@ export class Sky {
     this.stars.material.uniforms.uBrightness!.value = theme.nebula.stars;
     if (theme.sunSize > 0) this.add(new Sun(this.sunDirection, this.sunColor, theme.sunSize));
     for (const options of theme.planets) {
-      const planet = new Planet(this.renderer, options, this.sunDirection, this.sunColor, profile.planetSize);
+      const planet = new Planet(this.renderer, options, this.sunDirection, this.sunColor, profile.planetSize, noise);
       this.planets.push(planet);
       this.add(planet);
     }

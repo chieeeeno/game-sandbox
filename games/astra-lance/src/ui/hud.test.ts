@@ -85,7 +85,7 @@ describe('Hud', () => {
     model.banner = null;
     hud.update(0.016, model, 'keyboard');
     expect(root.querySelector('.boss')!.classList.contains('on')).toBe(false);
-    expect(banner.className).toBe('banner');
+    expect(banner.className).toBe('banner warning');
   });
 
   it('値が変わらなければ画面を書き換えない', () => {

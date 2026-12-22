@@ -1,7 +1,7 @@
 /** 音の再生まわりのテスト。 */
 import { describe, expect, it } from 'vitest';
 import { SoundLimiter } from './limiter';
-import { foldTail } from './music';
+import { mixInto, normalize } from './music';
 
 describe('SoundLimiter', () => {
   it('短い間隔で同じ音を重ねない', () => {
@@ -22,14 +22,19 @@ describe('SoundLimiter', () => {
   });
 });
 
-describe('foldTail', () => {
-  it('はみ出した余韻を始まりに重ね、音量をそろえる', () => {
-    const source = new Float32Array([0.1, 0.2, 0.3, 0.4, 0.5, 0.1]);
-    const [loop] = foldTail([source], 4);
-    // 先頭の 2 つに 0.5 と 0.1 が重なり、最大の 0.6 が 0.86 になるようにそろう
-    expect(loop).toHaveLength(4);
-    expect(loop![0]).toBeCloseTo(0.86);
-    expect(loop![1]).toBeCloseTo((0.3 / 0.6) * 0.86);
-    expect(loop![3]).toBeCloseTo((0.4 / 0.6) * 0.86);
+describe('区切りごとに合成した音をつなぐ', () => {
+  it('決まった位置に足し、曲の終わりを越えた余韻は始まりに回り込む', () => {
+    const loop = new Float32Array(6);
+    mixInto(loop, new Float32Array([1, 2, 3]), 0);
+    mixInto(loop, new Float32Array([10, 20, 30, 40]), 3);
+    expect([...loop]).toEqual([41, 2, 3, 10, 20, 30]);
+  });
+
+  it('左右の釣り合いを保ったまま、最大値をそろえる', () => {
+    const left = new Float32Array([0.2, -0.4]);
+    const right = new Float32Array([0.1, 0.2]);
+    normalize([left, right], 0.8);
+    expect(left[1]).toBeCloseTo(-0.8);
+    expect(right[1]).toBeCloseTo(0.4);
   });
 });

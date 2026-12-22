@@ -359,15 +359,16 @@ button:disabled {
 }
 
 .alert {
-  top: 21%;
-  color: var(--hot);
+  top: 17%;
+  padding: 0.1em 1.2em;
+  background: rgb(196 38 18 / 0.88);
   font-weight: 700;
-  font-size: max(15px, calc(var(--u) * 3));
-  animation: blink 0.8s steps(2) infinite;
+  font-size: max(14px, calc(var(--u) * 2.6));
+  font-variant-numeric: tabular-nums;
 }
 
 .toast {
-  top: 29%;
+  top: 27%;
   color: var(--aim);
   font-weight: 700;
   font-size: max(14px, calc(var(--u) * 2.6));
@@ -516,7 +517,8 @@ button:disabled {
   bottom: 0;
 }
 
-.banner.warning {
+.banner.warning,
+.banner.clear {
   align-content: end;
   padding-bottom: calc(var(--u) * 12);
 }
@@ -1152,7 +1154,6 @@ input[type='range'] {
 
 @media (prefers-reduced-motion: reduce) {
   .screen,
-  .alert,
   .gauge.low .bar i {
     animation: none;
   }
