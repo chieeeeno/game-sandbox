@@ -164,6 +164,11 @@ export class Graphics {
     return this.width / this.height;
   }
 
+  /** 画面の高さ（ピクセル）。 */
+  get viewHeight(): number {
+    return this.height;
+  }
+
   /** 影の有無を画質に合わせる。 */
   private applyShadows(): void {
     this.renderer.shadowMap.enabled = this.profile.shadows;

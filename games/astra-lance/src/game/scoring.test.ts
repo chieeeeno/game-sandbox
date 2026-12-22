@@ -40,6 +40,20 @@ describe('ScoreKeeper', () => {
   });
 });
 
+describe('やり直し', () => {
+  it('控えた時点の得点に戻り、同じ敵を二重に数えない', () => {
+    const score = new ScoreKeeper();
+    score.spawned = 5;
+    score.addKill(100);
+    const saved = score.snapshot();
+    score.spawned = 9;
+    score.addKill(100);
+    score.damageTaken = 100;
+    score.retryFrom(saved);
+    expect(score).toMatchObject({ score: 100, kills: 1, spawned: 5, retries: 1, chain: 0, damageTaken: 100 });
+  });
+});
+
 describe('評価', () => {
   it('撃墜率が高く被弾が少ないほど良くなる', () => {
     expect(evaluateRank(0.95, 20, 0)).toBe('S');

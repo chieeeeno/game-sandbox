@@ -116,7 +116,6 @@ export class Sky {
     const points = new Points(
       geometry,
       new ShaderMaterial({
-        transparent: true,
         depthTest: false,
         depthWrite: false,
         blending: AdditiveBlending,

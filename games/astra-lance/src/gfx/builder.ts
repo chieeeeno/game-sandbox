@@ -310,6 +310,18 @@ export class MeshBuilder {
   }
 
   /**
+   * 向かい合う 2 つの多角形をつないだ立体を足す。
+   * @param bottom 片側の頂点
+   * @param top もう片側の頂点（同じ数、同じ順番）
+   * @param options 置き方
+   * @returns 自分自身
+   */
+  prism(bottom: readonly Triple[], top: readonly Triple[], options: PartOptions = {}): this {
+    const ring = (points: readonly Triple[]): Vector3[] => points.map((p) => new Vector3(...p));
+    return this.addTriangles(connectRings([ring(bottom), ring(top)]), options);
+  }
+
+  /**
    * 前後に伸びる円筒を足す。
    * @param front 前側の半径
    * @param back 後ろ側の半径

@@ -29,6 +29,16 @@ export interface StageResult {
   readonly rank: Rank;
 }
 
+/** やり直しのために控えておく値。 */
+export interface ScoreSnapshot {
+  /** 得点。 */
+  readonly score: number;
+  /** 撃墜した数。 */
+  readonly kills: number;
+  /** 出てきた敵の数。 */
+  readonly spawned: number;
+}
+
 /** 得点を数える。 */
 export class ScoreKeeper {
   /** 現在の得点。 */
@@ -98,6 +108,26 @@ export class ScoreKeeper {
     const points = Math.round(base * this.multiplier);
     this.score += points;
     return points;
+  }
+
+  /**
+   * 現在の値を控える。
+   * @returns 控えた値
+   */
+  snapshot(): ScoreSnapshot {
+    return { score: this.score, kills: this.kills, spawned: this.spawned };
+  }
+
+  /**
+   * 控えた値に戻し、やり直しの回数を増やす。被弾の記録は戻さない。
+   * @param saved 控えた値
+   */
+  retryFrom(saved: ScoreSnapshot): void {
+    this.score = saved.score;
+    this.kills = saved.kills;
+    this.spawned = saved.spawned;
+    this.chain = 0;
+    this.retries++;
   }
 
   /** 撃墜率（0〜1）。 */

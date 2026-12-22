@@ -334,7 +334,7 @@ export class RockMaterial extends MeshStandardMaterial {
         vec4 rockFine = triplanar(uRockMap, rockPos * 4.7 + 0.37, rockWeight);
         float rockHeight = rockCoarse.g * 0.68 + rockFine.g * 0.32;
         // くぼみを暗く、出っ張りを明るくする
-        diffuseColor.rgb *= (0.5 + 0.85 * rockCoarse.r) * (0.7 + 0.5 * rockFine.r) * smoothstep(0.08, 0.6, rockHeight);`,
+        diffuseColor.rgb *= (0.55 + 0.8 * rockCoarse.r) * (0.75 + 0.45 * rockFine.r) * (0.35 + 0.65 * smoothstep(0.1, 0.55, rockHeight));`,
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -343,7 +343,7 @@ export class RockMaterial extends MeshStandardMaterial {
           float rockFade = 1.0 - smoothstep(0.01, 0.12, length(fwidth(rockPos)));
           // 大きさの違う岩でも同じ深さに見えるよう、画面上の縮尺で割り戻す
           float rockUnit = length(dFdx(vViewPosition)) / max(length(dFdx(rockPos)), 1e-6);
-          normal = bumpNormal(-vViewPosition, normal, rockHeight * rockUnit, 0.42 * rockFade, faceDirection);
+          normal = bumpNormal(-vViewPosition, normal, rockHeight * rockUnit, 0.2 * rockFade, faceDirection);
         #endif`,
       )
       .replace(

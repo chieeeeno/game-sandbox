@@ -1,4 +1,10 @@
-/** 太陽・惑星・輪・ブラックホールなど、遠くに浮かぶ天体。 */
+/**
+ * 太陽・惑星・輪・ブラックホールなど、遠くに浮かぶ天体。
+ *
+ * three.js は「半透明」と指定した物を最後にまとめて描くため、そのままでは機体や岩の
+ * 手前に重なってしまう。天体はすべて不透明の扱いにして、renderOrder の順に最初に描き、
+ * 色の重ね方（blending）だけで透けて見えるようにしている。
+ */
 import {
   AdditiveBlending,
   BackSide,
@@ -20,6 +26,7 @@ import {
   RingGeometry,
   ShaderMaterial,
   SphereGeometry,
+  SrcAlphaFactor,
   UnsignedByteType,
   Vector3,
   WebGLRenderTarget,
@@ -300,7 +307,6 @@ export class Planet implements SkyObject {
         side: BackSide,
         depthTest: false,
         depthWrite: false,
-        transparent: true,
         blending: AdditiveBlending,
         uniforms,
         vertexShader,
@@ -384,9 +390,11 @@ export class Planet implements SkyObject {
     for (const half of [-1, 1]) {
       const material = new ShaderMaterial({
         side: DoubleSide,
-        transparent: true,
         depthTest: false,
         depthWrite: false,
+        blending: CustomBlending,
+        blendSrc: SrcAlphaFactor,
+        blendDst: OneMinusSrcAlphaFactor,
         uniforms: {
           uSun: shared.uSun,
           uSunColor: shared.uSunColor,
@@ -484,7 +492,6 @@ export class Sun implements SkyObject {
     this.object = new Mesh(
       new PlaneGeometry(2, 2),
       new ShaderMaterial({
-        transparent: true,
         depthTest: false,
         depthWrite: false,
         blending: AdditiveBlending,
@@ -618,7 +625,6 @@ export class BlackHole implements SkyObject {
     this.object = new Mesh(
       new PlaneGeometry(2, 2),
       new ShaderMaterial({
-        transparent: true,
         depthTest: false,
         depthWrite: false,
         blending: CustomBlending,
