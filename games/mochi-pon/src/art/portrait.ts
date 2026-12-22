@@ -17,7 +17,7 @@ export function mochiPortrait(kind: MochiKind, face: MochiFace = 'idle'): Art {
   const ear = (side: 'left' | 'right', tilt: number): string => `<g transform="translate(${rig.earAt[side].x} ${rig.earAt[side].y}) rotate(${tilt})">${rig.ears[side].body}</g>`;
   return {
     body: `${ear('left', -3)}${ear('right', 3)}${rig.body.body}${rig.faces[face].body}`,
-    box: { x: -128, y: -182, w: 256, h: 296 },
+    box: { x: -140, y: -186, w: 280, h: 300 },
     unit: 100 / MOCHI[kind].radius,
   };
 }
@@ -27,7 +27,7 @@ export function tanukiPortrait(kind: TanukiKind, face: TanukiFace = 'idle'): Art
   const rig = tanukiRig(kind);
   return {
     body: `<g transform="translate(${rig.tailAt.x} ${rig.tailAt.y})">${rig.tail.body}</g>${rig.body.body}${rig.faces[face].body}${rig.hat.body}`,
-    box: { x: -150, y: -188, w: 310, h: 302 },
+    box: { x: -152, y: -192, w: 316, h: 306 },
     unit: 100 / TANUKI[kind].radius,
   };
 }
