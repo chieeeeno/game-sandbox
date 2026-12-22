@@ -1,0 +1,77 @@
+{
+  "1-1": [
+    [{"angle":1.379,"power":0.992,"ability":null}],
+    [{"angle":0.054,"power":0.996,"ability":null}],
+    [{"angle":0.056,"power":0.994,"ability":null}]
+  ],
+  "1-2": [
+    [{"angle":0.103,"power":0.996,"ability":null}],
+    [{"angle":0.139,"power":0.989,"ability":null}],
+    [{"angle":0.1,"power":0.996,"ability":null}]
+  ],
+  "1-3": [
+    [{"angle":0.048,"power":0.993,"ability":0.325}],
+    [{"angle":0.047,"power":0.998,"ability":0.303}],
+    [{"angle":-0.136,"power":0.921,"ability":0.369}]
+  ],
+  "1-4": [
+    [{"angle":0.24,"power":0.856,"ability":0.67}],
+    [{"angle":0.202,"power":0.937,"ability":0.613}],
+    [{"angle":0.189,"power":0.995,"ability":0.634}]
+  ],
+  "1-5": [
+    [{"angle":0.176,"power":0.987,"ability":null},{"angle":0.237,"power":0.873,"ability":0.823}],
+    [{"angle":0.155,"power":0.971,"ability":null},{"angle":1.322,"power":0.996,"ability":2.395}],
+    [{"angle":0.173,"power":0.972,"ability":null},{"angle":0.135,"power":0.986,"ability":0.659}]
+  ],
+  "2-1": [
+    [{"angle":0.208,"power":0.985,"ability":0.549}],
+    [{"angle":0.237,"power":0.988,"ability":0.678}],
+    [{"angle":0.259,"power":0.994,"ability":0.632},{"angle":0.226,"power":0.998,"ability":null}]
+  ],
+  "2-2": [
+    [{"angle":0.227,"power":0.994,"ability":null}],
+    [{"angle":0.167,"power":0.995,"ability":null}],
+    [{"angle":0.233,"power":0.932,"ability":null}]
+  ],
+  "2-3": [
+    [{"angle":1.349,"power":0.999,"ability":null}],
+    [{"angle":1.34,"power":1,"ability":null}],
+    [{"angle":1.34,"power":0.999,"ability":4.203}]
+  ],
+  "2-4": [
+    [{"angle":0.355,"power":0.997,"ability":0.494}],
+    [{"angle":0.024,"power":0.989,"ability":0.196}],
+    [{"angle":0.135,"power":0.993,"ability":0.512}]
+  ],
+  "2-5": [
+    [{"angle":0.302,"power":0.994,"ability":null},{"angle":-0.043,"power":0.993,"ability":0.294}],
+    [{"angle":0.498,"power":0.979,"ability":null},{"angle":-0.072,"power":0.997,"ability":0.201}],
+    [{"angle":0.346,"power":0.9,"ability":null},{"angle":-0.23,"power":0.996,"ability":0.277}]
+  ],
+  "3-1": [
+    [{"angle":-0.027,"power":0.995,"ability":0.465}],
+    [{"angle":-0.041,"power":0.99,"ability":0.394}],
+    [{"angle":0.1,"power":0.998,"ability":0.352}]
+  ],
+  "3-2": [
+    [{"angle":0.155,"power":0.998,"ability":0.777}],
+    [{"angle":0.284,"power":0.989,"ability":0.877}],
+    [{"angle":0.157,"power":0.996,"ability":0.939}]
+  ],
+  "3-3": [
+    [{"angle":1.368,"power":0.993,"ability":null}],
+    [{"angle":1.377,"power":0.997,"ability":null}],
+    [{"angle":1.304,"power":0.999,"ability":null}]
+  ],
+  "3-4": [
+    [{"angle":0.266,"power":0.997,"ability":null}],
+    [{"angle":0.303,"power":1,"ability":null}],
+    [{"angle":0.262,"power":0.995,"ability":null}]
+  ],
+  "3-5": [
+    [{"angle":-0.123,"power":0.995,"ability":null},{"angle":0.235,"power":0.991,"ability":0.776}],
+    [{"angle":-0.085,"power":0.997,"ability":null},{"angle":0.243,"power":0.997,"ability":0.347}],
+    [{"angle":-0.031,"power":0.998,"ability":null},{"angle":0.318,"power":0.993,"ability":0.709}]
+  ]
+}

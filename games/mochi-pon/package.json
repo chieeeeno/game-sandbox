@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "solve": "node scripts/run.mjs scripts/solve.ts",
     "cf:check": "pnpm build && cf deploy ./dist --dry-run",
     "cf:deploy": "pnpm build && cf deploy ./dist"
   },
