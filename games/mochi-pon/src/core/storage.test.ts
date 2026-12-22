@@ -12,12 +12,12 @@ const win = (score: number, stars: 1 | 2 | 3): StageResult => ({ cleared: true, 
 
 describe('読み込みの検査', () => {
   it.each([null, 42, 'x', [], { best: 'x' }, { best: { '9-9': { score: 1 } } }])('おかしな内容 %j は既定値に戻す', (raw) => {
-    expect(sanitizeSave(raw)).toEqual({ music: true, sound: true, storySeen: false, best: {} });
+    expect(sanitizeSave(raw)).toEqual({ music: true, sound: true, vibration: true, storySeen: false, best: {} });
   });
 
   it('一部だけ壊れていても、残りは生かす', () => {
     const save = sanitizeSave({ music: false, best: { '1-1': { score: 12000.7, stars: 9 }, '1-2': { score: Number.NaN, stars: 3 }, '1-3': { score: 5, stars: 3 } } });
-    expect(save).toEqual({ music: false, sound: true, storySeen: false, best: { '1-1': { score: 12000, stars: 1 }, '1-3': { score: 5, stars: 3 } } });
+    expect(save).toEqual({ music: false, sound: true, vibration: true, storySeen: false, best: { '1-1': { score: 12000, stars: 1 }, '1-3': { score: 5, stars: 3 } } });
   });
 });
 

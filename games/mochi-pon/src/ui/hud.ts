@@ -9,6 +9,16 @@ import type { StageDef } from '../game/stages/types';
 import { formatScore, h } from './dom';
 import { iconButton } from './screens';
 
+/** れんさをほめる言葉。2 れんさから順に並べ、それより続いたら最後のものを使う。 */
+const PRAISE = ['いいね！', 'すごい！', 'さいこう！', 'もちぽん！'] as const;
+
+/** しばらくすると消える合図。同じ場所の古い合図とは入れ替わる。 */
+interface Cue {
+  readonly slot: 'chain' | 'notice' | 'finish';
+  readonly element: HTMLElement;
+  left: number;
+}
+
 /** 遊んでいる間の表示。 */
 export class Hud {
   readonly root: HTMLElement;
@@ -18,6 +28,7 @@ export class Hud {
   private readonly bubble = h('div', { class: 'hint' });
   private readonly tap = h('div', { class: 'tap-cue', html: icon('tap') });
   private readonly finger = h('div', { class: 'finger', html: icon('hand') });
+  private cues: Cue[] = [];
   private shownScore = 0;
   private score = 0;
 
@@ -52,6 +63,41 @@ export class Hud {
     this.bubble.classList.remove('is-on');
   }
 
+  /** 「3れんさ！」の合図。 */
+  showChain(count: number, points: number): void {
+    const praise = PRAISE[Math.min(count - 2, PRAISE.length - 1)]!;
+    this.addCue('chain', 1.35, h('div', { class: `chain level-${Math.min(count, 5)}` },
+      h('span', {}, h('b', {}, String(count)), 'れんさ！'), h('small', {}, `${praise} +${formatScore(points)}`)));
+  }
+
+  /** 最後の 1 ぴきになったことを、そのもちうさが知らせる。 */
+  showLastMochi(kind: MochiKind): void {
+    const face = h('img', {});
+    face.src = mochiImage(kind, 'power');
+    face.alt = '';
+    this.addCue('notice', 2.2, h('div', { class: 'hint is-on is-notice' }, face, h('p', {}, 'さいごの 1ぴき！ まかせて！')));
+  }
+
+  /** 最後のたぬきを倒した瞬間の、集中線。 */
+  showFinish(): void {
+    this.addCue('finish', 1, h('div', { class: 'finish-lines' }));
+  }
+
+  private addCue(slot: Cue['slot'], seconds: number, element: HTMLElement): void {
+    this.cues.filter((cue) => cue.slot === slot).forEach((cue) => cue.element.remove());
+    this.cues = [...this.cues.filter((cue) => cue.slot !== slot), { slot, element, left: seconds }];
+    this.root.append(element);
+  }
+
+  private updateCues(dt: number): void {
+    for (const cue of this.cues) {
+      cue.left -= dt;
+      if (cue.left < 0.22) cue.element.classList.add('is-leaving');
+      if (cue.left <= 0) cue.element.remove();
+    }
+    this.cues = this.cues.filter((cue) => cue.left > 0);
+  }
+
   /** 「おす！」の合図を出すか。 */
   setTapCue(on: boolean): void {
     this.tap.classList.toggle('is-on', on);
@@ -65,6 +111,7 @@ export class Hud {
 
   /** 1 コマ進める。 */
   update(dt: number): void {
+    this.updateCues(dt);
     if (this.shownScore === this.score) return;
     this.shownScore = Math.abs(this.score - this.shownScore) < 20 ? this.score : damp(this.shownScore, this.score, 9, dt);
     this.scoreText.textContent = formatScore(this.shownScore);

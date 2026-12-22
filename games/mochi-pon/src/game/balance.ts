@@ -43,3 +43,6 @@ export const PACE = {
 
 /** 残ったもちうさ 1 匹ごとのボーナス。 */
 export const SPARE_BONUS = 10000;
+
+/** 1 匹でまとめて倒したときの、2 ひき目からのボーナスの増え方。 */
+export const CHAIN_BONUS = 1000;

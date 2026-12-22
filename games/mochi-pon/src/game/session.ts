@@ -9,7 +9,7 @@ import { PACE, STEP } from './balance';
 import type { Mochi } from './entities';
 import type { GameEvent } from './events';
 import type { MochiKind } from './mochi';
-import { summarize } from './scoring';
+import { chainBonus, summarize } from './scoring';
 import type { StageResult } from './scoring';
 import { canLaunch, constrainPull } from './sling';
 import type { StageDef } from './stages/types';
@@ -44,6 +44,9 @@ export class Session {
   /** 最後のたぬきがいなくなってからの時間。 */
   private sinceVictory: number | null = null;
   private earned = 0;
+  /** 今飛ばしたもちうさが倒したたぬきの数。 */
+  private chain = 0;
+  private longestChain = 0;
 
   constructor(readonly stage: StageDef) {
     this.waiting = [...stage.mochi];
@@ -58,6 +61,11 @@ export class Session {
   /** これまでの得点。残ったもちうさのボーナスは含まない。 */
   get score(): number {
     return this.earned;
+  }
+
+  /** 1 匹のもちうさで倒したたぬきの、いちばん多い数。 */
+  get bestChain(): number {
+    return this.longestChain;
   }
 
   /** 結果。クリアか失敗が決まるまでは null。 */
@@ -86,6 +94,7 @@ export class Session {
     if (!this.canAim || !canLaunch(pull)) return false;
     const kind = this.waiting.shift();
     if (!kind) return false;
+    this.chain = 0;
     this.world.launch(kind, pull);
     this.enter('flying');
     return true;
@@ -153,6 +162,14 @@ export class Session {
     // クリアが決まったあとに崩れたぶんまで数えると、待つほど得になってしまう
     if ('points' in event && this.currentPhase !== 'cleared') this.earned += event.points;
     this.events.push(event);
+    if (event.type === 'gone' && this.currentPhase !== 'cleared') this.countChain(event.tanuki.pose);
+  }
+
+  /** 同じもちうさで 2 ひき目を倒したところから「れんさ」になる。 */
+  private countChain({ x, y }: Vec): void {
+    this.chain++;
+    this.longestChain = Math.max(this.longestChain, this.chain);
+    if (this.chain > 1) this.record({ type: 'chain', count: this.chain, x, y, points: chainBonus(this.chain) });
   }
 }
 

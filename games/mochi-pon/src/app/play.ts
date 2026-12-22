@@ -20,6 +20,7 @@ import { Hud } from '../ui/hud';
 import { soundButtons } from '../ui/screens';
 import type { ScreenActions } from '../ui/screens';
 import { Controls } from './controls';
+import type { Haptics } from './haptics';
 
 /** 世界ごとの曲。 */
 const WORLD_SONGS: Readonly<Record<WorldId, SongId>> = { 1: 'spring', 2: 'moon', 3: 'snow' };
@@ -27,11 +28,15 @@ const WORLD_SONGS: Readonly<Record<WorldId, SongId>> = { 1: 'spring', 2: 'moon',
 /** 1 回の描画で進めてよい物理計算の回数。重い端末で処理が雪だるま式に増えないようにする。 */
 const MAX_STEPS = 6;
 
+/** とどめの瞬間に、時間がゆっくり流れる長さと、そのときの速さ。 */
+const SLOW_MOTION = { seconds: 0.85, flow: 0.28 } as const;
+
 /** 遊ぶのに必要な物。 */
 export interface PlayContext {
   readonly renderer: Renderer;
   readonly store: TextureStore;
   readonly audio: GameAudio;
+  readonly haptics: Haptics;
   readonly save: SaveStore;
   readonly surface: HTMLElement;
   readonly ui: HTMLElement;
@@ -88,14 +93,14 @@ export class Play {
     const paused = this.dialog !== null && !this.ended;
     this.freeze = Math.max(0, this.freeze - dt);
     this.slow = Math.max(0, this.slow - dt);
-    const flow = paused || this.freeze > 0 ? 0 : this.slow > 0 ? 0.32 : 1;
+    const flow = paused || this.freeze > 0 ? 0 : this.slow > 0 ? SLOW_MOTION.flow : 1;
     this.accumulator = Math.min(this.accumulator + dt * flow, STEP * MAX_STEPS);
     while (this.accumulator >= STEP) {
       this.accumulator -= STEP;
       this.session.step();
       for (const event of this.session.drainEvents()) this.handle(event);
     }
-    this.view.update(paused ? 0 : dt * (flow === 0 ? 0.15 : flow), this.accumulator / STEP);
+    this.view.update(paused ? 0 : dt * (flow === 0 ? 0.15 : flow), this.accumulator / STEP, paused ? 0 : dt);
     this.hud.setScore(this.session.score + this.bonus);
     this.hud.update(dt);
     this.hud.setTapCue(this.shouldCueTap());
@@ -202,15 +207,24 @@ export class Play {
   }
 
   private handle(event: GameEvent): void {
-    const { audio } = this.context;
+    const { audio, haptics } = this.context;
     this.view.handle(event);
     audio.handle(event);
+    haptics.handle(event);
     switch (event.type) {
       case 'gone':
         this.freeze = Math.max(this.freeze, 0.045);
         break;
+      case 'chain':
+        this.hud.showChain(event.count, event.points);
+        break;
+      case 'next':
+        if (this.session.waiting.length === 1 && this.stage.mochi.length > 1) this.hud.showLastMochi(this.session.waiting[0]!);
+        break;
       case 'victory':
-        this.slow = 0.55;
+        this.freeze = 0.09;
+        this.slow = SLOW_MOTION.seconds;
+        this.hud.showFinish();
         break;
       case 'cleared':
         this.finishCleared(event.spare);
@@ -239,7 +253,7 @@ export class Play {
     const { audio, actions, save, finish } = this.context;
     const improved = cleared && save.record(this.stage.id, result);
     const next = nextStage(this.stage.id);
-    this.openDialog(resultDialog({ stage: this.stage, result, improved, hasNext: next !== null }, {
+    this.openDialog(resultDialog({ stage: this.stage, result, improved, hasNext: next !== null, remaining: this.session.world.tanukis.length }, {
       retry: () => { actions.click(); actions.play(this.stage.id); },
       map: () => { actions.click(); actions.openMap(worldOf(this.stage.id)); },
       next: () => { actions.click(); if (next) actions.play(next.id); else finish(); },

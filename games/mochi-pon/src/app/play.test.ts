@@ -14,10 +14,12 @@ import type { TextureStore } from '../gfx/textures';
 import { TanukiView } from '../gfx/characterViews';
 import { TitleView } from '../gfx/titleView';
 import { FakeStore, stubCanvas } from '../testing/fakes';
+import { Haptics } from './haptics';
 import { Play } from './play';
 
 const viewport = { width: 844, height: 390 };
-const actions = { openTitle: vi.fn(), start: vi.fn(), openMap: vi.fn(), openBook: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(), toggle: vi.fn(() => true) };
+const actions = { openTitle: vi.fn(), start: vi.fn(), openMap: vi.fn(), openBook: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(), toggle: vi.fn(() => true), canVibrate: false };
+const vibrate = vi.fn();
 const audio = { handle: vi.fn(), play: vi.fn(), playSong: vi.fn(), bonus: vi.fn() };
 
 function start(id: StageId): { play: Play; ui: HTMLElement; surface: HTMLElement; save: SaveStore; finish: ReturnType<typeof vi.fn<() => void>> } {
@@ -29,7 +31,7 @@ function start(id: StageId): { play: Play; ui: HTMLElement; surface: HTMLElement
   document.body.replaceChildren(surface, ui);
   const save = new SaveStore(null);
   const finish = vi.fn<() => void>();
-  const play = new Play(stage, { renderer: { viewport } as Renderer, store, audio: audio as unknown as GameAudio, save, surface, ui, actions, finish });
+  const play = new Play(stage, { renderer: { viewport } as Renderer, store, audio: audio as unknown as GameAudio, haptics: new Haptics({ vibration: true }, vibrate), save, surface, ui, actions, finish });
   return { play, ui, surface, save, finish };
 }
 
@@ -153,6 +155,53 @@ describe('遊んでいるとき', () => {
     play.session.launch();
     run(play, 15, () => play.session.canAim);
     expect(laughs()).toBeGreaterThan(0);
+  });
+
+  /** たぬきを 1 匹ずつ、画面の外へ追い出して倒したことにする。 */
+  const banish = (play: Play): void => {
+    play.session.world.tanukis[0]!.body.setTransform({ x: 60, y: 1 }, 0);
+    run(play, 0.05);
+  };
+
+  it('まとめて倒すと、れんさの合図が出て得点に入る', () => {
+    const { play, ui } = start('1-3');
+    play.session.aim(pullFrom(1.4, 0.5));
+    play.session.launch();
+    banish(play);
+    expect(ui.querySelector('.chain')).toBeNull();
+    banish(play);
+    expect(ui.querySelector('.chain')?.textContent).toContain('2れんさ');
+    expect(play.session.score).toBe(3000 * 2 + 1000);
+  });
+
+  it('最後の 1 ぴきを倒すと、時間がゆっくりになって大きく映り、また全体に戻る', () => {
+    const { play, ui } = start('1-1');
+    run(play, 3);
+    const normal = play.view.camera.base.scale;
+    play.session.world.tanukis.slice(1).forEach((t) => t.body.setTransform({ x: 60, y: 1 }, 0));
+    run(play, 0.05);
+    // その場で倒す
+    play.session.world.tanukis[0]!.hp = 0.01;
+    play.session.world.entities.filter((e) => e.kind === 'block').forEach((e) => e.body.applyLinearImpulse({ x: 0, y: -30 }, e.body.getPosition(), true));
+    run(play, 3, () => play.session.world.tanukis.length === 0);
+    const { time } = play.session.world;
+    run(play, 0.6);
+    expect(play.session.world.time - time).toBeLessThan(0.35);
+    expect(ui.querySelector('.finish-lines')).not.toBeNull();
+    expect(play.view.camera.base.scale).toBeGreaterThan(normal * 1.2);
+    run(play, 3);
+    expect(ui.querySelector('.finish-lines')).toBeNull();
+    expect(play.view.camera.base.scale).toBeCloseTo(normal, 1);
+  });
+
+  it('残り 1 ぴきになったら知らせる。最初から 1 ぴきのステージでは出さない', () => {
+    const { play, ui } = start('1-1');
+    for (let i = 0; i < 2; i++) {
+      play.session.aim(pullFrom(1.4, 0.5));
+      play.session.launch();
+      run(play, 15, () => play.session.canAim);
+      expect(ui.querySelector('.is-notice') !== null).toBe(i === 1);
+    }
   });
 
   it('途中でやめたあとに、結果の小窓が遅れて出たりしない', () => {

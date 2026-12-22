@@ -25,6 +25,8 @@ export type GameEvent =
   | { readonly type: 'hurt'; readonly tanuki: Tanuki }
   /** たぬきが葉っぱに戻った。 */
   | { readonly type: 'gone'; readonly tanuki: Tanuki; readonly points: number }
+  /** 1 匹のもちうさで、2 ひき以上のたぬきを倒した。count は、その 1 匹で倒した数。 */
+  | { readonly type: 'chain'; readonly count: number; readonly x: number; readonly y: number; readonly points: number }
   /** 花火に火がついた。 */
   | { readonly type: 'lit'; readonly firework: Firework }
   /** 爆発した。 */

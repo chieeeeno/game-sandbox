@@ -139,6 +139,12 @@ export class GameAudio {
       case 'gone':
         this.play(sounds.pon);
         break;
+      case 'chain':
+        this.play((s) => sounds.chain(s, event.count));
+        break;
+      case 'victory':
+        this.play(sounds.finish);
+        break;
       case 'lit':
         this.play(sounds.fuse);
         break;

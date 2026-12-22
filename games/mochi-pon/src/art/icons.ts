@@ -3,7 +3,7 @@ import { INK } from './svg';
 
 /** アイコンの種類。 */
 export type IconName =
-  | 'pause' | 'play' | 'retry' | 'list' | 'next' | 'back' | 'home' | 'music' | 'musicOff' | 'sound' | 'soundOff' | 'book' | 'lock' | 'star' | 'starEmpty' | 'close' | 'hand' | 'tap';
+  | 'pause' | 'play' | 'retry' | 'list' | 'next' | 'back' | 'home' | 'music' | 'musicOff' | 'sound' | 'soundOff' | 'vibration' | 'vibrationOff' | 'book' | 'lock' | 'star' | 'starEmpty' | 'close' | 'hand' | 'tap';
 
 const STAR = 'M24 4.5l5.9 12.3 13.5 1.8-9.9 9.4 2.5 13.4L24 34.9l-12 6.5 2.5-13.4-9.9-9.4 13.5-1.8z';
 
@@ -19,6 +19,8 @@ const SHAPES: Readonly<Record<IconName, string>> = {
   musicOff: '<path d="M18 9.500q0-2.3 2.3-2.800L38 3.400q2.5-.3 2.5 2.200v26.200a6.8 5.9 0 1 1-6-5.900V14.700l-10.5 2V36a6.8 5.9 0 1 1-6-5.900z" opacity=".55"/>',
   sound: '<path d="M6.5 18H14l9.5-8.700q3-2.3 3 1.200v27q0 3.5-3 1.200L14 30H6.500q-2.5 0-2.5-2.500v-7Q4 18 6.5 18z"/><path d="M31 16.500q6 7.5 0 15l3 2.700q9-10.2 0-20.400z"/><path d="M36.5 11.200q9.5 12.8 0 25.600l3 2.700q13-15.5 0-31z"/>',
   soundOff: '<path d="M6.5 18H14l9.5-8.700q3-2.3 3 1.200v27q0 3.5-3 1.200L14 30H6.500q-2.5 0-2.5-2.500v-7Q4 18 6.5 18z" opacity=".55"/>',
+  vibration: '<rect x="15" y="5" width="18" height="38" rx="5"/><path d="M20.5 12h7" stroke-width="3"/><path d="M8 15v18M40 15v18M2.500 20v8M45.500 20v8" fill="none" stroke-width="9"/><path d="M8 15v18M40 15v18M2.500 20v8M45.500 20v8" fill="none" stroke="#fff" stroke-width="4"/>',
+  vibrationOff: '<g opacity=".55"><rect x="15" y="5" width="18" height="38" rx="5"/><path d="M20.5 12h7" stroke-width="3"/></g>',
   book: '<path d="M22.3 11.500Q14 5.5 5.5 8q-1.5.5-1.5 2v26q0 2 2 1.6 8.5-2 16.3 3.400z"/><path d="M25.7 11.500Q34 5.5 42.5 8q1.5.5 1.5 2v26q0 2-2 1.6-8.5-2-16.3 3.400z"/>',
   lock: '<path d="M13 21v-5.500a11 11 0 0 1 22 0V21h1.500q3.5 0 3.5 3.500V37q0 4-4 4H12q-4 0-4-4V24.500Q8 21 11.5 21zm6.5 0h9v-5.300a4.5 4.5 0 0 0-9 0z"/>',
   star: `<path d="${STAR}" fill="#ffd13d"/><path d="M24 9.500l3.7 8.5 4 .8L24 20z" fill="#fff3b8" stroke="none"/>`,

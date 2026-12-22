@@ -8,7 +8,7 @@ export const WORLD_1: readonly StageDef[] = [
     id: '1-1',
     name: 'はじめの いっぽ',
     mochi: ['shiro', 'shiro', 'shiro'],
-    stars: [18000, 28000],
+    stars: [19000, 29000],
     hint: 'ひっぱって はなすと とんでいくよ',
     layout: buildStage((b) => {
       b.tanuki('mame', 11);
@@ -20,7 +20,7 @@ export const WORLD_1: readonly StageDef[] = [
     id: '1-2',
     name: 'ふたりで おるすばん',
     mochi: ['shiro', 'shiro', 'shiro', 'shiro'],
-    stars: [24000, 34000],
+    stars: [25000, 35000],
     layout: buildStage((b) => {
       b.tanuki('mame', 10);
       b.gate('wood', 10, 3, 2);
@@ -36,7 +36,7 @@ export const WORLD_1: readonly StageDef[] = [
     id: '1-3',
     name: 'さくらの みっつ',
     mochi: ['sakura', 'sakura', 'shiro'],
-    stars: [24000, 34000],
+    stars: [30000, 40000],
     hint: 'サクラは とんでいるときに おすと 3つに わかれるよ',
     layout: buildStage((b) => {
       b.box('wood', 9.5, 1, 1);
@@ -52,7 +52,7 @@ export const WORLD_1: readonly StageDef[] = [
     id: '1-4',
     name: 'ヨモギの とっしん',
     mochi: ['yomogi', 'yomogi', 'shiro'],
-    stars: [20000, 27500],
+    stars: [21000, 29500],
     hint: 'ヨモギは とんでいるときに おすと まっすぐ つっこむよ',
     layout: buildStage((b) => {
       // 薄い壁とたぬきが交互に並ぶ。まっすぐ突っ込むと、まとめて突き破れる
@@ -72,7 +72,7 @@ export const WORLD_1: readonly StageDef[] = [
     id: '1-5',
     name: 'はらっぱの おやしろ',
     mochi: ['shiro', 'sakura', 'yomogi', 'shiro'],
-    stars: [27000, 36000],
+    stars: [29000, 40000],
     layout: buildStage((b) => {
       // 鳥居
       b.tanuki('chibi', 9.5);

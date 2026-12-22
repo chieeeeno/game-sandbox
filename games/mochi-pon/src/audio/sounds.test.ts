@@ -17,7 +17,8 @@ const ALL: readonly (readonly [string, (s: Synth) => void])[] = [
   ...(['wood', 'ice', 'stone', 'snow', 'ground', 'tanuki', 'mochi', 'bell', 'firework'] satisfies Surface[]).map((m) => [`衝突 ${m}`, (s: Synth) => sounds.impact(s, m, 1)] as const),
   ...(['wood', 'ice', 'stone', 'snow'] as const).flatMap((m) => [[`破壊 ${m}`, (s: Synth) => sounds.broken(s, m)], [`ひび ${m}`, (s: Synth) => sounds.crack(s, m)]] as const),
   ...(['firework', 'puff', 'stomp'] as const).map((c) => [`爆発 ${c}`, (s: Synth) => sounds.blast(s, c)] as const),
-  ['太鼓', (s) => sounds.drum(s, 1)], ['ぽんっ', sounds.pon], ['導火線', sounds.fuse], ['消える', sounds.vanish], ['次', sounds.hop],
+  ...[2, 3, 4, 9].map((n) => [`${n} れんさ`, (s: Synth) => sounds.chain(s, n)] as const),
+  ['とどめ', sounds.finish], ['太鼓', (s) => sounds.drum(s, 1)], ['ぽんっ', sounds.pon], ['導火線', sounds.fuse], ['消える', sounds.vanish], ['次', sounds.hop],
   ['ボーナス', (s) => sounds.bonus(s, 4)], ['星', (s) => sounds.star(s, 2)], ['ボタン', sounds.press], ['だめ', sounds.denied], ['ぷにっ', sounds.squish],
 ];
 
@@ -32,6 +33,12 @@ describe('効果音', () => {
       expect(sound.from).toBeLessThan(20000);
       expect((sound.delay ?? 0) + sound.time).toBeLessThan(3.5);
     }
+  });
+
+  it('れんさは、続くほど高く駆け上がる', () => {
+    const top = (count: number): number => Math.max(...record((s) => sounds.chain(s, count)).map((t) => t.from));
+    expect(top(3)).toBeGreaterThan(top(2));
+    expect(top(4)).toBeGreaterThan(top(3));
   });
 
   it('強くぶつかるほど大きな音になる', () => {

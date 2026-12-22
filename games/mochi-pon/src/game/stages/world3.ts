@@ -8,7 +8,7 @@ export const WORLD_3: readonly StageDef[] = [
     id: '3-1',
     name: 'こおりの おうち',
     mochi: ['sakura', 'sakura', 'yomogi'],
-    stars: [30000, 40000],
+    stars: [33000, 45000],
     layout: buildStage((b) => {
       b.tanuki('mame', 10.5);
       b.gate('ice', 10.5, 3, 2);
@@ -24,7 +24,7 @@ export const WORLD_3: readonly StageDef[] = [
     id: '3-2',
     name: 'ずっしり あんこ',
     mochi: ['anko', 'anko', 'shiro'],
-    stars: [34000, 43000],
+    stars: [36000, 46000],
     hint: 'アンコは おすと ましたに どすんと おちるよ',
     layout: buildStage((b) => {
       b.box('stone', 11.25, 0.5, 3);
@@ -41,7 +41,7 @@ export const WORLD_3: readonly StageDef[] = [
     id: '3-3',
     name: 'ころころ ゆきだま',
     mochi: ['shiro', 'yomogi', 'shiro', 'anko'],
-    stars: [25000, 35000],
+    stars: [26000, 36000],
     hint: 'ゆきだまを ころがしてみよう',
     layout: buildStage((b) => {
       b.wall(8.5, 2, 3.5);
@@ -58,7 +58,7 @@ export const WORLD_3: readonly StageDef[] = [
     id: '3-4',
     name: 'たいこで ぽん',
     mochi: ['shiro', 'yomogi', 'shiro', 'sakura'],
-    stars: [23000, 33000],
+    stars: [24000, 35000],
     hint: 'たいこに あてると はねかえるよ',
     layout: buildStage((b) => {
       // 屋根と壁に守られて、正面からも上からも届かない。奥の太鼓ではね返して、裏から当てる
@@ -74,7 +74,7 @@ export const WORLD_3: readonly StageDef[] = [
     id: '3-5',
     name: 'おやぶんの おしろ',
     mochi: ['shiro', 'sakura', 'yomogi', 'yaki', 'anko'],
-    stars: [54000, 64000],
+    stars: [55000, 65000],
     layout: buildStage((b) => {
       b.tanuki('kabuto', 9);
       b.gate('wood', 9, 2.5, 2, 'stone');

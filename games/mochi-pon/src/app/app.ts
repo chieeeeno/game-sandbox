@@ -13,6 +13,7 @@ import { h } from '../ui/dom';
 import { bookScreen, mapScreen, titleScreen } from '../ui/screens';
 import type { ScreenActions } from '../ui/screens';
 import { ENDING, OPENING, storyOverlay } from '../ui/story';
+import { Haptics } from './haptics';
 import { Play } from './play';
 
 /** 画面に映している物。 */
@@ -22,6 +23,7 @@ type Scene = { readonly kind: 'title'; readonly view: TitleView; readonly world:
 export class App {
   private readonly save = new SaveStore(browserStorage());
   private readonly audio = new GameAudio(this.save.data);
+  private readonly haptics = new Haptics(this.save.data);
   private readonly store: TextureStore;
   private scene: Scene | null = null;
   private lastFrame = 0;
@@ -41,6 +43,7 @@ export class App {
     },
     click: () => this.audio.play(sounds.press),
     denied: () => this.audio.play(sounds.denied),
+    canVibrate: this.haptics.supported,
   };
 
   constructor(
@@ -94,7 +97,7 @@ export class App {
     this.closeScene();
     this.store.release((key) => isStale(key, worldOf(id), id));
     const play = new Play(stage, {
-      renderer: this.renderer, store: this.store, audio: this.audio, save: this.save, surface: this.canvas, ui: this.ui, actions: this.actions,
+      renderer: this.renderer, store: this.store, audio: this.audio, haptics: this.haptics, save: this.save, surface: this.canvas, ui: this.ui, actions: this.actions,
       finish: () => void this.showEnding(),
     });
     this.scene = { kind: 'play', play };

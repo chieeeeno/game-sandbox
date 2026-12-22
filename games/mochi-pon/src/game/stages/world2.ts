@@ -8,7 +8,7 @@ export const WORLD_2: readonly StageDef[] = [
     id: '2-1',
     name: 'よるの いしがき',
     mochi: ['yomogi', 'shiro', 'shiro', 'shiro'],
-    stars: [25000, 35000],
+    stars: [26000, 36000],
     layout: buildStage((b) => {
       b.wall(13.5, 7, 2);
       b.box('stone', 10.5, 1, 0.5);
@@ -23,7 +23,7 @@ export const WORLD_2: readonly StageDef[] = [
     id: '2-2',
     name: 'はなび どーん',
     mochi: ['shiro', 'shiro', 'sakura'],
-    stars: [34000, 44500],
+    stars: [40000, 50000],
     hint: 'はなびだまに あてると だいばくはつ！',
     layout: buildStage((b) => {
       // 左の花火は手前の家だけに届く。奥の家は、もう 1 発いる
@@ -45,7 +45,7 @@ export const WORLD_2: readonly StageDef[] = [
     id: '2-3',
     name: 'ぷくっと やきもち',
     mochi: ['yaki', 'yaki', 'shiro'],
-    stars: [26000, 35000],
+    stars: [27000, 37500],
     hint: 'ヤキは おすと ふくらんで はじけるよ',
     layout: buildStage((b) => {
       b.box('stone', 10, 1, 2);
@@ -79,7 +79,7 @@ export const WORLD_2: readonly StageDef[] = [
     id: '2-5',
     name: 'つきみやぐら',
     mochi: ['shiro', 'yomogi', 'sakura', 'yaki'],
-    stars: [38000, 48000],
+    stars: [41000, 51000],
     layout: buildStage((b) => {
       b.wall(14, 5, 1);
       b.firework(14);

@@ -74,6 +74,13 @@ ${stroke(INK, 36)}${stroke(part === 'back' ? '#b87642' : '#d69a5e', 25)}${part =
   return { body, box: { x: -75, y: -320, w: 150, h: 345 }, unit: UNIT };
 }
 
+/** 前に放した所の印。うさぎの耳がついた点線の輪。白く描いておき、重なったときに色をつける。 */
+export function lastAimArt(): Art {
+  const shape = 'M-26 -34C-34 -58 -30 -78 -20 -80C-10 -78 -8 -58 -9 -41M26 -34C34 -58 30 -78 20 -80C10 -78 8 -58 9 -41M0 -42A42 42 0 1 1 -0.1 -42Z';
+  const line = (color: string, width: number, dash: string): string => `<path d="${shape}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-dasharray="${dash}"/>`;
+  return { body: `${line(INK, 9, '7 13')}${line('#fff', 5, '7 13')}`, box: { x: -52, y: -90, w: 104, h: 142 }, unit: UNIT };
+}
+
 /** お供えの台に積んだ、お月見のお団子。 */
 export function dangoPileArt(): Art {
   const id = uid('g');

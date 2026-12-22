@@ -20,11 +20,16 @@ export interface SaveData {
   music: boolean;
   /** 効果音を鳴らすか。 */
   sound: boolean;
+  /** 振動させるか。 */
+  vibration: boolean;
   /** 始まりのお話を見たか。 */
   storySeen: boolean;
   /** クリアしたステージの最高記録。 */
   best: Partial<Record<StageId, StageRecord>>;
 }
+
+/** 入り切りできる設定。 */
+export type ToggleKey = 'music' | 'sound' | 'vibration';
 
 /** 保存先の名前。 */
 export const STORAGE_KEY = 'mochi-pon/save-v1';
@@ -34,11 +39,12 @@ export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
 /** 読み込んだ内容を検査し、おかしな部分を既定値に置き換える。 */
 export function sanitizeSave(raw: unknown): SaveData {
-  const save: SaveData = { music: true, sound: true, storySeen: false, best: {} };
+  const save: SaveData = { music: true, sound: true, vibration: true, storySeen: false, best: {} };
   if (typeof raw !== 'object' || raw === null) return save;
-  const source = raw as { music?: unknown; sound?: unknown; storySeen?: unknown; best?: unknown };
+  const source = raw as Partial<Record<keyof SaveData, unknown>>;
   save.music = source.music !== false;
   save.sound = source.sound !== false;
+  save.vibration = source.vibration !== false;
   save.storySeen = source.storySeen === true;
   if (typeof source.best !== 'object' || source.best === null) return save;
   for (const { id } of STAGES) {
@@ -59,8 +65,8 @@ export class SaveStore {
     this.data = this.load();
   }
 
-  /** 音楽か効果音を切り替え、新しい状態を返す。 */
-  toggle(key: 'music' | 'sound'): boolean {
+  /** 音楽・効果音・振動の入り切りを替え、新しい状態を返す。 */
+  toggle(key: ToggleKey): boolean {
     this.data[key] = !this.data[key];
     this.save();
     return this.data[key];

@@ -3,8 +3,9 @@ import { blockArt } from '../art/blocks';
 import { celestialArt, cloudArt, sceneryArt } from '../art/backdrop';
 import type { MochiFace, MochiRig, TanukiFace, TanukiRig } from '../art/characters';
 import { PARTICLE_KINDS, particleArt } from '../art/effects';
+import { EMOTE_KINDS, emoteArt } from '../art/emotes';
 import { mochiRig } from '../art/mochi';
-import { bellArt, drumArt, fireworkArt, slingArt } from '../art/props';
+import { bellArt, drumArt, fireworkArt, lastAimArt, slingArt } from '../art/props';
 import { tanukiRig } from '../art/tanuki';
 import { DECOR_VARIANTS, deepGroundArt, groundArt, groundDecorArt, terrainArt } from '../art/terrain';
 import type { DamageLevel } from '../game/damage';
@@ -101,6 +102,8 @@ export function bakeStage(store: TextureStore, stage: StageDef): Promise<unknown
   const tasks: Promise<unknown>[] = [
     bakeWorld(store, world),
     bakeParticles(store),
+    ...EMOTE_KINDS.map((kind) => store.bake(`emote/${kind}`, () => emoteArt(kind))),
+    store.bake('aim/last', lastAimArt),
     store.bake('sling/front', () => slingArt('front')),
     store.bake('sling/back', () => slingArt('back')),
     ...[...new Set(stage.mochi)].map((kind) => bakeMochi(store, kind)),

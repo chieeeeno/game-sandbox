@@ -87,6 +87,20 @@ export function follow(viewport: Viewport, layout: StageLayout, target: Vec): Vi
   return { ...view, y: view.y + Math.max(0, target.y - ceiling) };
 }
 
+/**
+ * とどめの 1 発を大きく映す。
+ *
+ * ふだんの近づき方よりさらに寄るが、地面の高さはそろえたままにする。
+ * 高い所で決まったときだけ、その場所が画面に入るように見上げる。
+ */
+export function punchIn(viewport: Viewport, layout: StageLayout, at: Vec): View {
+  const whole = overview(viewport, layout);
+  const scale = Math.max(closeUp(viewport, layout).scale, whole.scale * maxZoom(viewport)) * 1.3;
+  const view = onGround({ x: at.x, y: 0, scale }, viewport, layout, whole);
+  const ceiling = view.y + (viewport.height / 2 - HUD_HEIGHT) / scale - 2;
+  return { ...view, y: view.y + Math.max(0, at.y - ceiling) };
+}
+
 /** 縦長の画面ほど全体が小さく映るので、近づく倍率を大きくする。 */
 function maxZoom(viewport: Viewport): number {
   return isPortrait(viewport) ? 2 : 1.35;

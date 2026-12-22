@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PACE, SPARE_BONUS, STEP } from './balance';
 import type { MochiKind } from './mochi';
+import { chainBonus } from './scoring';
 import { Session } from './session';
 import { pullFrom } from './sling';
 import { buildStage } from './stages/builder';
@@ -72,6 +73,39 @@ describe('クリア', () => {
     for (let i = 0; i < 60; i++) session.step();
     expect(session.drainEvents().some((e) => e.type === 'blast')).toBe(true);
     expect(session.score).toBe(score);
+  });
+});
+
+describe('れんさ', () => {
+  /** i 匹目のたぬきを、画面の外へ追い出して倒したことにする。 */
+  const banish = (session: Session): void => {
+    session.world.tanukis[0]!.body.setTransform({ x: 60, y: 1 }, 0);
+    session.step();
+  };
+  const crowd = (b: StageBuilder): void => [9, 11, 13, 15].forEach((x) => void b.tanuki('chibi', x));
+  const chains = (session: Session): number[] => session.drainEvents().flatMap((e) => (e.type === 'chain' ? [e.count] : []));
+
+  it('1 匹のもちうさで続けて倒すと数が増え、ボーナスが得点に入る', () => {
+    const session = new Session(stage(['shiro', 'shiro'], crowd));
+    shoot(session, 1.4, 0.4);
+    banish(session);
+    expect(chains(session)).toEqual([]);
+    banish(session);
+    banish(session);
+    expect(chains(session)).toEqual([2, 3]);
+    expect(session.score).toBe(3 * 3000 + chainBonus(2) + chainBonus(3));
+    expect(session.bestChain).toBe(3);
+  });
+
+  it('次のもちうさを飛ばすと、数え直しになる', () => {
+    const session = new Session(stage(['shiro', 'shiro'], crowd));
+    shoot(session, 1.4, 0.4);
+    banish(session);
+    runUntil(session, () => session.phase === 'ready');
+    shoot(session, 1.4, 0.4);
+    banish(session);
+    expect(chains(session)).toEqual([]);
+    expect(session.bestChain).toBe(1);
   });
 });
 

@@ -3,7 +3,7 @@ import { SLING, STEP } from '../game/balance';
 import { MOCHI } from '../game/mochi';
 import { STAGES } from '../game/stages/index';
 import { TANUKI } from '../game/tanuki';
-import { Camera, closeUp, follow, overview, toScreen, toWorld } from './camera';
+import { Camera, closeUp, follow, overview, punchIn, toScreen, toWorld } from './camera';
 import type { View, Viewport } from './camera';
 
 const SCREENS: readonly (readonly [string, Viewport])[] = [
@@ -40,6 +40,21 @@ describe.each(SCREENS)('%s の画面', (_name, viewport) => {
       expect(near.scale).toBeGreaterThanOrEqual(whole.scale);
       const ground = (view: View): number => toScreen(view, viewport, { x: 0, y: 0 }).y;
       expect(ground(near)).toBeCloseTo(ground(whole), 6);
+    }
+  });
+
+  it('とどめを大きく映すときも、倒した所は画面の中にある', () => {
+    for (const { id, layout } of STAGES) {
+      for (const piece of layout.pieces) {
+        if (piece.type !== 'tanuki') continue;
+        const view = punchIn(viewport, layout, piece);
+        const p = toScreen(view, viewport, piece);
+        expect(view.scale, id).toBeGreaterThan(closeUp(viewport, layout).scale);
+        expect(p.x, id).toBeGreaterThan(20);
+        expect(p.x, id).toBeLessThan(viewport.width - 20);
+        expect(p.y, id).toBeGreaterThan(50);
+        expect(p.y, id).toBeLessThan(viewport.height);
+      }
     }
   });
 

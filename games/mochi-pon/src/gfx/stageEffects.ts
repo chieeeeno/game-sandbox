@@ -64,6 +64,11 @@ export class StageEffects {
         this.vanishIntoLeaf(event.tanuki.pose, event.tanuki.radius);
         this.points({ x: event.tanuki.pose.x, y: event.tanuki.pose.y + 1.35 }, event.points, true);
         break;
+      case 'chain':
+        // 続くほど、にぎやかに
+        this.burst('star', event, 3 + event.count * 2, 0.34 + event.count * 0.03, 5 + event.count);
+        this.ring(event, 1.6 + event.count * 0.5, 0xffe066);
+        break;
       case 'lit':
         this.burst('spark', event.firework.pose, 5, 0.4, 3, 0xffe08a);
         break;
@@ -90,8 +95,35 @@ export class StageEffects {
       if (Math.random() < 0.5) this.particles.emit({ kind: 'sprig', x: mochi.pose.x, y: mochi.pose.y, vx: random(-2, 1), vy: random(-1, 2), gravity: 4, life: 0.8, size: [0.3, 0.2], angle: random(0, 6), spin: random(-6, 6) });
     } else if (mochi.type === 'anko' && mochi.sinceAbility !== null && !mochi.stomped) {
       this.particles.emit({ kind: 'streak', x: mochi.pose.x + random(-0.55, 0.55), y: mochi.pose.y + 0.8, life: 0.2, size: [1.7, 0.5], angle: Math.PI / 2, alpha: 0.7 });
-    } else if (mochi.type === 'sakura' && Math.random() < 0.3) {
-      this.particles.emit({ kind: 'petal', x: mochi.pose.x, y: mochi.pose.y, vx: v.x * 0.1, vy: random(-0.6, 0.6), gravity: 1.2, life: 0.9, size: [0.24, 0.14], angle: random(0, 6), spin: random(-4, 4) });
+    } else if (mochi.sinceHit === null) {
+      this.wake(mochi, v);
+    }
+  }
+
+  /** ふつうに飛んでいるときの、控えめな尾。種類ごとに、材料が少しこぼれる。 */
+  private wake(mochi: Mochi, v: Vec): void {
+    const { x, y } = mochi.pose;
+    const drift = { x: x + random(-0.2, 0.2), y: y + random(-0.25, 0.25), vx: v.x * 0.1, vy: v.y * 0.1 + random(-0.5, 0.5) };
+    switch (mochi.type) {
+      case 'shiro':
+        // もちとり粉
+        if (Math.random() < 0.4) this.particles.emit({ kind: 'smoke', ...drift, drag: 1.5, life: 0.55, size: [0.34, 0.62], alpha: 0.5 });
+        if (Math.random() < 0.08) this.particles.emit({ kind: 'spark', ...drift, gravity: 1.5, life: 0.5, size: [0.3, 0.1], angle: random(0, 1.5), spin: 3 });
+        break;
+      case 'sakura':
+        if (Math.random() < 0.3) this.particles.emit({ kind: 'petal', ...drift, gravity: 1.2, life: 0.9, size: [0.24, 0.14], angle: random(0, 6), spin: random(-4, 4) });
+        break;
+      case 'yomogi':
+        if (Math.random() < 0.18) this.particles.emit({ kind: 'sprig', ...drift, gravity: 1.6, life: 0.8, size: [0.24, 0.16], angle: random(0, 6), spin: random(-5, 5) });
+        break;
+      case 'yaki':
+        // 湯気
+        if (Math.random() < 0.34) this.particles.emit({ kind: 'smoke', ...drift, vy: random(0.6, 1.4), drag: 0.8, life: 0.7, size: [0.26, 0.6], alpha: 0.45, tint: 0xffeed2 });
+        break;
+      case 'anko':
+        // あずきの粒
+        if (Math.random() < 0.16) this.particles.emit({ kind: 'flake', ...drift, gravity: 7, life: 0.6, size: [0.13, 0.1], tint: 0x8a5161 });
+        break;
     }
   }
 
@@ -208,10 +240,10 @@ export class StageEffects {
   }
 
   private points(at: Vec, points: number, big: boolean): void {
-    this.word(points.toLocaleString('en-US'), at, big ? 27 : 17, big ? '#ffe066' : '#ffffff', big ? 1.25 : 0.8);
+    this.word(points.toLocaleString('en-US'), at, big ? 27 : 17, big ? '#ffe066' : '#ffffff', big ? 1.25 : 0.8, !big);
   }
 
-  private word(content: string, at: Vec, size: number, color: string, life: number): void {
-    this.popups.add(content, at, { size: size * this.textScale(), color, outline: INK, life, angle: random(-0.09, 0.09) });
+  private word(content: string, at: Vec, size: number, color: string, life: number, minor = false): void {
+    this.popups.add(content, at, { size: size * this.textScale(), color, outline: INK, life, angle: random(-0.09, 0.09), minor });
   }
 }

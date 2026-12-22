@@ -2,7 +2,7 @@
 import { icon } from '../art/icons';
 import type { IconName } from '../art/icons';
 import { mochiImage, tanukiImage } from '../art/portrait';
-import type { SaveStore } from '../core/storage';
+import type { SaveStore, ToggleKey } from '../core/storage';
 import { MOCHI } from '../game/mochi';
 import type { MochiKind } from '../game/mochi';
 import { STAGES, WORLDS } from '../game/stages/index';
@@ -20,7 +20,9 @@ export interface ScreenActions {
   readonly openMap: (world?: WorldId) => void;
   readonly openBook: () => void;
   readonly play: (id: StageId) => void;
-  readonly toggle: (key: 'music' | 'sound') => boolean;
+  readonly toggle: (key: ToggleKey) => boolean;
+  /** 振動できる端末か。 */
+  readonly canVibrate: boolean;
   /** 押したときの音。 */
   readonly click: () => void;
   /** まだ選べないものを押したときの音。 */
@@ -39,22 +41,22 @@ export function textButton(name: IconName, text: string, color: string, onClick:
   return button;
 }
 
-/** 音楽と効果音の切り替えボタン。 */
-export function soundButtons(save: SaveStore, actions: Pick<ScreenActions, 'toggle' | 'click'>): HTMLElement {
-  const make = (key: 'music' | 'sound', on: IconName, off: IconName, label: string): HTMLButtonElement => {
+/** 音楽・効果音・振動の切り替えボタン。振動できない端末では、振動のボタンを出さない。 */
+export function soundButtons(save: SaveStore, actions: Pick<ScreenActions, 'toggle' | 'click' | 'canVibrate'>): HTMLElement {
+  const make = (key: ToggleKey, on: IconName, off: IconName, label: string): HTMLButtonElement => {
     const button = iconButton(save.data[key] ? on : off, '', 'blue', () => {
       show(actions.toggle(key));
       actions.click();
     });
     const show = (enabled: boolean): void => {
       button.innerHTML = icon(enabled ? on : off);
-      button.setAttribute('aria-label', `${label}を${enabled ? 'けす' : 'ならす'}`);
+      button.setAttribute('aria-label', `${label}を${enabled ? 'きる' : 'いれる'}`);
       button.classList.toggle('is-off', !enabled);
     };
     show(save.data[key]);
     return button;
   };
-  return h('div', { class: 'sound-buttons' }, make('music', 'music', 'musicOff', 'おんがく'), make('sound', 'sound', 'soundOff', 'こうかおん'));
+  return h('div', { class: 'sound-buttons' }, make('music', 'music', 'musicOff', 'おんがく'), make('sound', 'sound', 'soundOff', 'こうかおん'), actions.canVibrate && make('vibration', 'vibration', 'vibrationOff', 'しんどう'));
 }
 
 /** 題名の画面。 */

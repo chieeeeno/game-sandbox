@@ -115,6 +115,25 @@ export function pon(s: Synth): void {
   [1320, 1760].forEach((f, i) => s.tone({ from: f, time: 0.18, gain: 0.09, delay: 0.09 + i * 0.06 }));
 }
 
+/** 「れんさ」の音。続くほど、高く長く駆け上がる。 */
+export function chain(s: Synth, count: number): void {
+  const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+  const steps = Math.min(5, count + 1);
+  const start = Math.min(scale.length - steps, (count - 2) * 2);
+  for (let i = 0; i < steps; i++) {
+    const f = 587 * 2 ** (scale[start + i]! / 12);
+    s.tone({ type: 'triangle', from: f, time: 0.22, gain: 0.24, delay: i * 0.055 });
+    s.tone({ from: f * 2, time: 0.16, gain: 0.08, delay: i * 0.055 });
+  }
+}
+
+/** とどめの音。どーん、しゃらーん。 */
+export function finish(s: Synth): void {
+  s.tone({ from: 150, to: 40, time: 0.7, gain: 0.42 });
+  s.noise({ filter: 'lowpass', from: 1800, to: 160, time: 0.5, gain: 0.24 });
+  [1047, 1319, 1568, 2093].forEach((f, i) => s.tone({ from: f, time: 0.8 - i * 0.1, gain: 0.1, delay: 0.06 + i * 0.05 }));
+}
+
 /** 爆発の音。 */
 export function blast(s: Synth, cause: 'firework' | 'puff' | 'stomp'): void {
   s.tone({ from: cause === 'puff' ? 210 : 130, to: 36, time: 0.5, gain: 0.5 });

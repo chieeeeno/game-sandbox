@@ -10,7 +10,7 @@ import { ENDING, OPENING, storyOverlay } from './story';
 
 const actions = {
   openTitle: vi.fn(), start: vi.fn(), openMap: vi.fn(), openBook: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(),
-  toggle: vi.fn<ScreenActions['toggle']>(),
+  toggle: vi.fn<ScreenActions['toggle']>(), canVibrate: false,
 };
 const clear = (save: SaveStore, count: number): void => {
   for (const { id } of STAGES.slice(0, count)) save.record(id, { cleared: true, score: 30000, bonus: 0, stars: 2 });
@@ -38,9 +38,19 @@ describe('題名', () => {
   it('音の切り替えボタンは、今の状態を読み上げ用の名前でも伝える', () => {
     const buttons = soundButtons(new SaveStore(null), actions);
     actions.toggle.mockReturnValue(false);
-    press(buttons, 'おんがくをけす');
+    press(buttons, 'おんがくをきる');
     expect(actions.toggle).toHaveBeenCalledWith('music');
-    expect(buttons.querySelector('[aria-label="おんがくをならす"]')?.classList.contains('is-off')).toBe(true);
+    expect(buttons.querySelector('[aria-label="おんがくをいれる"]')?.classList.contains('is-off')).toBe(true);
+  });
+});
+
+describe('振動の切り替え', () => {
+  it('振動できる端末でだけ、ボタンが出る', () => {
+    const save = new SaveStore(null);
+    expect(soundButtons(save, actions).querySelectorAll('button')).toHaveLength(2);
+    const buttons = soundButtons(save, { ...actions, canVibrate: true });
+    press(buttons, 'しんどうをきる');
+    expect(actions.toggle).toHaveBeenCalledWith('vibration');
   });
 });
 
@@ -109,6 +119,23 @@ describe('遊んでいる間の表示', () => {
     expect(hud.root.querySelector('.hint')?.classList.contains('is-on')).toBe(false);
   });
 
+  it('れんさの合図は、しばらくすると消える。続けて出たら入れ替わる', () => {
+    const hud = new Hud(stage, () => undefined);
+    hud.showChain(2, 1000);
+    hud.showChain(3, 2000);
+    expect(hud.root.querySelectorAll('.chain')).toHaveLength(1);
+    expect(hud.root.querySelector('.chain')?.textContent).toContain('3れんさ');
+    expect(hud.root.querySelector('.chain')?.textContent).toContain('+2,000');
+    for (let i = 0; i < 180; i++) hud.update(1 / 60);
+    expect(hud.root.querySelector('.chain')).toBeNull();
+  });
+
+  it('最後の 1 ぴきになったら、そのもちうさが声をかける', () => {
+    const hud = new Hud(stage, () => undefined);
+    hud.showLastMochi('anko');
+    expect(hud.root.querySelector('.is-notice')?.textContent).toContain('さいご');
+  });
+
   it('一時停止を押せる', () => {
     const onPause = vi.fn();
     press(new Hud(stage, onPause).root, 'いちじ ていし');
@@ -123,7 +150,7 @@ describe('結果', () => {
 
   it('もらった数だけ、星が順番に光る', () => {
     vi.useFakeTimers();
-    const dialog = resultDialog({ stage, result: won, improved: true, hasNext: true }, buttons);
+    const dialog = resultDialog({ stage, result: won, improved: true, hasNext: true, remaining: 0 }, buttons);
     document.body.append(dialog);
     vi.advanceTimersByTime(5000);
     expect(dialog.querySelectorAll('.big-star.is-on')).toHaveLength(2);
@@ -134,9 +161,15 @@ describe('結果', () => {
     expect(buttons.next).toHaveBeenCalledOnce();
   });
 
+  it('次の星まであと何点かを教える。3 つ取ったら出さない', () => {
+    const note = (score: number, stars: 1 | 2 | 3): string | undefined => resultDialog({ stage, result: { cleared: true, score, bonus: 0, stars }, improved: false, hasNext: true, remaining: 0 }, buttons).querySelector('.next-star')?.textContent ?? undefined;
+    expect(note(stage.stars[1] - 1500, 2)).toContain('1,500てんで ほし 3つ');
+    expect(note(stage.stars[1], 3)).toBeUndefined();
+  });
+
   it('閉じたあとに、星の音が遅れて鳴ったりしない', () => {
     vi.useFakeTimers();
-    const dialog = resultDialog({ stage, result: won, improved: false, hasNext: true }, buttons);
+    const dialog = resultDialog({ stage, result: won, improved: false, hasNext: true, remaining: 0 }, buttons);
     document.body.append(dialog);
     dialog.remove();
     vi.advanceTimersByTime(5000);
@@ -145,15 +178,16 @@ describe('結果', () => {
   });
 
   it('失敗したら、責めずにもう一度を勧める', () => {
-    const dialog = resultDialog({ stage, result: { cleared: false, score: 0, bonus: 0, stars: 0 }, improved: false, hasNext: true }, buttons);
+    const dialog = resultDialog({ stage, result: { cleared: false, score: 0, bonus: 0, stars: 0 }, improved: false, hasNext: true, remaining: 1 }, buttons);
     expect(dialog.textContent).toContain('もういちど');
     expect(dialog.textContent).not.toContain('つぎへ');
+    expect(dialog.textContent).toContain('あと 1ぴき');
     press(dialog, 'もういちど');
     expect(buttons.retry).toHaveBeenCalledOnce();
   });
 
   it('最後のステージでは「おしまい」になる', () => {
-    expect(resultDialog({ stage, result: won, improved: false, hasNext: false }, buttons).textContent).toContain('おしまい');
+    expect(resultDialog({ stage, result: won, improved: false, hasNext: false, remaining: 0 }, buttons).textContent).toContain('おしまい');
   });
 
   it('一時停止から、再開・やりなおし・ステージ選択ができる', () => {

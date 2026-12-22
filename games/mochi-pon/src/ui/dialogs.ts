@@ -1,6 +1,7 @@
 /** 一時停止と結果の小窓。 */
 import { icon } from '../art/icons';
 import { mochiImage, tanukiImage } from '../art/portrait';
+import { pointsToNextStar } from '../game/scoring';
 import type { StageResult } from '../game/scoring';
 import type { StageDef } from '../game/stages/types';
 import { formatScore, h } from './dom';
@@ -31,6 +32,8 @@ export interface ResultInfo {
   readonly improved: boolean;
   /** 次のステージがあるか。 */
   readonly hasNext: boolean;
+  /** 残っているたぬきの数。 */
+  readonly remaining: number;
 }
 
 /** 結果の小窓から呼び出す操作。 */
@@ -46,14 +49,14 @@ export interface ResultActions {
 const STAR_INTERVAL = 420;
 
 /** 結果の小窓。 */
-export function resultDialog({ stage, result, improved, hasNext }: ResultInfo, actions: ResultActions): HTMLElement {
+export function resultDialog({ stage, result, improved, hasNext, remaining }: ResultInfo, actions: ResultActions): HTMLElement {
   const picture = h('img', { class: 'result-face' });
   picture.alt = '';
   if (!result.cleared) {
     const tanuki = stage.layout.pieces.find((p) => p.type === 'tanuki');
     picture.src = tanukiImage(tanuki?.type === 'tanuki' ? tanuki.kind : 'mame', 'laugh');
     return dialog('result-panel is-failed', 'ざんねん…', picture,
-      h('p', { class: 'panel-note' }, 'もういちど やってみよう！'),
+      h('p', { class: 'panel-note' }, remaining === 1 ? 'おしい！ あと 1ぴき だったよ' : 'もういちど やってみよう！'),
       h('div', { class: 'panel-buttons row' }, textButton('list', 'えらぶ', 'blue', actions.map), textButton('retry', 'もういちど', 'pink', actions.retry)));
   }
 
@@ -61,9 +64,10 @@ export function resultDialog({ stage, result, improved, hasNext }: ResultInfo, a
   const stars = Array.from({ length: 3 }, () => h('span', { class: 'big-star', html: icon('starEmpty') }));
   const score = h('b', { class: 'result-score' }, '0');
   const badge = h('span', { class: 'badge' }, 'さいこう きろく！');
+  const next = pointsToNextStar(result.score, stage.stars);
   const root = dialog('result-panel', 'クリア！',
     h('div', { class: 'big-stars' }, ...stars), picture,
-    h('div', { class: 'result-lines' }, score, improved && badge),
+    h('div', { class: 'result-lines' }, score, improved && badge, next && h('p', { class: 'next-star' }, `あと ${formatScore(next.points)}てんで ほし ${next.stars}つ！`)),
     h('div', { class: 'panel-buttons row' },
       textButton('list', 'えらぶ', 'blue', actions.map),
       textButton('retry', 'もういちど', 'yellow', actions.retry),

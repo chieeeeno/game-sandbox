@@ -17,9 +17,12 @@ import { BELL } from '../game/stages/builder';
 import { worldOf } from '../game/stages/index';
 import type { StageDef } from '../game/stages/types';
 import { Backdrop } from './backdrop';
-import { Camera, closeUp, follow, overview, toScreen } from './camera';
+import { prefersCalm } from './calm';
+import { Camera, closeUp, follow, overview, punchIn, toScreen } from './camera';
 import type { View, Viewport } from './camera';
 import { MochiView, RESTING, TanukiView } from './characterViews';
+import { Emotes } from './emotes';
+import type { Anchor } from './emotes';
 import { blockKey, poleKey, terrainKey } from './library';
 import { Particles } from './particles';
 import { Popups } from './popups';
@@ -33,6 +36,12 @@ const AIM_DOT_STEPS = 3;
 
 /** ステージが始まって、たぬきを紹介している時間。 */
 const INTRO_TIME = 1.5;
+
+/** 最後の 1 ぴきを倒したところを、大きく映している時間。 */
+const FINALE_TIME = 1.05;
+
+/** 手を止めてからこれだけたつと、たぬきたちが気を抜き始める。 */
+const RELAX_AFTER = 6;
 
 /** 順番待ちの列の、先頭の位置と間隔。 */
 const QUEUE_START = -1.75;
@@ -67,9 +76,12 @@ export class StageView {
   private readonly sling: SlingView;
   private readonly particles: Particles;
   private readonly popups = new Popups();
+  private readonly emotes: Emotes;
   private readonly effects: StageEffects;
   private readonly aimDots: Sprite[] = [];
   private readonly trail: Sprite[] = [];
+  /** 前に放した所の印。同じ所まで引けば、同じように飛ぶ。 */
+  private readonly lastAim: { readonly sprite: Sprite; at: Vec | null };
   private readonly blocks = new Map<Entity, { sprite: Sprite; level: number }>();
   private readonly tanukis = new Map<Tanuki, TanukiView>();
   private readonly mochis = new Map<Mochi, MochiView>();
@@ -83,6 +95,13 @@ export class StageView {
   private bonusShown = 0;
   /** 今飛ばしたもちうさが、たぬきを倒したか。 */
   private hitSomeone = false;
+  /** このもちうさに、もう驚いたたぬき。 */
+  private readonly startled = new Set<Tanuki>();
+  /** 最後に倒した所と、そこを大きく映す残り時間。 */
+  private readonly finale = { at: { x: 0, y: 0 }, left: 0 };
+  /** 狙いも引きもしていない時間。 */
+  private idle = 0;
+  private readonly calm = prefersCalm();
 
   constructor(
     private readonly store: TextureStore,
@@ -95,7 +114,8 @@ export class StageView {
     this.backdrop = new Backdrop(store, worldOf(stage.id));
     this.sling = new SlingView(store);
     this.particles = new Particles(store);
-    this.effects = new StageEffects(this.particles, this.popups, (s) => this.camera.shake(s), () => clamp(Math.min(this.viewport.width, this.viewport.height * 1.4) / 900, 0.62, 1.15));
+    this.emotes = new Emotes(store);
+    this.effects = new StageEffects(this.particles, this.popups, (s) => { if (!this.calm) this.camera.shake(s); }, () => clamp(Math.min(this.viewport.width, this.viewport.height * 1.4) / 900, 0.62, 1.15));
 
     this.buildGround(stage);
     for (let i = 0; i < AIM_DOTS; i++) {
@@ -103,7 +123,9 @@ export class StageView {
       dot.visible = false;
       this.aimDots.push(dot);
     }
-    this.world.addChild(this.solid, this.sling.back, this.ropes, this.actors, this.sling.front, this.buildDecor(stage), this.trailLayer, ...this.aimDots, this.particles.root);
+    this.lastAim = { sprite: store.sprite('aim/last'), at: null };
+    this.lastAim.sprite.visible = false;
+    this.world.addChild(this.solid, this.sling.back, this.ropes, this.actors, this.sling.front, this.lastAim.sprite, this.buildDecor(stage), this.trailLayer, ...this.aimDots, this.particles.root, this.emotes.root);
     this.root.addChild(this.backdrop.back, this.world, this.backdrop.front, this.popups.root);
 
     for (const entity of session.world.entities) this.addEntity(entity);
@@ -140,6 +162,8 @@ export class StageView {
         this.queue.shift()?.view.destroy();
         this.clearTrail();
         this.hitSomeone = false;
+        this.startled.clear();
+        this.lastAim.at = { x: event.mochi.pose.x, y: event.mochi.pose.y };
         break;
       }
       case 'impact':
@@ -151,10 +175,15 @@ export class StageView {
         break;
       case 'vanish':
         // 1 匹も倒せずに消えたら、残ったたぬきが笑う
-        if (!this.hitSomeone) for (const view of this.tanukis.values()) view.show('laugh', 1.6);
+        if (!this.hitSomeone) this.mock();
         break;
       case 'gone':
         this.hitSomeone = true;
+        this.finale.at = { x: event.tanuki.pose.x, y: event.tanuki.pose.y };
+        this.cheer(event.tanuki.pose);
+        break;
+      case 'victory':
+        if (!this.calm) this.finale.left = FINALE_TIME;
         break;
       case 'next':
         this.queue.forEach((item, i) => this.hopTo(item, slot(item.kind, i)));
@@ -171,18 +200,22 @@ export class StageView {
    * 1 コマ描く準備をする。
    * @param dt 前のコマからの秒数
    * @param alpha 物理計算の 1 コマの、どこまで進んだか（0〜1）
+   * @param realDt スローモーションの影響を受けない秒数。カメラは、これで動かす
    */
-  update(dt: number, alpha: number): void {
+  update(dt: number, alpha: number, realDt = dt): void {
     this.time += dt;
+    this.finale.left = Math.max(0, this.finale.left - realDt);
     this.syncEntities(dt, alpha);
     this.updateQueue(dt);
     this.updateAim();
     this.updateCelebration(dt);
+    this.updateBoredom(dt);
     this.particles.update(dt);
 
     const fast = this.session.phase === 'flying';
-    this.camera.update(this.targetView(), dt, this.time < INTRO_TIME ? 2 : fast ? 4.5 : 2.8);
+    this.camera.update(this.targetView(), realDt, this.time < INTRO_TIME ? 2 : this.finale.left > 0 ? 8 : fast ? 4.5 : 2.8);
     const { view } = this.camera;
+    this.emotes.update(realDt, view.scale);
     const { width, height } = this.viewport;
     this.world.scale.set(view.scale);
     this.world.position.set(width / 2 - view.x * view.scale, height / 2 + view.y * view.scale);
@@ -291,7 +324,12 @@ export class StageView {
         continue;
       }
       place(view.root, tanuki, alpha);
-      view.update(dt, view.root.rotation, tanuki.hp / tanuki.maxHp, this.isInDanger(tanuki));
+      const danger = this.isInDanger(tanuki);
+      if (danger && !this.startled.has(tanuki)) {
+        this.startled.add(tanuki);
+        this.emotes.show('alert', tanuki, headOf(tanuki), 0.8);
+      }
+      view.update(dt, view.root.rotation, tanuki.hp / tanuki.maxHp, danger);
       view.root.rotation = 0;
     }
     for (const [mochi, view] of this.mochis) {
@@ -404,6 +442,7 @@ export class StageView {
   private updateAim(): void {
     const { pull, canAim } = this.session;
     const show = canAim && canLaunch(pull);
+    this.updateLastAim(show, { x: SLING.x + pull.x, y: SLING.y + pull.y });
     // 引き始めは短く、しっかり引くと遠くまで見える
     const path = show ? predictPath(pull, AIM_DOTS * AIM_DOT_STEPS + 12) : [];
     const start = path.findIndex((p) => (p.x - SLING.x) * -pull.x + (p.y - SLING.y) * -pull.y > 0);
@@ -416,6 +455,58 @@ export class StageView {
       dot.scale.set(this.store.get('particle/dot').metersPerPixel * lerp(0.3, 0.13, t));
       dot.alpha = 1 - t * 0.75;
     });
+  }
+
+  /** 前に放した所の印。ぴったり重なると、金色に光って知らせる。 */
+  private updateLastAim(show: boolean, now: Vec): void {
+    const { sprite, at } = this.lastAim;
+    sprite.visible = show && at !== null;
+    if (!at) return;
+    const same = Math.hypot(at.x - now.x, at.y - now.y) < 0.045;
+    sprite.position.set(at.x, -at.y);
+    sprite.tint = same ? 0xffd84a : 0xffffff;
+    sprite.alpha = same ? 1 : 0.6;
+  }
+
+  /** 順番待ちのもちうさたちが、跳ねてよろこぶ。 */
+  private cheer(at: Vec): void {
+    this.queue.forEach((item, i) => {
+      item.view.show('happy', 1.1);
+      item.idle = Math.min(item.idle, 0.04 + i * 0.09);
+    });
+    const first = this.queue[0];
+    if (first) this.emotes.show('heart', first, aboveOf(first), 1, 0.1);
+    // 近くにいたたぬきは、ひやひやする
+    for (const tanuki of this.tanukis.keys()) {
+      if (tanuki.alive && Math.hypot(tanuki.pose.x - at.x, tanuki.pose.y - at.y) < 5) this.emotes.show('sweat', tanuki, headOf(tanuki), 1.2, 0.15);
+    }
+  }
+
+  /** 外れたので、たぬきたちが笑う。順番待ちのもちうさは、あせる。 */
+  private mock(): void {
+    let delay = 0;
+    for (const [tanuki, view] of this.tanukis) {
+      view.show('laugh', 1.6);
+      if (delay < 0.4) this.emotes.show('note', tanuki, headOf(tanuki), 1.5, delay);
+      delay += 0.18;
+    }
+    const first = this.queue[0];
+    if (first) this.emotes.show('sweat', first, aboveOf(first), 1.3, 0.2);
+  }
+
+  /** 手を止めていると、たぬきが鼻歌を歌ったり、居眠りを始めたりする。 */
+  private updateBoredom(dt: number): void {
+    const waiting = this.session.canAim && pullPower(this.session.pull) === 0;
+    this.idle = waiting ? this.idle + dt : 0;
+    if (this.idle < RELAX_AFTER) return;
+    this.idle = RELAX_AFTER - 2.6;
+    const resting = [...this.tanukis].filter(([tanuki]) => !this.emotes.has(tanuki));
+    const picked = resting[Math.floor(Math.random() * resting.length)];
+    if (!picked) return;
+    const [tanuki, view] = picked;
+    const kind = (['sleep', 'note', 'question'] as const)[Math.floor(Math.random() * 3)]!;
+    if (kind === 'sleep') view.show('blink', 2.6);
+    this.emotes.show(kind, tanuki, headOf(tanuki), 2.4);
   }
 
   /** クリアしたら、残ったもちうさが順番に跳ねてボーナスを出す。 */
@@ -438,6 +529,7 @@ export class StageView {
   private targetView(): View {
     const { layout } = this.session.stage;
     const { phase } = this.session;
+    if (this.finale.left > 0) return punchIn(this.viewport, layout, this.finale.at);
     if (this.time < INTRO_TIME && !this.introSkipped && phase === 'ready') return this.time < INTRO_TIME * 0.62 ? closeUp(this.viewport, layout) : overview(this.viewport, layout);
     if (phase === 'flying') {
       const mochi = this.session.world.mochis[0];
@@ -459,6 +551,16 @@ export class StageView {
       if (Math.hypot(tanuki.pose.x - at.x, tanuki.pose.y - at.y) < tanuki.radius * 1.3) view.bump(strength, Math.PI / 2);
     }
   }
+}
+
+/** たぬきの頭の上。倒れたら、ふきだしも消える。 */
+function headOf(tanuki: Tanuki): Anchor {
+  return () => (tanuki.alive ? { x: tanuki.pose.x + tanuki.radius * 0.35, y: tanuki.pose.y + tanuki.radius * 1.45 } : null);
+}
+
+/** 順番待ちのもちうさの、頭の上。 */
+function aboveOf({ view, kind }: Waiting): Anchor {
+  return () => (view.root.destroyed ? null : { x: view.root.position.x + 0.2, y: -view.root.position.y + MOCHI[kind].radius * 1.7 });
 }
 
 /** 順番待ちの i 番目の位置。0 番目はパチンコの上。 */
