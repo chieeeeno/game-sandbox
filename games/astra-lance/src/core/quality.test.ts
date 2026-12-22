@@ -50,6 +50,14 @@ describe('ResolutionController', () => {
     expect(feed(new ResolutionController(), 16.6, 600)).toEqual([]);
   });
 
+  it('端末が 30fps に制限しているときは、解像度を元に戻してそのまま保つ', () => {
+    const controller = new ResolutionController();
+    const advices = feed(controller, 33.3, 40 * 5);
+    expect(advices.at(-1)).toEqual({ kind: 'scale', scale: 1 });
+    expect(feed(controller, 33.3, 40 * 20)).toEqual([]);
+    expect(controller.scale).toBe(1);
+  });
+
   it('重いと解像度を下げ、下限で段階を下げるよう求める', () => {
     const controller = new ResolutionController();
     const advices = feed(controller, 40, 40 * 12);

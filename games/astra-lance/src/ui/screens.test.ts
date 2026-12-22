@@ -132,6 +132,15 @@ describe('MenuNavigator', () => {
     expect(document.activeElement!.textContent).toBe('再出撃');
   });
 
+  it('何も選んでいないときに Enter を押すと、目立つ選択肢が選ばれる', () => {
+    const retry = vi.fn();
+    const screen = defeatScreen(retry, vi.fn());
+    document.body.append(screen);
+    const event = new KeyboardEvent('keydown', { code: 'Enter', cancelable: true });
+    expect(new MenuNavigator(screen).handleKey(event)).toBe(true);
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
   it('ゲームパッドは押した瞬間だけ動く', () => {
     const retry = vi.fn();
     const screen = defeatScreen(retry, vi.fn());

@@ -3,6 +3,7 @@ import { Euler, Quaternion, Vector3 } from 'three';
 import { Rail } from '../../core/rail';
 import { verticalFov } from '../../game/camera';
 import { Player } from '../../game/player';
+import { disposeTree } from '../dispose';
 import type { Graphics } from '../graphics';
 import { PlayerView } from '../playerView';
 import { RockField, scatterRocks } from '../rocks';
@@ -102,6 +103,7 @@ export class TitleBackdrop {
     this.view.releaseTrails();
     this.gfx.scene.remove(this.view.object, this.rocks.group);
     this.rocks.dispose();
+    disposeTree(this.view.object);
     this.gfx.clearEffects();
     this.gfx.beams.begin();
   }

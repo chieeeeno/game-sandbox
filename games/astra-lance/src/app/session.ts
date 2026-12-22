@@ -24,6 +24,7 @@ import { PlayerWeapons } from '../game/weapons';
 import type { WeaponControl } from '../game/weapons';
 import { World } from '../game/world';
 import { BattleEffects } from '../gfx/battleEffects';
+import { disposeTree } from '../gfx/dispose';
 import type { Graphics } from '../gfx/graphics';
 import { PlayerView } from '../gfx/playerView';
 import { projectToScreen, ReticleView } from '../gfx/reticle';
@@ -996,6 +997,7 @@ export class StageSession {
       this.boss = null;
     }
     this.scene.dispose();
+    for (const object of [this.views.group, this.playerView.object, this.wingmen.group, this.renderer.group]) disposeTree(object);
     gfx.clearEffects();
     gfx.beams.begin();
     gfx.markers.begin();

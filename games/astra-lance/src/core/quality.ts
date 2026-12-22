@@ -140,6 +140,9 @@ export type ResolutionAdvice =
  *
  * 重いときはすぐ下げ、軽いときはゆっくり上げる。
  * 上げた直後にまた重くなったら、次に上げるまでの待ち時間を延ばして、行き来を防ぐ。
+ *
+ * スマホの省電力モードなどで、もともと 1 秒 30 回に制限されていることもある。
+ * 下げても速くならないときは画質のせいではないと判断し、元の解像度に戻す。
  */
 export class ResolutionController {
   /** 現在の倍率。 */
@@ -156,6 +159,10 @@ export class ResolutionController {
   private patience = 5;
   /** 直前の変更が「上げる」だったか。 */
   private justRaised = false;
+  /** 直前に下げたときの平均時間（ミリ秒）。 */
+  private lastSlow = 0;
+  /** 下げても速くならなかった回数。 */
+  private futile = 0;
 
   /**
    * @param targetMs 目標とする 1 フレームの時間（ミリ秒）
@@ -163,7 +170,7 @@ export class ResolutionController {
    * @param windowSize 何フレームごとに判断するか
    */
   constructor(
-    private readonly targetMs = 1000 / 60,
+    private targetMs = 1000 / 60,
     private readonly minScale = 0.55,
     private readonly windowSize = 40,
   ) {}
@@ -193,6 +200,8 @@ export class ResolutionController {
     this.calm = 0;
     this.struggling = 0;
     this.justRaised = false;
+    this.lastSlow = 0;
+    this.futile = 0;
   }
 
   /**
@@ -203,6 +212,13 @@ export class ResolutionController {
   private judge(average: number): ResolutionAdvice | null {
     if (average > this.targetMs * 1.22) {
       this.calm = 0;
+      this.futile = this.lastSlow > 0 && average > this.lastSlow * 0.94 ? this.futile + 1 : 0;
+      this.lastSlow = average;
+      if (this.futile >= 2 && average < 36) {
+        this.targetMs = average;
+        this.reset();
+        return { kind: 'scale', scale: 1 };
+      }
       if (this.justRaised) this.patience = Math.min(40, this.patience * 2);
       this.justRaised = false;
       if (this.scale <= this.minScale + 1e-6) {

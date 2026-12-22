@@ -30,10 +30,16 @@ export class MenuNavigator {
     items[next]?.focus();
   }
 
+  /** 最も目立つ選択肢。 */
+  private get primary(): HTMLElement | undefined {
+    return this.root.querySelector<HTMLElement>('button.primary:not([disabled])') ?? this.items[0];
+  }
+
   /** 最も目立つ選択肢を選んだ状態にする。 */
   focusPrimary(): void {
-    const target = this.root.querySelector<HTMLElement>('button.primary:not([disabled])') ?? this.items[0];
-    target?.focus();
+    // ほかのページに埋め込まれているとき、触られる前に選ぼうとするとブラウザに止められる
+    if (navigator.userActivation?.hasBeenActive === false) return;
+    this.primary?.focus();
   }
 
   /**
@@ -42,6 +48,12 @@ export class MenuNavigator {
    * @returns 処理したか
    */
   handleKey(event: KeyboardEvent): boolean {
+    if (['Enter', 'Space'].includes(event.code) && !this.items.includes(document.activeElement as HTMLElement)) {
+      // まだ何も選んでいないときは、最も目立つ選択肢を押したことにする
+      event.preventDefault();
+      this.primary?.click();
+      return true;
+    }
     const slider = document.activeElement instanceof HTMLInputElement;
     if (['ArrowDown', 'KeyS'].includes(event.code)) this.move(1);
     else if (['ArrowUp', 'KeyW'].includes(event.code)) this.move(-1);

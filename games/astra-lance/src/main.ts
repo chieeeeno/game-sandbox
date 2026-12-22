@@ -18,6 +18,12 @@ function showProblem(title: string, detail: string): void {
 
 /** ゲームを組み立てて始める。 */
 function boot(): void {
+  if (import.meta.env.DEV && window.location.hash.startsWith('#viewer-')) {
+    const name = window.location.hash.replace('#viewer-', '');
+    find(document, '#screens').replaceChildren();
+    void import('./dev/viewer').then(({ startViewer }) => startViewer(find<HTMLCanvasElement>(document, '#view'), name));
+    return;
+  }
   const mobile = window.matchMedia('(pointer: coarse)').matches;
   const audio = new GameAudio(mobile ? 32000 : 44100);
   const app = createApp(find(document, '#app'), new SaveStore(browserStorage()), audio);

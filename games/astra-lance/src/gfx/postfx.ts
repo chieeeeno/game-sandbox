@@ -176,11 +176,12 @@ const COMPOSITE = /* glsl */ `
       color = sum / 8.0;
     } else {
       color = texture2D(tScene, uv).rgb;
-    }
-    float shift = uAberration * dot(dir, dir) * 2.0 + uGlitch * 0.01;
-    if (shift > 0.0002) {
-      color.r = mix(color.r, texture2D(tScene, uv + dir * shift).r, 0.85);
-      color.b = mix(color.b, texture2D(tScene, uv - dir * shift).b, 0.85);
+      // 画面の端ほど、赤と青をわずかにずらす。ぶれている間は重ねると色が濁るので行わない
+      float shift = uAberration * dot(dir, dir) * 2.0 + uGlitch * 0.01;
+      if (shift > 0.0002) {
+        color.r = mix(color.r, texture2D(tScene, uv + dir * shift).r, 0.85);
+        color.b = mix(color.b, texture2D(tScene, uv - dir * shift).b, 0.85);
+      }
     }
     color += texture2D(tBloom, uv).rgb * uBloom;
     if (uSun.z > 0.001) color += lensFlare(uv);

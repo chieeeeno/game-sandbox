@@ -158,10 +158,13 @@ export class App {
       }
     });
     window.addEventListener('blur', () => this.pause());
+    // iPhone では、指を離したときの出来事でないと音を出す許可が下りない
+    for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) {
+      window.addEventListener(type, () => this.audio.unlock(), { capture: true });
+    }
     window.addEventListener(
       'pointerdown',
       (event) => {
-        this.audio.unlock();
         const touch = event.pointerType === 'touch';
         if (touch === this.touching) return;
         this.touching = touch;
@@ -170,7 +173,6 @@ export class App {
       { capture: true },
     );
     window.addEventListener('keydown', (event) => {
-      this.audio.unlock();
       if (this.mode === 'play') {
         if (event.code === 'Enter' || event.code === 'Space') this.session?.skip();
         return;
@@ -385,6 +387,7 @@ export class App {
       this.beginPlay();
       session.start();
     });
+    if (!this.touching) this.navigator.focusPrimary();
   }
 
   /** スマホでは、対応していれば全画面にして横向きに固定する。 */

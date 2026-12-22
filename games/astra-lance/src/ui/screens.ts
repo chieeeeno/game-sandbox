@@ -151,7 +151,6 @@ export function briefingScreen(stage: StageSummary): BriefingScreen {
       button.disabled = false;
       button.textContent = '出撃';
       button.addEventListener('click', launch, { once: true });
-      button.focus();
     },
   };
 }

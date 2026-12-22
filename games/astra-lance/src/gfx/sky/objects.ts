@@ -414,6 +414,7 @@ export class Planet implements SkyObject {
           varying vec3 vLocal;
           varying vec3 vFromCenter;
           varying vec3 vCenterView;
+          varying vec3 vRay;
           varying float vScale;
           void main() {
             vLocal = position;
@@ -422,6 +423,7 @@ export class Planet implements SkyObject {
             vScale = length(modelMatrix[0].xyz);
             vFromCenter = world.xyz - center;
             vCenterView = normalize(center - cameraPosition);
+            vRay = world.xyz - cameraPosition;
             gl_Position = projectionMatrix * viewMatrix * world;
           }`,
         fragmentShader: /* glsl */ `
@@ -434,6 +436,7 @@ export class Planet implements SkyObject {
           varying vec3 vLocal;
           varying vec3 vFromCenter;
           varying vec3 vCenterView;
+          varying vec3 vRay;
           varying float vScale;
           ${NOISE_GLSL}
           void main() {
@@ -449,6 +452,8 @@ export class Planet implements SkyObject {
             float along = dot(vFromCenter, uSun);
             float away = length(vFromCenter - uSun * along) / vScale;
             float shadow = along < 0.0 ? smoothstep(0.94, 1.04, away) : 1.0;
+            // カメラの脇や後ろへ回り込む部分は、切れ目が見えないよう薄くする
+            alpha *= smoothstep(0.12, 0.5, dot(normalize(vRay), vCenterView));
             vec3 color = uColor * mix(0.65, 1.25, bands) * uSunColor * (0.10 + 1.0 * shadow);
             gl_FragColor = vec4(color, alpha * 0.9);
           }`,
