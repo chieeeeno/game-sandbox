@@ -1,0 +1,185 @@
+/** 音の出力。曲と効果音の入り切り、スマホで音を出すための準備を受け持つ。 */
+import type { GameEvent } from '../game/events';
+import { cuesBetween, playCue, stepSeconds } from './player';
+import { SONGS } from './songs';
+import type { SongId } from './songs';
+import * as sounds from './sounds';
+import { Synth } from './synth';
+
+/** 何秒先まで音を予約するか。画面の処理が一瞬詰まっても、曲が途切れないようにする。 */
+const LOOKAHEAD = 0.4;
+
+/** 同じ瞬間に重ねて鳴らす、ぶつかる音の上限。 */
+const MAX_IMPACTS = 4;
+
+/** 鳴らしている曲。 */
+interface Playing {
+  readonly id: SongId;
+  readonly bus: GainNode;
+  readonly synth: Synth;
+  /** 曲の頭が、音声出力の時計で何秒にあたるか。 */
+  readonly origin: number;
+  /** どこまで予約したか。曲の頭からの秒数。 */
+  scheduled: number;
+}
+
+/** 音の出力。 */
+export class GameAudio {
+  private context: AudioContext | null = null;
+  private effects: Synth | null = null;
+  private musicBus: GainNode | null = null;
+  private playing: Playing | null = null;
+  /** 音が出せるようになったら鳴らす曲。 */
+  private wanted: SongId | null = null;
+  private recentImpacts = 0;
+  private bonusCount = 0;
+
+  /**
+   * @param settings 曲と効果音を鳴らすか。外で変わったら refresh を呼ぶ
+   * @param createContext 音声出力の作り方。テストで差し替える
+   */
+  constructor(
+    private readonly settings: { readonly music: boolean; readonly sound: boolean },
+    private readonly createContext: () => AudioContext = () => new AudioContext(),
+  ) {
+    setInterval(() => this.tick(), 90);
+  }
+
+  /** 画面に触れたときに呼ぶ。ブラウザは、触れられるまで音を出させてくれない。 */
+  unlock(): void {
+    // 指で触れた瞬間はまだ「操作」と認められず、離したときに認められる
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    if (!this.context) {
+      try {
+        this.context = this.createContext();
+      } catch {
+        return;
+      }
+      const limiter = this.context.createDynamicsCompressor();
+      limiter.connect(this.context.destination);
+      const effectsBus = this.context.createGain();
+      effectsBus.gain.value = 0.85;
+      effectsBus.connect(limiter);
+      this.effects = new Synth(this.context, effectsBus);
+      this.musicBus = this.context.createGain();
+      this.musicBus.gain.value = 0.5;
+      this.musicBus.connect(limiter);
+    }
+    if (this.context.state !== 'running') void this.context.resume().catch(() => undefined);
+    if (this.wanted) this.playSong(this.wanted);
+  }
+
+  /** 別のアプリやタブに移ったら黙り、戻ったら続ける。 */
+  setHidden(hidden: boolean): void {
+    if (!this.context) return;
+    void (hidden ? this.context.suspend() : this.context.resume()).catch(() => undefined);
+  }
+
+  /** 曲を切り替える。同じ曲ならそのまま続ける。 */
+  playSong(id: SongId): void {
+    this.wanted = id;
+    if (!this.context || !this.musicBus || !this.settings.music || this.playing?.id === id) return;
+    this.stopSong();
+    this.wanted = id;
+    const bus = this.context.createGain();
+    bus.connect(this.musicBus);
+    this.playing = { id, bus, synth: new Synth(this.context, bus), origin: this.context.currentTime + 0.12, scheduled: 0 };
+    this.tick();
+  }
+
+  /** 曲を止める。 */
+  stopSong(): void {
+    this.wanted = null;
+    if (!this.playing || !this.context) return;
+    const { bus } = this.playing;
+    const now = this.context.currentTime;
+    bus.gain.setValueAtTime(1, now);
+    bus.gain.linearRampToValueAtTime(0, now + 0.25);
+    setTimeout(() => bus.disconnect(), 400);
+    this.playing = null;
+  }
+
+  /** 設定が変わったときに呼ぶ。 */
+  refresh(): void {
+    if (this.settings.music) {
+      if (this.wanted) this.playSong(this.wanted);
+      return;
+    }
+    const { wanted } = this;
+    this.stopSong();
+    this.wanted = wanted;
+  }
+
+  /** 効果音を鳴らす。 */
+  play(sound: (synth: Synth) => void): void {
+    if (this.effects && this.settings.sound && this.context?.state === 'running') sound(this.effects);
+  }
+
+  /** ゲームの中で起きたことに合った音を鳴らす。 */
+  handle(event: GameEvent): void {
+    switch (event.type) {
+      case 'launch':
+        this.play((s) => sounds.launch(s, event.power));
+        break;
+      case 'ability':
+        this.play((s) => sounds.ability(s, event.ability));
+        break;
+      case 'impact':
+        // たくさん崩れたときに、音が割れないようにする
+        if (this.recentImpacts >= MAX_IMPACTS || event.strength < 0.1) break;
+        this.recentImpacts++;
+        this.play((s) => sounds.impact(s, event.surface, event.strength));
+        break;
+      case 'crack':
+        this.play((s) => sounds.crack(s, event.block.material));
+        break;
+      case 'broken':
+        this.play((s) => sounds.broken(s, event.block.material));
+        break;
+      case 'gone':
+        this.play(sounds.pon);
+        break;
+      case 'lit':
+        this.play(sounds.fuse);
+        break;
+      case 'blast':
+        this.play((s) => sounds.blast(s, event.cause));
+        break;
+      case 'drum':
+        this.play((s) => sounds.drum(s, event.strength));
+        break;
+      case 'vanish':
+        this.play(sounds.vanish);
+        break;
+      case 'next':
+        this.play(sounds.hop);
+        break;
+      case 'cleared':
+        this.bonusCount = 0;
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** 残ったもちうさのボーナスの音。続けて呼ぶほど高くなる。 */
+  bonus(): void {
+    const index = this.bonusCount++;
+    this.play((s) => sounds.bonus(s, index));
+  }
+
+  private tick(): void {
+    this.recentImpacts = 0;
+    const { context, playing } = this;
+    if (!context || !playing || context.state !== 'running') return;
+    const song = SONGS[playing.id];
+    const now = context.currentTime - playing.origin;
+    // 長く止まっていたあとは、たまった音を一度に鳴らさずに飛ばす
+    const from = Math.max(playing.scheduled, now - 0.05);
+    const to = now + LOOKAHEAD;
+    if (to <= from) return;
+    for (const cue of cuesBetween(song, from, to)) playCue(playing.synth, cue, Math.max(0, cue.time - now));
+    playing.scheduled = to;
+    if (!song.loop && now > song.length * stepSeconds(song) + 1.5) this.stopSong();
+  }
+}

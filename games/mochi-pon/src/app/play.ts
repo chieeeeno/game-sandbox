@@ -1,0 +1,263 @@
+/** 1 ステージを遊ぶ。進行・表示・操作・音をつなぐ。 */
+import type { GameAudio } from '../audio/audio';
+import * as sounds from '../audio/sounds';
+import type { SongId } from '../audio/songs';
+import type { SaveStore } from '../core/storage';
+import { SPARE_BONUS, STEP } from '../game/balance';
+import type { GameEvent } from '../game/events';
+import { MOCHI } from '../game/mochi';
+import type { MochiKind } from '../game/mochi';
+import type { Shot } from '../game/replay';
+import { Session } from '../game/session';
+import { pullFrom, pullPower } from '../game/sling';
+import { nextStage, worldOf } from '../game/stages/index';
+import type { StageDef, WorldId } from '../game/stages/types';
+import type { Renderer } from '../gfx/renderer';
+import { StageView } from '../gfx/stageView';
+import type { TextureStore } from '../gfx/textures';
+import { pauseDialog, resultDialog } from '../ui/dialogs';
+import { Hud } from '../ui/hud';
+import { soundButtons } from '../ui/screens';
+import type { ScreenActions } from '../ui/screens';
+import { Controls } from './controls';
+
+/** 世界ごとの曲。 */
+const WORLD_SONGS: Readonly<Record<WorldId, SongId>> = { 1: 'spring', 2: 'moon', 3: 'snow' };
+
+/** 1 回の描画で進めてよい物理計算の回数。重い端末で処理が雪だるま式に増えないようにする。 */
+const MAX_STEPS = 6;
+
+/** 遊ぶのに必要な物。 */
+export interface PlayContext {
+  readonly renderer: Renderer;
+  readonly store: TextureStore;
+  readonly audio: GameAudio;
+  readonly save: SaveStore;
+  readonly surface: HTMLElement;
+  readonly ui: HTMLElement;
+  readonly actions: ScreenActions;
+  /** 最後のステージまでクリアして「おしまい」を押した。 */
+  readonly finish: () => void;
+}
+
+/** 1 ステージを遊ぶ。 */
+export class Play {
+  readonly session: Session;
+  readonly view: StageView;
+  private readonly hud: Hud;
+  private readonly controls: Controls;
+  private readonly timers: number[] = [];
+  private accumulator = 0;
+  private dialog: HTMLElement | null = null;
+  private ended = false;
+  private bonus = 0;
+  /** 0 より大きい間は、時間がゆっくり流れる。 */
+  private slow = 0;
+  /** 当たった瞬間に、ほんの一瞬だけ止める残り時間。 */
+  private freeze = 0;
+  private lastTick = 0;
+  private fingerTime = 0;
+  private hasLaunched = false;
+  /** 使ったことのある技。慣れたら「おす！」の合図を出さない。 */
+  private static readonly usedAbilities = new Map<MochiKind, number>();
+
+  constructor(private readonly stage: StageDef, private readonly context: PlayContext) {
+    const { renderer, store, audio, ui, surface } = context;
+    this.session = new Session(stage);
+    this.view = new StageView(store, this.session, renderer.viewport);
+    this.view.onBonus = () => {
+      this.bonus += SPARE_BONUS;
+      audio.bonus();
+    };
+    this.hud = new Hud(stage, () => this.pause());
+    ui.replaceChildren(this.hud.root);
+    this.controls = new Controls(surface, {
+      canAim: () => this.session.canAim && !this.dialog,
+      onAimStart: () => this.view.skipIntro(),
+      onAim: (pull) => this.aim(pull),
+      onRelease: () => this.release(),
+      onCancel: () => this.session.aim({ x: 0, y: 0 }),
+      onTap: () => this.useAbility(),
+    }, () => ({ viewport: renderer.viewport, scale: this.view.overviewScale }));
+    audio.playSong(WORLD_SONGS[worldOf(stage.id)]);
+  }
+
+  /** 1 コマ進める。 */
+  update(dt: number): void {
+    if (!this.dialog) this.controls.update(dt);
+    const paused = this.dialog !== null && !this.ended;
+    this.freeze = Math.max(0, this.freeze - dt);
+    this.slow = Math.max(0, this.slow - dt);
+    const flow = paused || this.freeze > 0 ? 0 : this.slow > 0 ? 0.32 : 1;
+    this.accumulator = Math.min(this.accumulator + dt * flow, STEP * MAX_STEPS);
+    while (this.accumulator >= STEP) {
+      this.accumulator -= STEP;
+      this.session.step();
+      for (const event of this.session.drainEvents()) this.handle(event);
+    }
+    this.view.update(paused ? 0 : dt * (flow === 0 ? 0.15 : flow), this.accumulator / STEP);
+    this.hud.setScore(this.session.score + this.bonus);
+    this.hud.update(dt);
+    this.hud.setTapCue(this.shouldCueTap());
+    this.updateFinger(dt);
+  }
+
+  /** 画面の大きさが変わった。 */
+  resize(): void {
+    this.view.resize(this.context.renderer.viewport);
+  }
+
+  /** 一時停止する。もう止まっていれば再開する。 */
+  pause(): void {
+    if (this.ended) return;
+    if (this.dialog) {
+      this.closeDialog();
+      return;
+    }
+    const { audio, actions, save } = this.context;
+    audio.play(sounds.press);
+    this.controls.cancel();
+    this.openDialog(pauseDialog(this.stage, soundButtons(save, actions), {
+      resume: () => { actions.click(); this.closeDialog(); },
+      retry: () => { actions.click(); actions.play(this.stage.id); },
+      map: () => { actions.click(); actions.openMap(worldOf(this.stage.id)); },
+    }));
+  }
+
+  /** 別のアプリへ移ったときなどに、止まっていなければ止める。 */
+  pauseIfRunning(): void {
+    if (!this.dialog) this.pause();
+  }
+
+  /** お手本どおりに飛ばす。開発中の確認に使う。 */
+  autoplay(shots: readonly Shot[]): void {
+    const next = [...shots];
+    const tick = (): void => {
+      const shot = next[0];
+      if (!shot || this.ended) return;
+      if (this.session.canAim) {
+        next.shift();
+        this.view.skipIntro();
+        this.aim(pullFrom(shot.angle, shot.power));
+        this.later(700, () => {
+          this.release();
+          if (shot.ability !== null) this.later(shot.ability * 1000, () => this.useAbility());
+        });
+      }
+      this.later(300, tick);
+    };
+    this.later(2200, tick);
+  }
+
+  /** 片づける。 */
+  dispose(): void {
+    for (const timer of this.timers) clearTimeout(timer);
+    this.controls.dispose();
+    this.view.destroy();
+  }
+
+  private aim(pull: { x: number; y: number }): void {
+    this.session.aim(pull);
+    // 引くにつれて、きりきりと鳴る
+    const tick = Math.round(pullPower(this.session.pull) * 9);
+    if (tick !== this.lastTick) this.context.audio.play((s) => sounds.stretch(s, tick / 9));
+    this.lastTick = tick;
+  }
+
+  private release(): void {
+    this.lastTick = 0;
+    if (!this.session.launch()) return;
+    this.hasLaunched = true;
+    this.hud.hideHint();
+    this.hud.setFinger(null);
+    for (const event of this.session.drainEvents()) this.handle(event);
+  }
+
+  private useAbility(): void {
+    const mochi = this.session.world.mochis[0];
+    if (this.dialog || !this.session.useAbility() || !mochi) return;
+    Play.usedAbilities.set(mochi.type, (Play.usedAbilities.get(mochi.type) ?? 0) + 1);
+    for (const event of this.session.drainEvents()) this.handle(event);
+  }
+
+  private shouldCueTap(): boolean {
+    const mochi = this.session.world.mochis[0];
+    if (!mochi || this.session.phase !== 'flying' || !mochi.hasAbility || !mochi.released) return false;
+    return MOCHI[mochi.type].ability !== 'none' && mochi.sinceAbility === null && mochi.sinceHit === null && (Play.usedAbilities.get(mochi.type) ?? 0) < 2;
+  }
+
+  /** 最初のステージで、引っぱり方の手本を見せる。 */
+  private updateFinger(dt: number): void {
+    if (this.stage.id !== '1-1' || this.hasLaunched || this.dialog) return;
+    this.fingerTime += dt;
+    if (this.fingerTime < 1.7 || pullPower(this.session.pull) > 0.05) {
+      this.hud.setFinger(null);
+      return;
+    }
+    const cycle = ((this.fingerTime - 1.7) % 2) / 2;
+    const t = Math.min(1, cycle / 0.6);
+    const { x, y } = this.view.slingOnScreen;
+    const reach = 92 * (1 - (1 - t) ** 2);
+    this.hud.setFinger(cycle > 0.86 ? null : { x: x - 22 - reach, y: y - 6 + reach * 0.42 });
+  }
+
+  private handle(event: GameEvent): void {
+    const { audio } = this.context;
+    this.view.handle(event);
+    audio.handle(event);
+    switch (event.type) {
+      case 'gone':
+        this.freeze = Math.max(this.freeze, 0.045);
+        break;
+      case 'victory':
+        this.slow = 0.55;
+        break;
+      case 'cleared':
+        this.finishCleared(event.spare);
+        break;
+      case 'failed':
+        this.ended = true;
+        audio.playSong('fail');
+        this.later(500, () => this.showResult(false));
+        break;
+      default:
+        break;
+    }
+  }
+
+  private finishCleared(spare: number): void {
+    this.ended = true;
+    this.context.audio.playSong('clear');
+    this.controls.cancel();
+    // 結果を出す前に、残ったもちうさのボーナスを見せる
+    this.later(1300 + spare * 420, () => this.showResult(true));
+  }
+
+  private showResult(cleared: boolean): void {
+    const { result } = this.session;
+    if (!result) return;
+    const { audio, actions, save, finish } = this.context;
+    const improved = cleared && save.record(this.stage.id, result);
+    const next = nextStage(this.stage.id);
+    this.openDialog(resultDialog({ stage: this.stage, result, improved, hasNext: next !== null }, {
+      retry: () => { actions.click(); actions.play(this.stage.id); },
+      map: () => { actions.click(); actions.openMap(worldOf(this.stage.id)); },
+      next: () => { actions.click(); if (next) actions.play(next.id); else finish(); },
+      onStar: (index) => audio.play((s) => sounds.star(s, index)),
+    }));
+  }
+
+  private openDialog(dialog: HTMLElement): void {
+    this.dialog = dialog;
+    this.context.ui.append(dialog);
+  }
+
+  private closeDialog(): void {
+    this.dialog?.remove();
+    this.dialog = null;
+  }
+
+  private later(ms: number, run: () => void): void {
+    this.timers.push(window.setTimeout(run, ms));
+  }
+}

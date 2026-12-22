@@ -1,0 +1,171 @@
+/** 題名・ステージ選択・図鑑の画面。 */
+import { icon } from '../art/icons';
+import type { IconName } from '../art/icons';
+import { mochiImage, tanukiImage } from '../art/portrait';
+import type { SaveStore } from '../core/storage';
+import { MOCHI } from '../game/mochi';
+import type { MochiKind } from '../game/mochi';
+import { STAGES, WORLDS } from '../game/stages/index';
+import type { StageId, WorldId } from '../game/stages/types';
+import { TANUKI } from '../game/tanuki';
+import type { TanukiKind } from '../game/tanuki';
+import { h } from './dom';
+import { logoSvg } from './logo';
+
+/** 画面から呼び出す操作。 */
+export interface ScreenActions {
+  readonly openTitle: () => void;
+  readonly openMap: (world?: WorldId) => void;
+  readonly openBook: () => void;
+  readonly play: (id: StageId) => void;
+  readonly toggle: (key: 'music' | 'sound') => boolean;
+  /** 押したときの音。 */
+  readonly click: () => void;
+  /** まだ選べないものを押したときの音。 */
+  readonly denied: () => void;
+}
+
+/** 丸いアイコンのボタン。 */
+export function iconButton(name: IconName, label: string, color: string, onClick: () => void): HTMLButtonElement {
+  return h('button', { class: `round ${color}`, label, html: icon(name), onClick });
+}
+
+/** 文字のボタン。 */
+export function textButton(name: IconName, text: string, color: string, onClick: () => void): HTMLButtonElement {
+  const button = h('button', { class: `pill ${color}`, html: icon(name), onClick });
+  button.append(h('span', {}, text));
+  return button;
+}
+
+/** 音楽と効果音の切り替えボタン。 */
+export function soundButtons(save: SaveStore, actions: Pick<ScreenActions, 'toggle' | 'click'>): HTMLElement {
+  const make = (key: 'music' | 'sound', on: IconName, off: IconName, label: string): HTMLButtonElement => {
+    const button = iconButton(save.data[key] ? on : off, '', 'blue', () => {
+      show(actions.toggle(key));
+      actions.click();
+    });
+    const show = (enabled: boolean): void => {
+      button.innerHTML = icon(enabled ? on : off);
+      button.setAttribute('aria-label', `${label}を${enabled ? 'けす' : 'ならす'}`);
+      button.classList.toggle('is-off', !enabled);
+    };
+    show(save.data[key]);
+    return button;
+  };
+  return h('div', { class: 'sound-buttons' }, make('music', 'music', 'musicOff', 'おんがく'), make('sound', 'sound', 'soundOff', 'こうかおん'));
+}
+
+/** 題名の画面。 */
+export function titleScreen(save: SaveStore, actions: ScreenActions): HTMLElement {
+  const started = Object.keys(save.data.best).length > 0;
+  return h('section', { class: 'screen title-screen' },
+    h('div', { class: 'title-logo', html: logoSvg() }),
+    h('p', { class: 'title-tagline' }, 'とばせ！ もちうさ だいさくせん'),
+    h('div', { class: 'title-menu' },
+      textButton('play', started ? 'つづきから' : 'あそぶ', 'pink big', () => { actions.click(); actions.openMap(); })),
+    h('div', { class: 'corner top-right' },
+      iconButton('book', 'ずかん', 'green', () => { actions.click(); actions.openBook(); }),
+      soundButtons(save, actions)),
+    started && h('div', { class: 'corner top-left' }, starCounter(save)));
+}
+
+/** 集めた星の数。 */
+function starCounter(save: SaveStore): HTMLElement {
+  const chip = h('div', { class: 'chip', html: icon('star') });
+  chip.append(h('span', {}, `${save.totalStars}/${STAGES.length * 3}`));
+  return chip;
+}
+
+/** 道の上の、ステージの印の位置（％）。横長の画面と縦長の画面で並べ方を変える。 */
+const SPOTS = {
+  wide: [[9, 70], [29, 36], [50, 66], [71, 34], [91, 60]],
+  tall: [[24, 86], [72, 70], [27, 51], [72, 33], [38, 14]],
+} as const;
+
+/** ステージを選ぶ画面。 */
+export function mapScreen(save: SaveStore, world: WorldId, actions: ScreenActions): HTMLElement {
+  const info = WORLDS[world - 1]!;
+  const next = save.nextToPlay;
+  const node = (index: number): HTMLElement => {
+    const stage = info.stages[index]!;
+    const open = save.isUnlocked(stage.id);
+    const record = save.data.best[stage.id];
+    const isNext = open && stage.id === next;
+    const [wide, tall] = [SPOTS.wide[index]!, SPOTS.tall[index]!];
+    const button = h('button', {
+      class: `spot${open ? '' : ' is-locked'}${isNext ? ' is-next' : ''}${index === 4 ? ' is-boss' : ''}`,
+      style: `--wx:${wide[0]}%;--wy:${wide[1]}%;--tx:${tall[0]}%;--ty:${tall[1]}%;--delay:${index * 60}ms`,
+      label: `${stage.id} ${stage.name}${open ? '' : '（まだ あそべません）'}`,
+      onClick: () => {
+        if (open) {
+          actions.click();
+          actions.play(stage.id);
+        } else actions.denied();
+      },
+    });
+    button.append(
+      h('span', { class: 'spot-plate' }, open ? h('b', {}, String(index + 1)) : h('span', { html: icon('lock') })),
+      h('span', { class: 'spot-stars', html: open ? [1, 2, 3].map((n) => icon(n <= (record?.stars ?? 0) ? 'star' : 'starEmpty')).join('') : '' }));
+    if (isNext) button.append(h('img', { class: 'spot-guide' }));
+    const guide = button.querySelector<HTMLImageElement>('.spot-guide');
+    if (guide) {
+      guide.src = mochiImage(stage.mochi[0]!, 'happy');
+      guide.alt = '';
+    }
+    return button;
+  };
+  const path = (kind: 'wide' | 'tall'): string => {
+    const [first, ...rest] = SPOTS[kind];
+    let d = `M${first[0]} ${first[1]}`;
+    let prev: readonly [number, number] = first;
+    for (const p of rest) {
+      d += kind === 'wide' ? `C${(prev[0] + p[0]) / 2} ${prev[1]} ${(prev[0] + p[0]) / 2} ${p[1]} ${p[0]} ${p[1]}` : `C${prev[0]} ${(prev[1] + p[1]) / 2} ${p[0]} ${(prev[1] + p[1]) / 2} ${p[0]} ${p[1]}`;
+      prev = p;
+    }
+    return `<svg class="road ${kind}" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/><path d="${d}"/><path d="${d}"/></svg>`;
+  };
+  const turn = (to: number, name: IconName, label: string): HTMLButtonElement => {
+    const button = iconButton(name, label, 'yellow', () => { actions.click(); actions.openMap(to as WorldId); });
+    if (to < 1 || to > WORLDS.length) button.classList.add('is-hidden');
+    return button;
+  };
+  const board = h('div', { class: 'map-board', html: path('wide') + path('tall') });
+  board.append(...info.stages.map((_, i) => node(i)));
+  return h('section', { class: `screen map-screen world-${world}` },
+    h('header', { class: 'map-head' },
+      iconButton('home', 'タイトルへ', 'pink', () => { actions.click(); actions.openTitle(); }),
+      h('h1', { class: 'sign' }, h('small', {}, `せかい ${world}`), info.name),
+      starCounter(save)),
+    board,
+    h('footer', { class: 'map-foot' },
+      turn(world - 1, 'back', 'まえの せかい'),
+      h('div', { class: 'pager' }, ...WORLDS.map((w) => h('i', { class: w.id === world ? 'is-on' : '' }))),
+      turn(world + 1, 'next', 'つぎの せかい')));
+}
+
+/** 図鑑。まだ会っていないキャラクターは影だけにする。 */
+export function bookScreen(save: SaveStore, actions: ScreenActions): HTMLElement {
+  const visible = STAGES.filter((stage) => save.isUnlocked(stage.id));
+  const metMochi = new Set(visible.flatMap((stage) => stage.mochi));
+  const metTanuki = new Set(visible.flatMap((stage) => stage.layout.pieces.flatMap((p) => (p.type === 'tanuki' ? [p.kind] : []))));
+  const card = (met: boolean, image: string, name: string, title: string, text: string): HTMLElement => {
+    const picture = h('img', {});
+    picture.src = image;
+    picture.alt = '';
+    return h('article', { class: `card${met ? '' : ' is-unknown'}` }, picture, h('h3', {}, met ? name : '？？？'), h('small', {}, met ? title : 'まだ あっていないよ'), met && h('p', {}, text));
+  };
+  const notes: Readonly<Record<TanukiKind, string>> = {
+    chibi: 'ちいさくて すばしっこい。すぐ はっぱに もどる',
+    mame: 'おだんごを もっていった はんにん。くいしんぼう',
+    kasa: 'かさを かぶって ちょっと つよきな おにいさん',
+    kabuto: 'かぶとで あたまを まもる。いちどでは たおれない',
+    oyabun: 'みんなの おやぶん。おだんごを ひとりじめ している',
+  };
+  return h('section', { class: 'screen book-screen' },
+    h('header', { class: 'map-head' }, iconButton('back', 'もどる', 'pink', () => { actions.click(); actions.openTitle(); }), h('h1', { class: 'sign' }, 'なかま ずかん'), h('span', { class: 'spacer' })),
+    h('div', { class: 'book-pages' },
+      h('h2', {}, 'もちうさ'),
+      h('div', { class: 'cards' }, ...(Object.keys(MOCHI) as MochiKind[]).map((kind) => card(metMochi.has(kind), mochiImage(kind), MOCHI[kind].name, MOCHI[kind].title, MOCHI[kind].description))),
+      h('h2', {}, 'まめだぬき'),
+      h('div', { class: 'cards' }, ...(Object.keys(TANUKI) as TanukiKind[]).map((kind) => card(metTanuki.has(kind), tanukiImage(kind), TANUKI[kind].name, `${TANUKI[kind].points.toLocaleString('en-US')} てん`, notes[kind])))));
+}

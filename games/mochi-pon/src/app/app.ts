@@ -1,0 +1,162 @@
+/** 画面の流れ。題名 → ステージ選択 → 遊ぶ、を切り替える。 */
+import { GameAudio } from '../audio/audio';
+import * as sounds from '../audio/sounds';
+import { browserStorage, SaveStore } from '../core/storage';
+import { clamp } from '../core/math';
+import { findStage, worldOf } from '../game/stages/index';
+import type { StageId, WorldId } from '../game/stages/types';
+import { bakeMochi, bakeParticles, bakeStage, bakeTanuki, bakeWorld } from '../gfx/library';
+import type { Renderer } from '../gfx/renderer';
+import { TextureStore } from '../gfx/textures';
+import { TitleView } from '../gfx/titleView';
+import { h } from '../ui/dom';
+import { bookScreen, mapScreen, titleScreen } from '../ui/screens';
+import type { ScreenActions } from '../ui/screens';
+import { Play } from './play';
+
+/** 画面に映している物。 */
+type Scene = { readonly kind: 'title'; readonly view: TitleView; readonly world: WorldId; readonly cast: boolean } | { readonly kind: 'play'; readonly play: Play };
+
+/** ゲーム全体。 */
+export class App {
+  private readonly save = new SaveStore(browserStorage());
+  private readonly audio = new GameAudio(this.save.data);
+  private readonly store: TextureStore;
+  private scene: Scene | null = null;
+  private lastFrame = 0;
+  /** 絵を用意している間に別の画面へ移ったら、古い方を捨てるための番号。 */
+  private ticket = 0;
+
+  private readonly actions: ScreenActions = {
+    openTitle: () => void this.openTitle(),
+    openMap: (world) => void this.openMap(world ?? worldOf(this.save.nextToPlay)),
+    openBook: () => this.ui.replaceChildren(bookScreen(this.save, this.actions)),
+    play: (id) => void this.startStage(id),
+    toggle: (key) => {
+      const on = this.save.toggle(key);
+      this.audio.refresh();
+      return on;
+    },
+    click: () => this.audio.play(sounds.press),
+    denied: () => this.audio.play(sounds.denied),
+  };
+
+  constructor(
+    private readonly renderer: Renderer,
+    private readonly canvas: HTMLCanvasElement,
+    private readonly ui: HTMLElement,
+  ) {
+    const { width, height } = renderer.viewport;
+    // いちばん大きく映したときに、ちょうどぼやけない細かさ
+    this.store = new TextureStore(clamp((Math.max(width, height) / 20) * 1.35 * renderer.resolution, 100, 190));
+    this.listen();
+    requestAnimationFrame((now) => this.frame(now));
+  }
+
+  /** 題名の画面を開く。 */
+  async openTitle(): Promise<void> {
+    if (!(await this.showScenery(1, true))) return;
+    this.audio.playSong('title');
+    this.ui.replaceChildren(titleScreen(this.save, this.actions));
+  }
+
+  /** ステージ選択を開く。 */
+  async openMap(world: WorldId): Promise<void> {
+    if (!(await this.showScenery(world, false))) return;
+    this.audio.playSong('title');
+    this.ui.replaceChildren(mapScreen(this.save, world, this.actions));
+  }
+
+  /** ステージを始める。 */
+  async startStage(id: StageId): Promise<Play | null> {
+    const stage = findStage(id);
+    if (!(await this.prepare(() => bakeStage(this.store, stage)))) return null;
+    this.closeScene();
+    const play = new Play(stage, {
+      renderer: this.renderer, store: this.store, audio: this.audio, save: this.save, surface: this.canvas, ui: this.ui, actions: this.actions,
+      finish: () => void this.openTitle(),
+    });
+    this.scene = { kind: 'play', play };
+    this.renderer.root.addChild(play.view.root);
+    return play;
+  }
+
+  /** 遊んでいる最中のステージ。開発中の確認に使う。 */
+  get current(): Play | null {
+    return this.scene?.kind === 'play' ? this.scene.play : null;
+  }
+
+  /** 題名かステージ選択の背景を映す。同じ背景なら、動きを止めずにそのまま使う。 */
+  private async showScenery(world: WorldId, cast: boolean): Promise<boolean> {
+    if (this.scene?.kind === 'title' && this.scene.world === world && this.scene.cast === cast) {
+      this.ticket++;
+      return true;
+    }
+    const ready = await this.prepare(() => Promise.all([
+      bakeWorld(this.store, world), bakeParticles(this.store),
+      ...(cast ? [...(['shiro', 'sakura', 'yomogi', 'yaki', 'anko'] as const).map((kind) => bakeMochi(this.store, kind)), bakeTanuki(this.store, 'mame')] : []),
+    ]));
+    if (!ready) return false;
+    this.closeScene();
+    const view = new TitleView(this.store, world, cast);
+    this.scene = { kind: 'title', view, world, cast };
+    this.renderer.root.addChild(view.root);
+    return true;
+  }
+
+  /**
+   * 絵を用意する。時間がかかるときだけ、読み込み中の表示を出す。
+   * @returns 用意している間に別の画面へ移っていたら false
+   */
+  private async prepare(bake: () => Promise<unknown>): Promise<boolean> {
+    const ticket = ++this.ticket;
+    const notice = setTimeout(() => {
+      if (ticket === this.ticket) this.ui.replaceChildren(h('div', { class: 'loading' }, h('i'), 'じゅんびちゅう…'));
+    }, 160);
+    await bake();
+    clearTimeout(notice);
+    return ticket === this.ticket;
+  }
+
+  private closeScene(): void {
+    if (this.scene?.kind === 'play') this.scene.play.dispose();
+    else this.scene?.view.destroy();
+    this.scene = null;
+  }
+
+  private frame(now: number): void {
+    requestAnimationFrame((next) => this.frame(next));
+    const elapsed = (now - this.lastFrame) / 1000;
+    this.lastFrame = now;
+    const dt = Math.min(elapsed, 0.1);
+    if (this.scene?.kind === 'play') this.scene.play.update(dt);
+    else this.scene?.view.update(this.renderer.viewport, dt);
+    this.renderer.render(elapsed);
+  }
+
+  private listen(): void {
+    new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      this.renderer.resize(entry.contentRect.width, entry.contentRect.height);
+      if (this.scene?.kind === 'play') this.scene.play.resize();
+    }).observe(this.canvas.parentElement!);
+
+    // 音は、押したときだけでなく離したときにも有効にする。iPhone は離すまで許してくれないことがある
+    for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) window.addEventListener(type, () => this.audio.unlock(), { capture: true, passive: true });
+    document.addEventListener('visibilitychange', () => {
+      this.audio.setHidden(document.hidden);
+      if (document.hidden && this.scene?.kind === 'play') this.scene.play.pauseIfRunning();
+    });
+    window.addEventListener('keydown', (event) => {
+      if (event.repeat || this.scene?.kind !== 'play') return;
+      if (event.code === 'Escape' || event.code === 'KeyP') this.scene.play.pause();
+      if (event.code === 'KeyR') this.actions.play(this.scene.play.session.stage.id);
+    });
+    this.canvas.addEventListener('pointerdown', (event) => {
+      if (this.scene?.kind === 'title' && this.scene.view.poke(event.clientX, event.clientY)) this.audio.play(sounds.squish);
+    });
+    // 長押しのメニューや、2 本指の拡大で操作が乱れないようにする
+    document.addEventListener('contextmenu', (event) => event.preventDefault());
+    document.addEventListener('gesturestart', (event) => event.preventDefault());
+  }
+}
