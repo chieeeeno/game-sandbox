@@ -128,7 +128,10 @@ export class App {
       return;
     }
     this.told.add(world);
-    this.ui.append(storyOverlay(chapter(), 'しゅっぱつ！', this.actions.click, () => void this.startStage(id)));
+    const story = storyOverlay(chapter(), 'しゅっぱつ！', this.actions.click, () => void this.startStage(id));
+    // クリアしてそのまま進むときは、結果の小窓と重ならないように入れ替える
+    if (this.scene?.kind === 'play') this.ui.replaceChildren(story);
+    else this.ui.append(story);
   }
 
   /** 最後のステージをクリアしたあとのお話。 */

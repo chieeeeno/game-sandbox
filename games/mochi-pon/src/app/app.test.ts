@@ -77,6 +77,23 @@ describe('App', () => {
     expect(has('.story')).toBe(false);
   });
 
+  it('ボスをクリアして「つぎへ」を押すと、結果の小窓が閉じて次の世界のお話になる', async () => {
+    saveCleared(4);
+    boot();
+    const play = await app.startStage('1-5');
+    vi.useFakeTimers();
+    play!.session.world.tanukis.forEach((t) => t.body.setTransform({ x: 60, y: 1 }, 0));
+    for (let i = 0; i < 900 && !has('.result-panel'); i++) {
+      play!.update(1 / 60);
+      vi.advanceTimersByTime(1000 / 60);
+    }
+    vi.useRealTimers();
+    [...ui.querySelectorAll('button')].find((b) => b.textContent === 'つぎへ')!.click();
+    expect(has('.result-panel')).toBe(false);
+    expect(ui.querySelectorAll('.overlay')).toHaveLength(1);
+    expect(ui.querySelector('.story-text')?.textContent).toContain('おつきみの おか');
+  });
+
   it('絵を用意している間に別の画面へ移ったら、あとから古い画面に戻ったりしない', async () => {
     boot();
     await app.openTitle();
