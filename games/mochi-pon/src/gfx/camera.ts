@@ -70,12 +70,19 @@ export function closeUp(viewport: Viewport, layout: StageLayout): View {
   return onGround({ x: (left + right) / 2, y: 0, scale }, viewport, layout, whole);
 }
 
-/** 飛んでいるもちうさを追いかける。 */
+/**
+ * 飛んでいるもちうさを追いかける。
+ *
+ * 高く上がったら、見上げるよりも先に引いて映す。地面が見えていないと、
+ * どこに落ちるのか、いつ技を出せばよいのかが分からなくなる。
+ */
 export function follow(viewport: Viewport, layout: StageLayout, target: Vec): View {
   const whole = overview(viewport, layout);
-  const scale = whole.scale * lerp(1, maxZoom(viewport), isPortrait(viewport) ? 0.85 : 0.6);
+  const near = whole.scale * lerp(1, maxZoom(viewport), isPortrait(viewport) ? 0.85 : 0.6);
+  const aboveGround = toScreen(whole, viewport, { x: 0, y: 0 }).y - HUD_HEIGHT;
+  const scale = clamp(aboveGround / (target.y + 1.5), whole.scale * 0.5, near);
   const view = onGround({ x: target.x + (viewport.width / scale) * 0.12, y: 0, scale }, viewport, layout, whole);
-  // 高く上がったら、上の端に隠れないように見上げる
+  // それでも収まらないほど高いときだけ見上げる
   const ceiling = view.y + (viewport.height / 2 - HUD_HEIGHT) / scale - 1.4;
   return { ...view, y: view.y + Math.max(0, target.y - ceiling) };
 }

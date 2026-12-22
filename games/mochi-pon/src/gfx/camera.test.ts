@@ -55,6 +55,16 @@ describe.each(SCREENS)('%s の画面', (_name, viewport) => {
   });
 });
 
+describe('高く打ち上げたとき', () => {
+  it.each(SCREENS)('%s でも、もちうさと地面が一緒に見える', (_name, viewport) => {
+    // 45 度より少し上へ、いっぱいまで引いて飛ばしたときの頂点
+    const target = { x: 9, y: 10 };
+    const view = follow(viewport, STAGES[0]!.layout, target);
+    expect(toScreen(view, viewport, target).y).toBeGreaterThan(40);
+    expect(toScreen(view, viewport, { x: 9, y: 0 }).y).toBeLessThan(viewport.height);
+  });
+});
+
 describe('座標の変換', () => {
   it('世界 → 画面 → 世界 で元に戻る', () => {
     const viewport = { width: 800, height: 600 };

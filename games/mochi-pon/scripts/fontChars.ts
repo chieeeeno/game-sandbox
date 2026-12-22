@@ -12,7 +12,7 @@ function stripComments(source: string): string {
 
 /** 使っている文字を、重複なく文字コードの順に並べて返す。 */
 export function collectFontChars(root: string): string {
-  const files = readdirSync(join(root, 'src'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
+  const files = readdirSync(join(root, 'src'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && !f.startsWith('testing') && !f.startsWith('dev'));
   const texts = [...files.map((f) => join('src', f)), 'index.html'].map((f) => stripComments(readFileSync(join(root, f), 'utf8')));
   const chars = new Set(ASCII + texts.join('').replace(/\s/g, ''));
   return [...chars].sort((a, b) => a.codePointAt(0)! - b.codePointAt(0)!).join('');

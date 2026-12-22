@@ -21,7 +21,7 @@ export default defineConfig({
     environment: 'node',
     coverage: {
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/main.ts', 'src/dev/**'],
+      exclude: ['src/**/*.test.ts', 'src/main.ts', 'src/dev/**', 'src/testing/**'],
     },
   },
 });
