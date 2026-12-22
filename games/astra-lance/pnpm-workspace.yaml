@@ -1,0 +1,3 @@
+# cf が使う workerd の後処理スクリプトは、なくても動くので実行しない
+allowBuilds:
+  workerd: false

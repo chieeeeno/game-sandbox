@@ -23,6 +23,15 @@ pnpm build
 
 `dist/index.html` の 1 ファイルにすべてが入ります。外部との通信はなく、ファイルを直接開いても動きます。
 
+## Cloudflare へのデプロイ
+
+```bash
+pnpm cf:check    # ビルドして、アップロードせずに確認する
+pnpm cf:deploy   # ビルドして、本番に公開する
+```
+
+初めて使う環境では、先に `pnpm exec cf auth login` でログインします。`cf:deploy` を実行すると、誰でも開ける URL の内容がすぐに入れ替わります。
+
 ## 操作
 
 | | PC | スマホ | ゲームパッド |
