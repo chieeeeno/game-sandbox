@@ -49,17 +49,19 @@ function angleTo(x: number, y: number, speed: number, high: boolean): number {
 function think(session: Session, random: Random, sloppiness: number): Shot {
   const kind = session.waiting[0]!;
   const { ability } = MOCHI[kind];
-  const candidates = [...session.world.tanukis, ...session.world.entities.filter((e) => e.kind === 'firework' || e.kind === 'bell' || e.kind === 'drum')];
+  const candidates = [...session.world.tanukis, ...session.world.entities.filter((e) => e.kind === 'firework' || e.kind === 'bell' || e.kind === 'drum' || e.kind === 'balloon')];
   // たまに積み木そのものを狙って、崩そうとする
   const blocks = session.world.blocks;
   const target = blocks.length > 0 && random() < 0.35 ? pick(random, blocks) : pick(random, candidates);
   const power = random() < 0.75 ? 1 : range(random, 0.7, 1);
   const speed = power * MAX_SPEED;
   const high = random() < 0.25;
-  const angle = angleTo(target.pose.x, target.pose.y + range(random, -0.3, 0.8), speed, high) + gaussian(random) * sloppiness;
+  // クルミは、相手の上を余裕をもって通りすぎてから、回って戻る
+  const above = ability === 'turn' && random() < 0.8 ? ABILITY.turn.radius * 2 + range(random, 0, 1.2) : 0;
+  const angle = angleTo(target.pose.x, target.pose.y + above + range(random, -0.3, 0.8), speed, high) + gaussian(random) * sloppiness;
 
   const flightTime = (target.pose.x - SLING.x) / Math.max(1, Math.cos(angle) * speed);
-  const timing = { none: null, split: range(random, 0.4, 0.8), dash: range(random, 0.25, 0.7), puff: random() < 0.5 ? null : range(random, 0.75, 1.2), stomp: range(random, 0.85, 1.05) }[ability];
+  const timing = { none: null, split: range(random, 0.4, 0.8), dash: range(random, 0.25, 0.7), puff: random() < 0.5 ? null : range(random, 0.75, 1.2), stomp: range(random, 0.85, 1.05), turn: above > 0 ? range(random, 1.05, 1.6) : null }[ability];
   const lead = ability === 'puff' ? ABILITY.puff.swellTime : 0;
   return { angle, power: power * (1 - Math.abs(gaussian(random)) * 0.01), ability: timing === null ? null : Math.max(0.15, flightTime * timing - lead) };
 }
@@ -95,10 +97,11 @@ function usedGimmicks(stage: StageDef, session: Session): Set<string> {
   for (const event of session.drainEvents()) {
     if (event.type === 'blast' && event.cause === 'firework') used.add('花火');
     if (event.type === 'drum') used.add('太鼓');
+    if (event.type === 'pop') used.add('風船');
   }
   for (const piece of stage.layout.pieces) {
     if (piece.type === 'bell' && session.world.entities.some((e) => e.kind === 'bell' && e.pose.y < piece.y - 1)) used.add('鐘');
-    if (piece.type === 'ball' && !session.world.entities.some((e) => e.kind === 'block' && e.shape.form === 'ball' && e.pose.x < piece.x + 3)) used.add('雪玉');
+    if (piece.type === 'ball' && !session.world.entities.some((e) => e.kind === 'block' && e.shape.form === 'ball' && e.pose.x < piece.x + 3)) used.add(piece.material === 'melon' ? 'スイカ' : '雪玉');
   }
   return used;
 }

@@ -24,6 +24,7 @@ const WEATHER: Readonly<Record<WorldId, { readonly kind: ParticleKind; readonly 
   1: { kind: 'petal', count: 20, size: [10, 19] },
   2: { kind: 'glow', count: 18, size: [10, 24] },
   3: { kind: 'flake', count: 54, size: [3, 9] },
+  4: { kind: 'bubble', count: 15, size: [12, 34] },
 };
 
 interface Drifter {
@@ -149,6 +150,20 @@ export class Backdrop {
         d.sprite.position.set(d.x * width + Math.sin(t * 0.5) * 40, groundY - 14 - d.y * height * 0.3 + Math.sin(t * 0.9) * 18);
         d.sprite.setSize(d.size);
         d.sprite.alpha = Math.max(0, Math.sin(t * 1.3)) * 0.85;
+        continue;
+      }
+      if (this.world === 4) {
+        // しゃぼん玉は、ゆっくり上っていく
+        d.y -= (dt * (10 + d.size * 0.7)) / height;
+        d.x += (dt * (5 + Math.sin(t * 0.9) * 16)) / width;
+        const surface = groundY / height;
+        // 地面の下からは出さない
+        if (d.y > surface) d.y %= surface;
+        if (d.y * height < -d.size) d.y = surface;
+        if (d.x > 1.05) d.x = -0.05;
+        d.sprite.position.set(d.x * width, d.y * height);
+        d.sprite.setSize(d.size * (1 + Math.sin(t * 3) * 0.04), d.size * (1 - Math.sin(t * 3) * 0.04));
+        d.sprite.alpha = 0.75;
         continue;
       }
       const isSnow = this.world === 3;

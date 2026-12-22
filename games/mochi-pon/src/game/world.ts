@@ -3,17 +3,17 @@ import { Box, Circle, Edge, Polygon, RopeJoint, Settings, World } from 'planck';
 import type { Body, Contact, ContactImpulse, Shape } from 'planck';
 import { rotate } from '../core/math';
 import type { Vec } from '../core/math';
-import { GRAVITY, SLING, STEP, WORLD_BOUNDS } from './balance';
+import { BALLOON_POINTS, GRAVITY, SLING, STEP, WORLD_BOUNDS } from './balance';
 import { blastEffect, blockHp, damageLevel, FIREWORK, impactDamage } from './damage';
 import type { BlastSpec } from './damage';
-import type { Bell, Block, BlockShape, Drum, Entity, Firework, Mochi, Pose, Tanuki } from './entities';
+import type { Balloon, Bell, Block, BlockShape, Drum, Entity, Firework, Mochi, Pose, Tanuki } from './entities';
 import type { BlastCause, GameEvent, Surface } from './events';
 import { MATERIALS } from './materials';
 import { ABILITY, MOCHI } from './mochi';
 import type { MochiKind } from './mochi';
 import { insetConvex, roofPoints, sittingCircle } from './shapes';
 import { hasPassedSling, launchVelocity, pullPower } from './sling';
-import { BELL, DRUM, FIREWORK_RADIUS, SITTING_FLAT, THICK } from './stages/builder';
+import { BALLOON_RADIUS, BELL, DRUM, FIREWORK_RADIUS, SITTING_FLAT, THICK } from './stages/builder';
 import type { Piece, StageLayout } from './stages/types';
 import { TANUKI, TANUKI_DENSITY } from './tanuki';
 
@@ -28,6 +28,15 @@ const IMPACT_INTERVAL = 0.09;
 
 /** たぬきに当たって倒したあとに残る勢い。 */
 const TANUKI_PASS_THROUGH = 0.7;
+
+/** もちうさ以外の物が風船を割るのに必要な速さ。 */
+const POP_SPEED = 2.5;
+
+/** 風船でつるしている間の、揺れのおさまりやすさ。 */
+const HANGING_DAMPING = { linear: 1, angular: 2 } as const;
+
+/** 飛んでいない物の、回転のおさまりやすさ。 */
+const ANGULAR_DAMPING = 0.05;
 
 /** 1 回のぶつかり。 */
 interface Hit {
@@ -51,6 +60,8 @@ export class GameWorld {
   private readonly breakthroughs = new Map<Mochi, number>();
   /** 計算する直前の、もちうさの速さ。 */
   private readonly incoming = new Map<Mochi, Vec>();
+  /** この 1 コマの間に、何かが触れた風船。 */
+  private readonly touched = new Set<Balloon>();
   private nextId = 1;
 
   /**
@@ -62,13 +73,18 @@ export class GameWorld {
     private readonly emit: (event: GameEvent) => void,
   ) {
     this.buildTerrain(layout);
-    const byIndex = layout.pieces.map((piece) => (piece.type === 'bell' ? null : this.addPiece(piece)));
-    // 鐘は、ぶら下がる先の積み木ができてから付ける
+    const byIndex = layout.pieces.map((piece) => (piece.type === 'bell' || piece.type === 'balloon' ? null : this.addPiece(piece)));
+    // 鐘と風船は、ひもで結ぶ相手ができてから付ける
     for (const piece of layout.pieces) {
-      if (piece.type !== 'bell') continue;
-      const beam = byIndex[piece.beam];
-      if (beam?.kind !== 'block') throw new Error('鐘をぶら下げる積み木が見つかりません');
-      this.addBell(piece, beam);
+      if (piece.type === 'bell') {
+        const beam = byIndex[piece.beam];
+        if (beam?.kind !== 'block') throw new Error('鐘をぶら下げる積み木が見つかりません');
+        this.addBell(piece, beam);
+      } else if (piece.type === 'balloon') {
+        const load = byIndex[piece.load];
+        if (load?.kind !== 'block' && load?.kind !== 'tanuki') throw new Error('風船でつるす物が見つかりません');
+        this.addBalloon(piece, load);
+      }
     }
     this.fallAsleep();
     this.physics.on('begin-contact', (contact) => this.onBeginContact(contact));
@@ -90,6 +106,11 @@ export class GameWorld {
     return this.entities.filter((e): e is Mochi => e.kind === 'mochi');
   }
 
+  /** 残っている風船。 */
+  get balloons(): Balloon[] {
+    return this.entities.filter((e): e is Balloon => e.kind === 'balloon');
+  }
+
   /** 1 コマ進める。 */
   step(): void {
     for (const entity of this.entities) copyPose(entity.prev, entity.pose);
@@ -103,6 +124,8 @@ export class GameWorld {
     this.time += STEP;
 
     this.resolveHits();
+    for (const balloon of this.touched) this.pop(balloon);
+    this.touched.clear();
     for (const mochi of this.mochis) this.updateMochi(mochi);
     this.updateFuses();
     this.sweepOutside();
@@ -147,6 +170,10 @@ export class GameWorld {
     } else if (ability === 'stomp') {
       mochi.body.setLinearVelocity({ x: v.x * 0.1, y: -ABILITY.stomp.speed });
       mochi.body.setAngularVelocity(0);
+    } else if (ability === 'turn') {
+      // 今の向きから時計回りに、真後ろを向くまで回る
+      mochi.turning = Math.atan2(v.y, v.x) + Math.PI;
+      mochi.body.setGravityScale(0);
     }
     return true;
   }
@@ -160,8 +187,9 @@ export class GameWorld {
 
   /** もちうさ以外の物が、ほとんど動いていないか。 */
   isCalm(): boolean {
+    const hanging = new Set<Entity>(this.balloons.map((balloon) => balloon.load));
     return this.entities.every((entity) => {
-      if (entity.kind === 'mochi' || !entity.body.isAwake()) return true;
+      if (entity.kind === 'mochi' || !entity.body.isAwake() || hanging.has(entity)) return true;
       if (entity.kind === 'firework' && entity.fuse !== null) return false;
       const v = entity.body.getLinearVelocity();
       // ぶら下がった鐘は揺れ続けるので、待たない
@@ -199,7 +227,7 @@ export class GameWorld {
     for (const { body } of this.entities) if (body.isDynamic()) body.setAwake(false);
   }
 
-  private addPiece(piece: Exclude<Piece, { type: 'bell' }>): Entity {
+  private addPiece(piece: Exclude<Piece, { type: 'bell' | 'balloon' }>): Entity {
     switch (piece.type) {
       case 'box':
         return this.addBlock(piece, { form: 'box', w: piece.w, h: piece.h }, new Box(piece.w / 2 - SKIN, piece.h / 2 - SKIN));
@@ -209,7 +237,7 @@ export class GameWorld {
         return this.addBlock(piece, { form: 'ball', r: piece.r }, new Circle(piece.r));
       case 'tanuki': {
         const spec = TANUKI[piece.kind];
-        const body = this.addBody(piece, new Polygon(sittingCircle(spec.radius - SKIN, SITTING_FLAT)), TANUKI_DENSITY, 0.8, 0.12);
+        const body = this.addBody(piece, new Polygon(sittingCircle(spec.radius - SKIN, SITTING_FLAT)), TANUKI_DENSITY, 0.8, spec.bounce ?? 0.12);
         return this.register<Tanuki>({ kind: 'tanuki', type: piece.kind, radius: spec.radius, hp: spec.hp, maxHp: spec.hp, ...this.base(body) });
       }
       case 'firework': {
@@ -258,6 +286,25 @@ export class GameWorld {
     this.register<Bell>({ kind: 'bell', beam, rope: piece.rope, ...this.base(body) });
   }
 
+  /** 風船。その場に浮いていて、触れた物は止めずに通す。 */
+  private addBalloon(piece: Extract<Piece, { type: 'balloon' }>, load: Block | Tanuki): void {
+    const body = this.physics.createBody({ position: { x: piece.x, y: piece.y } });
+    body.createFixture({ shape: new Circle(BALLOON_RADIUS), isSensor: true });
+    this.physics.createJoint(
+      new RopeJoint({
+        bodyA: body,
+        bodyB: load.body,
+        localAnchorA: { x: 0, y: -BALLOON_RADIUS },
+        localAnchorB: piece.knot,
+        maxLength: piece.rope,
+        collideConnected: true,
+      }),
+    );
+    load.body.setLinearDamping(HANGING_DAMPING.linear);
+    load.body.setAngularDamping(HANGING_DAMPING.angular);
+    this.register<Balloon>({ kind: 'balloon', load, knot: piece.knot, hue: piece.hue, ...this.base(body) });
+  }
+
   private addMochi(type: MochiKind, radius: number, at: Vec, velocity: Vec, hasAbility: boolean): Mochi {
     const { density, restitution } = MOCHI[type];
     const body = this.physics.createDynamicBody({
@@ -271,13 +318,13 @@ export class GameWorld {
     body.createFixture({ shape: new Circle(radius), density, friction: 0.7, restitution, filterGroupIndex: -1 });
     return this.register<Mochi>({
       kind: 'mochi', type, radius, hasAbility,
-      age: 0, released: false, sinceHit: null, still: 0, sinceAbility: null, stomped: false,
+      age: 0, released: false, sinceHit: null, still: 0, sinceAbility: null, stomped: false, turning: 0,
       ...this.base(body),
     });
   }
 
   private addBody(at: Vec, shape: Shape, density: number, friction: number, restitution: number): Body {
-    const body = this.physics.createDynamicBody({ position: { x: at.x, y: at.y }, angularDamping: 0.05 });
+    const body = this.physics.createDynamicBody({ position: { x: at.x, y: at.y }, angularDamping: ANGULAR_DAMPING });
     body.createFixture({ shape, density, friction, restitution });
     return body;
   }
@@ -298,6 +345,25 @@ export class GameWorld {
     entity.alive = false;
     this.physics.destroyBody(entity.body);
     this.entities.splice(this.entities.indexOf(entity), 1);
+    // つるす物がなくなった風船は、空へ飛んでいく
+    for (const balloon of this.balloons) {
+      if (balloon.load !== entity) continue;
+      this.remove(balloon);
+      this.emit({ type: 'drift', balloon });
+    }
+  }
+
+  /** 風船を割る。支えがすべてなくなると、つるしていた物が落ちる。 */
+  private pop(balloon: Balloon): void {
+    if (!balloon.alive) return;
+    const { load } = balloon;
+    this.remove(balloon);
+    if (!this.balloons.some((other) => other.load === load)) {
+      load.body.setLinearDamping(0);
+      load.body.setAngularDamping(ANGULAR_DAMPING);
+    }
+    load.body.setAwake(true);
+    this.emit({ type: 'pop', balloon, points: BALLOON_POINTS });
   }
 
   // ---- ぶつかり ----
@@ -306,8 +372,9 @@ export class GameWorld {
     const a = entityOf(contact.getFixtureA().getBody());
     const b = entityOf(contact.getFixtureB().getBody());
     for (const [self, other] of [[a, b], [b, a]] as const) {
-      // 太鼓ではね返っただけなら、まだ飛んでいる途中として扱う
-      if (self?.kind === 'mochi' && other?.kind !== 'drum') self.sinceHit ??= 0;
+      // 太鼓ではね返っただけのときや、風船を割っただけのときは、まだ飛んでいる途中として扱う
+      if (self?.kind === 'mochi' && other?.kind !== 'drum' && other?.kind !== 'balloon') self.sinceHit ??= 0;
+      if (self?.kind === 'balloon' && other && other !== self.load && (other.kind === 'mochi' || other.body.getLinearVelocity().length() > POP_SPEED)) this.touched.add(self);
     }
   }
 
@@ -368,6 +435,7 @@ export class GameWorld {
         if (target.type === 'anko' && target.sinceAbility !== null) this.stomp(target);
         break;
       case 'bell':
+      case 'balloon':
         break;
     }
   }
@@ -430,6 +498,7 @@ export class GameWorld {
     if (ability === 'dash' && mochi.sinceAbility !== null && (mochi.sinceHit !== null || mochi.sinceAbility > ABILITY.dash.straightTime)) {
       body.setGravityScale(1);
     }
+    if (ability === 'turn' && mochi.sinceAbility !== null) this.updateTurn(mochi, mochi.sinceAbility);
     if (ability === 'puff') {
       if (mochi.sinceAbility === null && mochi.sinceHit !== null && mochi.sinceHit >= ABILITY.puff.fuse) this.useAbility(mochi);
       if (mochi.sinceAbility !== null && mochi.sinceAbility >= ABILITY.puff.swellTime) {
@@ -439,6 +508,27 @@ export class GameWorld {
         this.emit({ type: 'vanish', mochi });
       }
     }
+  }
+
+  /** 輪を描いて下へ回りこみ、来た方を向いたら、まっすぐ戻っていく。 */
+  private updateTurn(mochi: Mochi, elapsed: number): void {
+    const { body } = mochi;
+    const { speed, radius, straightTime, gravityScale } = ABILITY.turn;
+    if (mochi.sinceHit !== null || (mochi.turning <= 0 && elapsed > straightTime)) {
+      mochi.turning = 0;
+      body.setGravityScale(1);
+      return;
+    }
+    if (mochi.turning <= 0) return;
+    const angle = Math.min(mochi.turning, (speed / radius) * STEP);
+    const v = body.getLinearVelocity();
+    const k = speed / (v.length() || 1);
+    body.setLinearVelocity(rotate({ x: v.x * k, y: v.y * k }, -angle));
+    mochi.turning -= angle;
+    if (mochi.turning > 0) return;
+    mochi.turning = 0;
+    mochi.sinceAbility = 0;
+    body.setGravityScale(gravityScale);
   }
 
   /** 落ちた所に衝撃を広げる。1 匹につき 1 回だけ。 */
@@ -469,7 +559,12 @@ export class GameWorld {
   private blast(center: Vec, spec: BlastSpec, cause: BlastCause, points: number, self: Entity | null = null): void {
     this.emit({ type: 'blast', x: center.x, y: center.y, radius: spec.radius, cause, points });
     for (const target of [...this.entities]) {
-      if (target === self || target.kind === 'drum') continue;
+      // 前の対象が壊れたはずみで、もう世界にいないことがある
+      if (target === self || target.kind === 'drum' || !target.alive) continue;
+      if (target.kind === 'balloon') {
+        if (Math.hypot(target.pose.x - center.x, target.pose.y - center.y) < spec.radius + BALLOON_RADIUS) this.pop(target);
+        continue;
+      }
       const { body } = target;
       const effect = blastEffect(center, body.getWorldCenter(), sizeOf(target), body.getMass(), spec);
       if (!effect) continue;
@@ -528,12 +623,14 @@ function sizeOf(entity: Entity): number {
       return BELL.w / 2;
     case 'drum':
       return DRUM.h / 2;
+    case 'balloon':
+      return BALLOON_RADIUS;
   }
 }
 
 /** ぶつかった 2 つのうち、音の決め手になる方を選ぶ。 */
 function surfaceOf(a: Entity | null, b: Entity | null): Surface {
-  const kinds = [a, b].map((e): Surface => (e === null ? 'ground' : e.kind === 'block' ? e.material : e.kind));
-  const order: readonly Surface[] = ['tanuki', 'bell', 'drum', 'firework', 'ice', 'wood', 'stone', 'snow', 'mochi', 'ground'];
+  const kinds = [a, b].map((e): Surface => (e === null || e.kind === 'balloon' ? 'ground' : e.kind === 'block' ? e.material : e.kind));
+  const order: readonly Surface[] = ['tanuki', 'bell', 'drum', 'firework', 'melon', 'ice', 'wood', 'stone', 'snow', 'sand', 'mochi', 'ground'];
   return order.find((s) => kinds.includes(s)) ?? 'ground';
 }

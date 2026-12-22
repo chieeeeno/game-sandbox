@@ -145,6 +145,9 @@ export class GameAudio {
       case 'victory':
         this.play(sounds.finish);
         break;
+      case 'pop':
+        this.play(sounds.pop);
+        break;
       case 'lit':
         this.play(sounds.fuse);
         break;

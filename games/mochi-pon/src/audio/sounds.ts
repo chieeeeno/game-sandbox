@@ -33,6 +33,12 @@ export function ability(s: Synth, kind: Ability): void {
     case 'stomp':
       s.tone({ from: 900, to: 150, time: 0.34, gain: 0.26 });
       break;
+    case 'turn':
+      // くるくるっと、上がって下がる
+      s.tone({ from: 420, to: 1150, time: 0.17, gain: 0.24 });
+      s.tone({ from: 1150, to: 480, time: 0.24, gain: 0.22, delay: 0.16 });
+      s.noise({ filter: 'bandpass', from: 900, to: 2600, q: 1.6, time: 0.4, gain: 0.3, attack: 0.05 });
+      break;
     case 'none':
       break;
   }
@@ -64,6 +70,14 @@ export function impact(s: Synth, surface: Surface, strength: number): void {
       break;
     case 'bell':
       bell(s, gain);
+      break;
+    case 'melon':
+      // ぽん、とよく響く実の音
+      s.tone({ from: vary(210), to: 150, time: 0.14, gain: gain * 1.1 });
+      s.tone({ type: 'triangle', from: vary(420), to: 300, time: 0.05, gain: gain * 0.4 });
+      break;
+    case 'sand':
+      s.noise({ filter: 'bandpass', from: vary(1700), to: 700, q: 0.8, time: 0.1, gain: gain * 0.9 });
       break;
     case 'snow':
     case 'firework':
@@ -102,6 +116,13 @@ export function broken(s: Synth, material: MaterialId): void {
     s.tone({ from: 110, to: 48, time: 0.26, gain: 0.3 });
   } else if (material === 'snow') {
     s.noise({ filter: 'lowpass', from: 1400, to: 300, time: 0.3, gain: 0.3 });
+  } else if (material === 'sand') {
+    // ざざーっと崩れる
+    s.noise({ filter: 'bandpass', from: 2600, to: 700, q: 0.7, time: 0.36, gain: 0.34, attack: 0.02 });
+  } else if (material === 'melon') {
+    s.noise({ filter: 'lowpass', from: 2200, to: 300, time: 0.16, gain: 0.4 });
+    s.tone({ from: 190, to: 70, time: 0.2, gain: 0.4 });
+    for (let i = 0; i < 4; i++) s.tone({ from: vary(520, 0.3), to: 260, time: 0.07, gain: 0.13, delay: 0.05 + i * 0.045 });
   } else {
     for (let i = 0; i < 3; i++) s.noise({ filter: 'bandpass', from: vary(1500, 0.3), q: 1.6, time: 0.05, gain: 0.24, delay: i * 0.035 });
     s.tone({ type: 'triangle', from: 260, to: 120, time: 0.13, gain: 0.24 });
@@ -132,6 +153,13 @@ export function finish(s: Synth): void {
   s.tone({ from: 150, to: 40, time: 0.7, gain: 0.42 });
   s.noise({ filter: 'lowpass', from: 1800, to: 160, time: 0.5, gain: 0.24 });
   [1047, 1319, 1568, 2093].forEach((f, i) => s.tone({ from: f, time: 0.8 - i * 0.1, gain: 0.1, delay: 0.06 + i * 0.05 }));
+}
+
+/** 風船が割れる音。 */
+export function pop(s: Synth): void {
+  s.noise({ filter: 'highpass', from: 1500, time: 0.05, gain: 0.5 });
+  s.tone({ from: 900, to: 240, time: 0.08, gain: 0.34 });
+  s.tone({ from: 700, to: 1200, time: 0.12, gain: 0.08, delay: 0.05 });
 }
 
 /** 爆発の音。 */

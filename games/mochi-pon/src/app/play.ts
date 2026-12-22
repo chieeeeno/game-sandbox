@@ -23,7 +23,7 @@ import { Controls } from './controls';
 import type { Haptics } from './haptics';
 
 /** 世界ごとの曲。 */
-const WORLD_SONGS: Readonly<Record<WorldId, SongId>> = { 1: 'spring', 2: 'moon', 3: 'snow' };
+const WORLD_SONGS: Readonly<Record<WorldId, SongId>> = { 1: 'spring', 2: 'moon', 3: 'snow', 4: 'summer' };
 
 /** 1 回の描画で進めてよい物理計算の回数。重い端末で処理が雪だるま式に増えないようにする。 */
 const MAX_STEPS = 6;

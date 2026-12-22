@@ -2,7 +2,7 @@
 import type { MaterialId } from './materials';
 
 /** もちうさの種類。 */
-export type MochiKind = 'shiro' | 'sakura' | 'yomogi' | 'yaki' | 'anko';
+export type MochiKind = 'shiro' | 'sakura' | 'yomogi' | 'yaki' | 'anko' | 'kurumi';
 
 /** 飛んでいるときに画面を押すと出る技。 */
 export type Ability =
@@ -15,7 +15,9 @@ export type Ability =
   /** ふくらんではじける。 */
   | 'puff'
   /** 真下に落ちる。 */
-  | 'stomp';
+  | 'stomp'
+  /** くるっと回って、来た方へ戻る。 */
+  | 'turn';
 
 /** もちうさの性質。 */
 export interface MochiSpec {
@@ -47,7 +49,7 @@ export const MOCHI: Readonly<Record<MochiKind, MochiSpec>> = {
     density: 1.25,
     restitution: 0.42,
     ability: 'none',
-    power: { wood: 1.1, ice: 1.2, stone: 0.9, snow: 1, tanuki: 1.2 },
+    power: { wood: 1.1, ice: 1.2, stone: 0.9, snow: 1, sand: 1.2, melon: 1, tanuki: 1.2 },
   },
   sakura: {
     name: 'サクラ',
@@ -57,7 +59,7 @@ export const MOCHI: Readonly<Record<MochiKind, MochiSpec>> = {
     density: 1.25,
     restitution: 0.3,
     ability: 'split',
-    power: { wood: 0.8, ice: 3, stone: 0.5, snow: 1, tanuki: 1.4 },
+    power: { wood: 0.8, ice: 3, stone: 0.5, snow: 1, sand: 1.6, melon: 1, tanuki: 1.4 },
   },
   yomogi: {
     name: 'ヨモギ',
@@ -67,7 +69,7 @@ export const MOCHI: Readonly<Record<MochiKind, MochiSpec>> = {
     density: 1.3,
     restitution: 0.18,
     ability: 'dash',
-    power: { wood: 1.9, ice: 1.2, stone: 0.6, snow: 1, tanuki: 1.2 },
+    power: { wood: 1.9, ice: 1.2, stone: 0.6, snow: 1, sand: 1.4, melon: 1.4, tanuki: 1.2 },
   },
   yaki: {
     name: 'ヤキ',
@@ -77,7 +79,7 @@ export const MOCHI: Readonly<Record<MochiKind, MochiSpec>> = {
     density: 1.3,
     restitution: 0.15,
     ability: 'puff',
-    power: { wood: 1, ice: 1, stone: 1, snow: 1, tanuki: 1.1 },
+    power: { wood: 1, ice: 1, stone: 1, snow: 1, sand: 1, melon: 1, tanuki: 1.1 },
   },
   anko: {
     name: 'アンコ',
@@ -87,7 +89,17 @@ export const MOCHI: Readonly<Record<MochiKind, MochiSpec>> = {
     density: 2.3,
     restitution: 0.05,
     ability: 'stomp',
-    power: { wood: 1.1, ice: 1.3, stone: 2.1, snow: 1.5, tanuki: 1.2 },
+    power: { wood: 1.1, ice: 1.3, stone: 2.1, snow: 1.5, sand: 1.5, melon: 1.8, tanuki: 1.2 },
+  },
+  kurumi: {
+    name: 'クルミ',
+    title: 'くるみもち',
+    description: 'わすれんぼう。おすと くるっと もどってきて うらから あたる',
+    radius: 0.48,
+    density: 1.35,
+    restitution: 0.25,
+    ability: 'turn',
+    power: { wood: 1.2, ice: 1.2, stone: 0.7, snow: 1, sand: 2, melon: 1.2, tanuki: 1.7 },
   },
 };
 
@@ -128,5 +140,15 @@ export const ABILITY = {
     push: 4.5,
     /** 中心での威力。 */
     damage: 7,
+  },
+  turn: {
+    /** 回っている間と、戻るときの速さ。 */
+    speed: 16,
+    /** 回る輪の半径。通りすぎた高さより、この 2 倍だけ低い所を戻ってくる。 */
+    radius: 1.7,
+    /** 回り終えてから、重力がほとんど効かない時間。 */
+    straightTime: 0.45,
+    /** その間の重力の割合。 */
+    gravityScale: 0.12,
   },
 } as const;

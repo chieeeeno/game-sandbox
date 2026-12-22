@@ -19,7 +19,7 @@ export async function openFromUrl(app: App): Promise<boolean> {
   Object.assign(window, { mochipon: app });
   const params = new URLSearchParams(location.search);
   const map = Number(params.get('map'));
-  if (map === 1 || map === 2 || map === 3) {
+  if (map === 1 || map === 2 || map === 3 || map === 4) {
     await app.openMap(map satisfies WorldId);
     return true;
   }

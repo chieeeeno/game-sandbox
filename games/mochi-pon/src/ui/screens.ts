@@ -164,6 +164,8 @@ export function bookScreen(save: SaveStore, actions: ScreenActions): HTMLElement
     kasa: 'ふろしきに おだんごを どっさり かくしている',
     kabuto: 'かぶとで あたまを まもる。いちどでは たおれない',
     oyabun: 'おだんごの かんむりを かぶった みんなの おやぶん',
+    ukiwa: 'うきわで ぽよんと はずむ。じつは およげない',
+    okami: 'おやぶんも あたまが あがらない はまの おかみさん',
   };
   return h('section', { class: 'screen book-screen' },
     h('header', { class: 'map-head' }, iconButton('back', 'もどる', 'pink', () => { actions.click(); actions.openTitle(); }), h('h1', { class: 'sign' }, 'なかま ずかん'), h('span', { class: 'spacer' })),

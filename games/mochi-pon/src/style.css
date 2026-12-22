@@ -329,6 +329,7 @@ body {
 .world-1 { --p1: #ffc1d1; --p2: #ff8dab; --p3: #e76c8c; }
 .world-2 { --p1: #cbb6ff; --p2: #9a83ea; --p3: #7760c7; }
 .world-3 { --p1: #a9e4fb; --p2: #62bfe8; --p3: #3d9bc8; }
+.world-4 { --p1: #ffd9a0; --p2: #ffa24d; --p3: #e27f2c; }
 .spot.is-locked { --p1: #ded6cc; --p2: #bdb2a6; --p3: #9c9084; cursor: default; }
 .spot.is-boss .spot-plate { width: 100px; height: 100px; font-size: 44px; }
 .spot.is-boss { margin-top: -54px; }
@@ -711,6 +712,8 @@ body {
 
 .story-picture.is-night { background: linear-gradient(#2c2c68, #7c5aa6 75%, #5aa583 75%, #4b8f72); }
 .story-picture.is-day { background: linear-gradient(#8fd6f5, #dff4fb 75%, #a5dc7c 75%, #7fc257); }
+.story-picture.is-snow { background: linear-gradient(#8fc0e6, #e4f1fa 75%, #fbfeff 75%, #d3e5f3); }
+.story-picture.is-beach { background: linear-gradient(#4fb8f0, #c8effc 58%, #3fb4d8 58%, #8fe0e8 75%, #ffe3a0 75%, #f0c784); }
 
 .story-picture img {
   position: absolute;

@@ -31,7 +31,7 @@ interface Design {
   /** 体の上に重ねる小物。 */
   readonly wear: string;
   /** 耳の付け根と、傾き。 */
-  readonly ear: { readonly x: number; readonly y: number; readonly tilt: number; readonly color?: string };
+  readonly ear: { readonly x: number; readonly y: number; readonly tilt: number; readonly color?: string; /** 片方だけ垂れているときの、左の耳の傾き。 */ readonly droop?: number };
   readonly faces: Readonly<Record<MochiFace, string>>;
 }
 
@@ -204,7 +204,34 @@ function anko(): Design {
   };
 }
 
-const DESIGNS: Readonly<Record<MochiKind, () => Design>> = { shiro, sakura, yomogi, yaki, anko };
+function kurumi(): Design {
+  const dough: Dough = { light: '#fff4e0', base: '#f7dfb8', shade: '#dbae79', inner: '#ffb39c', line: '#5a3a24' };
+  const id = uid('w');
+  // とろりとかかった、くるみだれ。目にかからないように、横だけ長く垂らす
+  const sauce = 'M-99 -10C-95 -57 -57 -92 0 -92C57 -92 95 -57 99 -10C101 10 91 16 86 4C81 -8 74 -8 70 4C66 14 58 8 57 -6C55 -26 44 -36 30 -33C18 -30 14 -21 4 -21C-8 -21 -10 -35 -24 -37C-40 -39 -50 -26 -54 -10C-57 6 -66 12 -70 0C-74 -12 -82 -10 -86 4C-91 16 -101 10 -99 -10Z';
+  const walnut = `<g transform="translate(6 -104) rotate(9)"><path d="M-35 4C-37 -21 -18 -35 0 -35C18 -35 37 -21 35 4C34 18 16 24 0 24C-16 24 -34 18 -35 4Z" fill="url(#${id}n)" stroke="${dough.line}" stroke-width="7"/><g fill="none" stroke="#96642f" stroke-width="4" stroke-linecap="round"><path d="M0 -33Q4 -6 0 22"/><path d="M-9 -26q-9 7 -3 14t-5 17M-21 -16q-7 8 0 13t0 10M10 -26q9 7 3 14t5 17M22 -16q7 8 0 13t0 10"/></g><path d="M-22 -20Q-14 -28 -6 -29" fill="none" stroke="#ffe3b3" stroke-width="5" stroke-linecap="round"/></g>`;
+  const crumbs = '<g fill="#e8bf83" stroke="#8a5727" stroke-width="3"><path d="M-46 -56l11 -5 6 9 -10 6z"/><path d="M36 -60l10 3 -2 10 -11 -2z"/><path d="M66 -34l9 5 -5 8 -9 -4z"/></g>';
+  const wear = `<defs>${linear(`${id}s`, [[0, '#d59a58'], [0.55, '#b87a3c'], [1, '#96602c']])}${radial(`${id}n`, [[0, '#f0c98c'], [0.6, '#d7a262'], [1, '#b67f42']], 'cx="0.36" cy="0.3" r="0.8"')}</defs><path d="${sauce}" fill="url(#${id}s)" stroke="${dough.line}" stroke-width="6.5" stroke-linejoin="round"/><path d="M-74 -40Q-58 -68 -30 -79" fill="none" stroke="#ffe0ae" stroke-width="9" stroke-linecap="round"/><circle cx="-81" cy="-20" r="5" fill="#ffe0ae"/>${crumbs}${walnut}`;
+  const base = cheeks(62, 28, '#ff8a6e') + nose(16, '#ea7f63');
+  const eye = { iris: '#a3682f' };
+  // ぺろっと舌を出した、てれ笑い
+  const teehee = `<path d="M4 31q0 12 8 11t5 -14z" fill="#ff8d9c" stroke="#43291f" stroke-width="4" stroke-linejoin="round"/>${mouth(25, 'smile')}`;
+  return {
+    dough, silhouette: ROUND, pattern: '', wear, ear: { x: 47, y: -66, tilt: 15, droop: 66 },
+    faces: {
+      idle: `${base}${eyes(37, 6, { ...eye, look: 1 })}${teehee}${paws('rest', dough)}`,
+      blink: `${base}${lineEyes(37, 9, 'closed')}${teehee}${paws('rest', dough)}`,
+      strain: `${base}${lineEyes(37, 7, 'strain')}${mouth(27, 'grit')}${paws('clench', dough)}`,
+      fly: `${base}${eyes(37, 4, { ...eye, rx: 13, ry: 16.5 })}${mouth(26, 'cheer')}${paws('up', dough)}`,
+      // 忘れ物を思い出して、はっとしている
+      power: `${base}${eyes(37, 3, { ...eye, rx: 14.5, ry: 17.5, look: -2 })}${mouth(27, 'oh')}${paws('up', dough)}`,
+      ouch: `${base}${lineEyes(37, 6, 'tight')}${mouth(27, 'wavy')}${paws('up', dough)}`,
+      happy: `${base}${lineEyes(37, 6, 'happy')}${mouth(25, 'cheer')}${paws('up', dough)}`,
+    },
+  };
+}
+
+const DESIGNS: Readonly<Record<MochiKind, () => Design>> = { shiro, sakura, yomogi, yaki, anko, kurumi };
 
 /** 1 種類ぶんの部品をまとめて描く。 */
 export function mochiRig(kind: MochiKind): MochiRig {
@@ -239,6 +266,7 @@ function earArt({ dough, ear }: Design, side: -1 | 1, unit: number): Art {
   const inside = 'M-9 4C-14 -22 -13 -60 -2 -66C11 -61 14 -24 9 4Z';
   const color = ear.color ?? dough.base;
   const light = ear.color ?? dough.light;
-  const body = `<g transform="rotate(${side * ear.tilt}) scale(${side} 1)"><defs>${linear(id, [[0, light], [1, color]])}</defs><path d="${outside}" fill="url(#${id})" stroke="${dough.line}" stroke-width="${LINE}" stroke-linejoin="round"/><path d="${inside}" fill="${dough.inner}"/><path d="M-7 -14C-9 -34 -7 -50 -2 -56" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" opacity="0.6"/></g>`;
-  return { body, box: { x: -62, y: -100, w: 124, h: 126 }, unit };
+  const tilt = side < 0 ? (ear.droop ?? ear.tilt) : ear.tilt;
+  const body = `<g transform="rotate(${side * tilt}) scale(${side} 1)"><defs>${linear(id, [[0, light], [1, color]])}</defs><path d="${outside}" fill="url(#${id})" stroke="${dough.line}" stroke-width="${LINE}" stroke-linejoin="round"/><path d="${inside}" fill="${dough.inner}"/><path d="M-7 -14C-9 -34 -7 -50 -2 -56" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" opacity="0.6"/></g>`;
+  return { body, box: ear.droop === undefined ? { x: -62, y: -100, w: 124, h: 126 } : { x: -100, y: -100, w: 162, h: 140 }, unit };
 }

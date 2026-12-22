@@ -5,7 +5,7 @@ import type { MochiFace, MochiRig, TanukiFace, TanukiRig } from '../art/characte
 import { PARTICLE_KINDS, particleArt } from '../art/effects';
 import { EMOTE_KINDS, emoteArt } from '../art/emotes';
 import { mochiRig } from '../art/mochi';
-import { bellArt, drumArt, fireworkArt, lastAimArt, slingArt } from '../art/props';
+import { balloonArt, bellArt, drumArt, fireworkArt, lastAimArt, slingArt } from '../art/props';
 import { tanukiRig } from '../art/tanuki';
 import { DECOR_VARIANTS, deepGroundArt, groundArt, groundDecorArt, terrainArt } from '../art/terrain';
 import type { DamageLevel } from '../game/damage';
@@ -43,6 +43,11 @@ export function blockKey(material: MaterialId, shape: BlockShape, damage: Damage
 /** 足場の絵の名前。 */
 export function terrainKey(stage: StageDef, index: number): string {
   return `terrain/${stage.id}/${index}`;
+}
+
+/** 風船の絵の名前。 */
+export function balloonKey(hue: number): string {
+  return `prop/balloon/${hue}`;
 }
 
 /** 太鼓を支える柱の絵の名前。 */
@@ -113,6 +118,7 @@ export function bakeStage(store: TextureStore, stage: StageDef): Promise<unknown
     if (piece.type === 'tanuki') tasks.push(bakeTanuki(store, piece.kind));
     else if (piece.type === 'firework') tasks.push(store.bake('prop/firework', fireworkArt));
     else if (piece.type === 'bell') tasks.push(store.bake('prop/bell', bellArt));
+    else if (piece.type === 'balloon') tasks.push(store.bake(balloonKey(piece.hue), () => balloonArt(piece.hue)));
     else if (piece.type === 'drum') {
       tasks.push(store.bake('prop/drum', drumArt));
       tasks.push(store.bake(poleKey(piece.y), () => blockArt('wood', { form: 'box', w: 0.42, h: piece.y }, 0)));

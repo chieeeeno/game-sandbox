@@ -19,6 +19,15 @@ export const FIREWORK_RADIUS = 0.45;
 /** 鐘の大きさ。 */
 export const BELL = { w: 1.3, h: 1.6 } as const;
 
+/** 風船の半径。 */
+export const BALLOON_RADIUS = 0.6;
+
+/** 風船でつるす板の厚さ。 */
+const RAFT_THICK = 0.3;
+
+/** 風船の色の数。 */
+export const BALLOON_HUES = 4;
+
 /** 太鼓の大きさ。皮の面が上を向いているときの幅と高さ。 */
 export const DRUM = { w: 1.9, h: 1 } as const;
 
@@ -43,6 +52,7 @@ export class StageBuilder {
   private readonly pieces: Piece[] = [];
   private readonly terrain: Terrain[] = [];
   private readonly placed: Placed[] = [];
+  private balloons = 0;
   private readonly supports: { left: number; right: number; top: number; flat: boolean }[] = [];
 
   /** 四角い積み木。 */
@@ -104,6 +114,48 @@ export class StageBuilder {
     const top = beam.bottom - rope;
     this.pieces.push({ type: 'bell', x, y: top - BELL.h / 2, beam: beam.index, rope });
     return this.occupy(x, BELL.w, top - BELL.h, BELL.h, false, false);
+  }
+
+  /**
+   * 風船でつるした板。その上には、床と同じように物を置ける。
+   * @param y 板の下の面の高さ
+   * @param at 風船を結ぶ所。板の中心からの横の位置
+   */
+  raft(material: MaterialId, x: number, w: number, y: number, at: readonly number[] = [-w / 2 + 0.3, w / 2 - 0.3], rope = 1.7): Placed {
+    this.pieces.push({ type: 'box', material, x, y: y + RAFT_THICK / 2, w, h: RAFT_THICK });
+    const board = this.occupy(x, w, y, RAFT_THICK, true);
+    for (const dx of at) this.balloon(board, { x: dx, y: RAFT_THICK / 2 }, { x: x + dx, y: board.top }, rope);
+    return board;
+  }
+
+  /**
+   * 風船のひもにつかまって、宙に浮いているたぬき。
+   * @param y 体の中心の高さ
+   */
+  dangle(kind: TanukiKind, x: number, y: number, rope = 0.75): Placed {
+    const { radius } = TANUKI[kind];
+    this.pieces.push({ type: 'tanuki', kind, x, y });
+    const area = this.occupy(x, radius * 2, y - radius * SITTING_FLAT, radius * (1 + SITTING_FLAT), false, false);
+    const knot = { x: 0, y: radius * 0.9 };
+    this.balloon(area, knot, { x, y: y + knot.y }, rope);
+    return area;
+  }
+
+  /**
+   * 風船でつるした玉。割ると、真下に落ちる。
+   * @param y 玉の中心の高さ
+   */
+  hangBall(material: MaterialId, x: number, y: number, r: number, rope = 0.8): Placed {
+    this.pieces.push({ type: 'ball', material, x, y, r });
+    const area = this.occupy(x, r * 2, y - r, r * 2, false, false);
+    this.balloon(area, { x: 0, y: r }, { x, y: y + r }, rope);
+    return area;
+  }
+
+  private balloon(load: Placed, knot: { x: number; y: number }, from: { x: number; y: number }, rope: number): void {
+    const y = from.y + rope + BALLOON_RADIUS;
+    this.pieces.push({ type: 'balloon', x: from.x, y, load: load.index, rope, knot, hue: this.balloons++ % BALLOON_HUES });
+    this.occupy(from.x, BALLOON_RADIUS * 2, y - BALLOON_RADIUS, BALLOON_RADIUS * 2, false, false);
   }
 
   /**

@@ -1,5 +1,5 @@
 /** ゲームの中で起きたこと。描画と音は、これを受け取って演出する。 */
-import type { Block, Drum, Firework, Mochi, Tanuki } from './entities';
+import type { Balloon, Block, Drum, Firework, Mochi, Tanuki } from './entities';
 import type { MaterialId } from './materials';
 import type { Ability } from './mochi';
 
@@ -31,6 +31,10 @@ export type GameEvent =
   | { readonly type: 'lit'; readonly firework: Firework }
   /** 爆発した。 */
   | { readonly type: 'blast'; readonly x: number; readonly y: number; readonly radius: number; readonly cause: BlastCause; readonly points: number }
+  /** 風船が割れた。 */
+  | { readonly type: 'pop'; readonly balloon: Balloon; readonly points: number }
+  /** つるしていた物がなくなって、風船が空へ飛んでいった。 */
+  | { readonly type: 'drift'; readonly balloon: Balloon }
   /** 太鼓に当たった。 */
   | { readonly type: 'drum'; readonly drum: Drum; readonly strength: number }
   /** もちうさが消えた。 */

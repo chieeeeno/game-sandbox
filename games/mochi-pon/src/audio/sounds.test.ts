@@ -13,12 +13,12 @@ function record(play: (s: Synth) => void): (Tone | Noise)[] {
 const ALL: readonly (readonly [string, (s: Synth) => void])[] = [
   ['引く', (s) => sounds.stretch(s, 1)],
   ['発射', (s) => sounds.launch(s, 1)],
-  ...(['split', 'dash', 'puff', 'stomp'] as const).map((a) => [`技 ${a}`, (s: Synth) => sounds.ability(s, a)] as const),
-  ...(['wood', 'ice', 'stone', 'snow', 'ground', 'tanuki', 'mochi', 'bell', 'firework'] satisfies Surface[]).map((m) => [`衝突 ${m}`, (s: Synth) => sounds.impact(s, m, 1)] as const),
-  ...(['wood', 'ice', 'stone', 'snow'] as const).flatMap((m) => [[`破壊 ${m}`, (s: Synth) => sounds.broken(s, m)], [`ひび ${m}`, (s: Synth) => sounds.crack(s, m)]] as const),
+  ...(['split', 'dash', 'puff', 'stomp', 'turn'] as const).map((a) => [`技 ${a}`, (s: Synth) => sounds.ability(s, a)] as const),
+  ...(['wood', 'ice', 'stone', 'snow', 'ground', 'tanuki', 'mochi', 'bell', 'firework', 'sand', 'melon'] satisfies Surface[]).map((m) => [`衝突 ${m}`, (s: Synth) => sounds.impact(s, m, 1)] as const),
+  ...(['wood', 'ice', 'stone', 'snow', 'sand', 'melon'] as const).flatMap((m) => [[`破壊 ${m}`, (s: Synth) => sounds.broken(s, m)], [`ひび ${m}`, (s: Synth) => sounds.crack(s, m)]] as const),
   ...(['firework', 'puff', 'stomp'] as const).map((c) => [`爆発 ${c}`, (s: Synth) => sounds.blast(s, c)] as const),
   ...[2, 3, 4, 9].map((n) => [`${n} れんさ`, (s: Synth) => sounds.chain(s, n)] as const),
-  ['とどめ', sounds.finish], ['太鼓', (s) => sounds.drum(s, 1)], ['ぽんっ', sounds.pon], ['導火線', sounds.fuse], ['消える', sounds.vanish], ['次', sounds.hop],
+  ['とどめ', sounds.finish], ['太鼓', (s) => sounds.drum(s, 1)], ['ぽんっ', sounds.pon], ['風船', sounds.pop], ['導火線', sounds.fuse], ['消える', sounds.vanish], ['次', sounds.hop],
   ['ボーナス', (s) => sounds.bonus(s, 4)], ['星', (s) => sounds.star(s, 2)], ['ボタン', sounds.press], ['だめ', sounds.denied], ['ぷにっ', sounds.squish],
 ];
 

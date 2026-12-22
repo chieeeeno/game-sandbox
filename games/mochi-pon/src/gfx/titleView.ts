@@ -12,10 +12,10 @@ import { MochiView, RESTING, TanukiView } from './characterViews';
 import type { TextureStore } from './textures';
 
 /** 並び順。 */
-const CAST: readonly MochiKind[] = ['yomogi', 'sakura', 'shiro', 'yaki', 'anko'];
+export const CAST: readonly MochiKind[] = ['yomogi', 'sakura', 'shiro', 'kurumi', 'yaki', 'anko'];
 
 /** 並ぶ位置（メートル）。横に持ったスマホでは、まんなかのボタンをよけて左右に分かれる。 */
-const LINEUP = { together: [-2.7, -1.35, 0, 1.35, 2.7], apart: [-5.3, -3.95, -2.65, 2.8, 4.3] } as const;
+const LINEUP = { together: [-3.05, -1.85, -0.62, 0.6, 1.8, 3.02], apart: [-5.5, -4.25, -3.05, 3, 4.25, 5.6] } as const;
 
 /** これより低い画面では、ボタンの下に並ぶ場所がない。 */
 const SHORT_SCREEN = 480;
@@ -61,7 +61,7 @@ export class TitleView {
   update(viewport: Viewport, dt: number): void {
     this.time += dt;
     const portrait = isPortrait(viewport);
-    const scale = portrait ? viewport.width / 7.4 : Math.min(viewport.width / 13, viewport.height / 7.6);
+    const scale = portrait ? viewport.width / 7.7 : Math.min(viewport.width / 13, viewport.height / 7.6);
     const groundY = viewport.height * (this.dancers.length > 0 ? (portrait ? 0.86 : 0.84) : 0.93);
     // 景色だけのときは、ゆっくり横へ流す
     const drift = this.dancers.length > 0 ? 0 : Math.sin(this.time * 0.05) * 3;
@@ -79,7 +79,7 @@ export class TitleView {
       // ときどき地面の下から顔を出す
       const cycle = (this.time % 7) / 7;
       const up = Math.max(0, Math.sin(Math.min(1, Math.max(0, (cycle - 0.45) * 2.6)) * Math.PI));
-      this.peeker.root.position.set(portrait ? -2 : viewport.height < SHORT_SCREEN ? 6 : 4.6, TANUKI.mame.radius * (1.7 - up * 2.3));
+      this.peeker.root.position.set(portrait ? -2 : viewport.height < SHORT_SCREEN ? 7.1 : 4.8, TANUKI.mame.radius * (1.7 - up * 2.3));
       this.peeker.update(dt, 0, 1, false);
     }
   }

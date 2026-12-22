@@ -5,16 +5,19 @@ import type { Vec } from '../core/math';
 import type { Block, Mochi } from '../game/entities';
 import type { GameEvent } from '../game/events';
 import type { MaterialId } from '../game/materials';
+import { BALLOON_COLORS } from '../art/props';
 import { INK } from '../art/svg';
 import type { Particles } from './particles';
 import type { Popups } from './popups';
 
 /** 壊れたときに飛び散る物。 */
-const DEBRIS: Readonly<Record<MaterialId, { readonly kind: ParticleKind; readonly count: number; readonly size: number }>> = {
+const DEBRIS: Readonly<Record<MaterialId, { readonly kind: ParticleKind; readonly count: number; readonly size: number; readonly tint?: number }>> = {
   wood: { kind: 'splinter', count: 9, size: 0.42 },
   ice: { kind: 'shard', count: 11, size: 0.36 },
   stone: { kind: 'chip', count: 9, size: 0.38 },
   snow: { kind: 'flake', count: 22, size: 0.34 },
+  sand: { kind: 'flake', count: 20, size: 0.2, tint: 0xf0c983 },
+  melon: { kind: 'wedge', count: 13, size: 0.5 },
 };
 
 /** 花火の色。 */
@@ -54,8 +57,12 @@ export class StageEffects {
         break;
       case 'broken':
         this.debris(event.block, DEBRIS[event.block.material].count);
-        this.dust(event.block.pose, 4, 0.55);
-        this.points(event.block.pose, event.points, false);
+        this.dust(event.block.pose, event.block.material === 'sand' ? 9 : 4, 0.55, event.block.material === 'sand' ? 0xffe3a8 : undefined);
+        if (event.block.material === 'melon') this.smash(event.block.pose);
+        else this.points(event.block.pose, event.points, false);
+        break;
+      case 'pop':
+        this.popBalloon(event.balloon.pose, event.balloon.hue);
         break;
       case 'hurt':
         this.burst('star', event.tanuki.pose, 3, 0.3, 4);
@@ -95,6 +102,10 @@ export class StageEffects {
       if (Math.random() < 0.5) this.particles.emit({ kind: 'sprig', x: mochi.pose.x, y: mochi.pose.y, vx: random(-2, 1), vy: random(-1, 2), gravity: 4, life: 0.8, size: [0.3, 0.2], angle: random(0, 6), spin: random(-6, 6) });
     } else if (mochi.type === 'anko' && mochi.sinceAbility !== null && !mochi.stomped) {
       this.particles.emit({ kind: 'streak', x: mochi.pose.x + random(-0.55, 0.55), y: mochi.pose.y + 0.8, life: 0.2, size: [1.7, 0.5], angle: Math.PI / 2, alpha: 0.7 });
+    } else if (mochi.type === 'kurumi' && mochi.sinceAbility !== null && mochi.sinceHit === null) {
+      // 戻ってくる間は、くるりと輪の跡を引く
+      this.particles.emit({ kind: 'streak', x: mochi.pose.x, y: mochi.pose.y, life: 0.34, size: [1.3, 0.3], angle: -Math.atan2(v.y, v.x), alpha: 0.8, tint: 0xffe3b0 });
+      if (Math.random() < 0.4) this.particles.emit({ kind: 'star', x: mochi.pose.x + random(-0.3, 0.3), y: mochi.pose.y + random(-0.3, 0.3), vy: random(-0.5, 0.8), gravity: 3, life: 0.6, size: [0.26, 0.1], angle: random(0, 6), spin: random(-6, 6) });
     } else if (mochi.sinceHit === null) {
       this.wake(mochi, v);
     }
@@ -124,6 +135,10 @@ export class StageEffects {
         // あずきの粒
         if (Math.random() < 0.16) this.particles.emit({ kind: 'flake', ...drift, gravity: 7, life: 0.6, size: [0.13, 0.1], tint: 0x8a5161 });
         break;
+      case 'kurumi':
+        // くるみのかけら
+        if (Math.random() < 0.18) this.particles.emit({ kind: 'chip', ...drift, gravity: 6, life: 0.6, size: [0.17, 0.12], angle: random(0, 6), spin: random(-7, 7), tint: 0xf0c98c });
+        break;
     }
   }
 
@@ -136,6 +151,24 @@ export class StageEffects {
         ...(i % 5 === 0 ? {} : { tint: FIREWORK_COLORS[i % FIREWORK_COLORS.length]! }),
       });
     }
+  }
+
+  /** 風船が、ぱんっと割れる。 */
+  private popBalloon(at: Vec, hue: number): void {
+    const tint = BALLOON_COLORS[hue % BALLOON_COLORS.length]!.number;
+    this.ring(at, 1.9, tint);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + random(-0.2, 0.2);
+      this.particles.emit({ kind: 'confetti', x: at.x + Math.cos(a) * 0.35, y: at.y + Math.sin(a) * 0.35, vx: Math.cos(a) * random(4, 7), vy: Math.sin(a) * random(4, 7), gravity: 9, drag: 2.6, life: random(0.5, 0.9), size: [random(0.18, 0.3), 0.12], angle: a, spin: random(-9, 9), tint });
+    }
+    this.word('ぱんっ！', at, 24, '#ffffff', 0.7);
+  }
+
+  /** スイカが割れて、赤い実が飛び散る。 */
+  private smash(at: Vec): void {
+    this.ring(at, 2.4, 0xff8d8d);
+    this.burst('flake', at, 14, 0.2, 6.5, 0xff6f6f);
+    this.word('スイカわり！', { x: at.x, y: at.y + 0.9 }, 25, '#ff9c9c', 1.1);
   }
 
   /** 残ったもちうさのボーナス。 */
@@ -160,6 +193,10 @@ export class StageEffects {
         break;
       case 'anko':
         this.ring(at, 1.5, 0xe9c4d0);
+        break;
+      case 'kurumi':
+        this.ring(at, 1.7, 0xffe0a8);
+        this.word('くるっ！', { x: at.x, y: at.y + 0.9 }, 24, '#ffe0a8', 0.8);
         break;
       case 'shiro':
         break;
@@ -211,9 +248,9 @@ export class StageEffects {
     }
   }
 
-  private dust(at: Vec, count: number, size: number): void {
+  private dust(at: Vec, count: number, size: number, tint = 0xfff6e8): void {
     for (let i = 0; i < count; i++) {
-      this.particles.emit({ kind: 'smoke', x: at.x + random(-0.2, 0.2), y: at.y + random(-0.1, 0.2), vx: random(-1.8, 1.8), vy: random(0.1, 1.5), drag: 2.4, life: random(0.35, 0.7), size: [size, size * 1.7], alpha: 0.55, tint: 0xfff6e8 });
+      this.particles.emit({ kind: 'smoke', x: at.x + random(-0.2, 0.2), y: at.y + random(-0.1, 0.2), vx: random(-1.8, 1.8), vy: random(0.1, 1.5), drag: 2.4, life: random(0.35, 0.7), size: [size, size * 1.7], alpha: 0.55, tint });
     }
   }
 
@@ -231,11 +268,11 @@ export class StageEffects {
 
   /** 積み木の形の範囲から、破片を散らす。 */
   private debris(block: Block, count: number): void {
-    const { kind, size } = DEBRIS[block.material];
+    const { kind, size, tint } = DEBRIS[block.material];
     const [w, h] = block.shape.form === 'ball' ? [block.shape.r * 1.6, block.shape.r * 1.6] : [block.shape.w, block.shape.h];
     for (let i = 0; i < count; i++) {
       const offset = rotate({ x: random(-w / 2, w / 2), y: random(-h / 2, h / 2) }, block.pose.angle);
-      this.particles.emit({ kind, x: block.pose.x + offset.x, y: block.pose.y + offset.y, vx: random(-2.6, 3.4), vy: random(0.5, 5.4), gravity: 11, drag: 0.4, life: random(0.6, 1.1), size: [size * random(0.7, 1.15), size * 0.5], angle: random(0, 6), spin: random(-9, 9) });
+      this.particles.emit({ kind, x: block.pose.x + offset.x, y: block.pose.y + offset.y, vx: random(-2.6, 3.4), vy: random(0.5, 5.4), gravity: 11, drag: 0.4, life: random(0.6, 1.1), size: [size * random(0.7, 1.15), size * 0.5], angle: random(0, 6), spin: random(-9, 9), ...(tint === undefined ? {} : { tint }) });
     }
   }
 

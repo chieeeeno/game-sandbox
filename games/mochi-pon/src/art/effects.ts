@@ -4,7 +4,7 @@ import type { Art } from './svg';
 
 /** 粒の種類。 */
 export type ParticleKind =
-  | 'puff' | 'smoke' | 'star' | 'spark' | 'leaf' | 'splinter' | 'shard' | 'chip' | 'petal' | 'sprig' | 'ring' | 'flake' | 'glow' | 'dot' | 'streak' | 'confetti' | 'heart';
+  | 'puff' | 'smoke' | 'star' | 'spark' | 'leaf' | 'splinter' | 'shard' | 'chip' | 'petal' | 'sprig' | 'ring' | 'flake' | 'glow' | 'dot' | 'streak' | 'confetti' | 'heart' | 'bubble' | 'wedge';
 
 const box = { x: -55, y: -55, w: 110, h: 110 };
 const plain = (body: string): Art => ({ body, box, unit: 100 });
@@ -48,6 +48,13 @@ export function particleArt(kind: ParticleKind): Art {
       return plain(`<circle r="42" fill="#fff" stroke="${INK}" stroke-width="12" stroke-opacity="0.55"/>`);
     case 'streak':
       return plain('<path d="M-52 0Q0 -9 52 0Q0 9 -52 0Z" fill="#fff"/>');
+    case 'bubble': {
+      const id = uid('v');
+      return plain(`<defs>${radial(id, [[0, '#fff', 0.05], [0.72, '#d8f4ff', 0.18], [1, '#fff', 0.75]])}</defs><circle r="46" fill="url(#${id})" stroke="#fff" stroke-width="4" stroke-opacity="0.8"/><path d="M-28 -14Q-24 -30 -8 -34" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><circle cx="20" cy="22" r="4" fill="#fff"/>`);
+    }
+    case 'wedge':
+      // スイカのかけら
+      return plain('<path d="M-42 -22L42 -30Q34 34 -6 40Q-34 24 -42 -22Z" fill="#ff6f6f" stroke="#2c5f35" stroke-width="7" stroke-linejoin="round"/><path d="M38 -14Q28 26 -4 34Q-26 20 -34 -4" fill="none" stroke="#c9f0a8" stroke-width="7" stroke-linecap="round"/><g fill="#43291f"><circle cx="-14" cy="-8" r="4"/><circle cx="8" cy="-10" r="4"/><circle cx="-2" cy="10" r="4"/></g>');
     case 'confetti':
       return plain('<rect x="-30" y="-17" width="60" height="34" rx="6" fill="#fff"/>');
     case 'heart':
@@ -56,4 +63,4 @@ export function particleArt(kind: ParticleKind): Art {
 }
 
 /** すべての種類。 */
-export const PARTICLE_KINDS: readonly ParticleKind[] = ['puff', 'smoke', 'star', 'spark', 'leaf', 'splinter', 'shard', 'chip', 'petal', 'sprig', 'ring', 'flake', 'glow', 'dot', 'streak', 'confetti', 'heart'];
+export const PARTICLE_KINDS: readonly ParticleKind[] = ['puff', 'smoke', 'star', 'spark', 'leaf', 'splinter', 'shard', 'chip', 'petal', 'sprig', 'ring', 'flake', 'glow', 'dot', 'streak', 'confetti', 'heart', 'bubble', 'wedge'];

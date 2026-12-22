@@ -4,8 +4,8 @@ import type { MaterialId } from '../materials';
 import type { MochiKind } from '../mochi';
 import type { TanukiKind } from '../tanuki';
 
-/** 世界の番号。1: 春の原っぱ、2: お月見の丘、3: 雪国の山。 */
-export type WorldId = 1 | 2 | 3;
+/** 世界の番号。1: 春の原っぱ、2: お月見の丘、3: 雪国の山、4: 夏祭りの浜。 */
+export type WorldId = 1 | 2 | 3 | 4;
 
 /** ステージの番号。'1-3' は 1 つめの世界の 3 番目。 */
 export type StageId = `${WorldId}-${1 | 2 | 3 | 4 | 5}`;
@@ -24,6 +24,8 @@ export type Piece =
   | { readonly type: 'firework'; readonly x: number; readonly y: number }
   /** お寺の鐘。beam 番目の積み木から、長さ rope のひもでぶら下がる。 */
   | { readonly type: 'bell'; readonly x: number; readonly y: number; readonly beam: number; readonly rope: number }
+  /** 風船。load 番目の物を、長さ rope のひもでつるす。knot は、つるす物の中心から見た結び目の位置。 */
+  | { readonly type: 'balloon'; readonly x: number; readonly y: number; readonly load: number; readonly rope: number; readonly knot: Readonly<Vec>; readonly hue: number }
   /** 太鼓。動かず、当たった物をはね返す。 */
   | { readonly type: 'drum'; readonly x: number; readonly y: number; readonly angle: number };
 

@@ -12,7 +12,7 @@ import { bakeMochi, bakeParticles, bakeStage, bakeTanuki, bakeWorld } from '../g
 import type { Renderer } from '../gfx/renderer';
 import type { TextureStore } from '../gfx/textures';
 import { TanukiView } from '../gfx/characterViews';
-import { TitleView } from '../gfx/titleView';
+import { CAST, TitleView } from '../gfx/titleView';
 import { FakeStore, stubCanvas } from '../testing/fakes';
 import { Haptics } from './haptics';
 import { Play } from './play';
@@ -227,9 +227,9 @@ describe('遊んでいるとき', () => {
 });
 
 describe('題名とステージ選択の背景', () => {
-  it.each<[WorldId, boolean]>([[1, true], [1, false], [2, false], [3, false]])('世界 %i（出演者 %s）が、用意した絵だけで描ける', (world, cast) => {
+  it.each<[WorldId, boolean]>([[1, true], [1, false], [2, false], [3, false], [4, false]])('世界 %i（出演者 %s）が、用意した絵だけで描ける', (world, cast) => {
     const store = new FakeStore() as unknown as TextureStore;
-    void Promise.all([bakeWorld(store, world), bakeParticles(store), ...(cast ? [...(['shiro', 'sakura', 'yomogi', 'yaki', 'anko'] as const).map((k) => bakeMochi(store, k)), bakeTanuki(store, 'mame')] : [])]);
+    void Promise.all([bakeWorld(store, world), bakeParticles(store), ...(cast ? [...CAST.map((k) => bakeMochi(store, k)), bakeTanuki(store, 'mame')] : [])]);
     const view = new TitleView(store, world, cast);
     for (let i = 0; i < 600; i++) view.update(i < 300 ? viewport : { width: 390, height: 750 }, STEP);
     view.destroy();

@@ -169,6 +169,79 @@ describe('鐘', () => {
   });
 });
 
+describe('風船', () => {
+  it('つるした物は、触れるまでその場に浮いている', () => {
+    const { world, run, events } = setup((b) => {
+      b.raft('wood', 10, 3, 3);
+      b.tanuki('mame', 10);
+      b.dangle('chibi', 14, 5);
+      b.hangBall('melon', 17, 4, 0.7);
+    });
+    const before = world.entities.map((e) => ({ ...e.pose }));
+    world.wakeAll();
+    run(6);
+    world.entities.forEach((e, i) => expect(Math.hypot(e.pose.x - before[i]!.x, e.pose.y - before[i]!.y), e.kind).toBeLessThan(0.05));
+    expect(events.filter((e) => e.type !== 'impact')).toEqual([]);
+  });
+
+  it('当たると割れて、つるしていたたぬきが落ちる。もちうさは勢いも技も失わない', () => {
+    const { world, run, types } = setup((b) => b.dangle('chibi', 9, 1));
+    const balloon = world.balloons[0]!;
+    const mochi = world.launch('yomogi', flat);
+    for (let i = 0; i < 120 && balloon.alive; i++) world.step();
+    expect(types()).toContain('pop');
+    expect(mochi.body.getLinearVelocity().x).toBeGreaterThan(15);
+    expect(world.useAbility(mochi)).toBe(true);
+    const tanuki = world.tanukis[0]!;
+    const { y } = tanuki.pose;
+    run(0.4);
+    expect(tanuki.pose.y).toBeLessThan(y - 0.3);
+  });
+
+  it('2 つの風船でつるした板は、片方が割れると傾き、両方割れると落ちる', () => {
+    const { world, run } = setup((b) => b.raft('wood', 10, 3, 5));
+    const [left, right] = world.balloons;
+    const board = world.blocks[0]!;
+    const fuse = (target: typeof left): void => {
+      const mochi = world.launch('shiro', flat);
+      mochi.body.setTransform({ x: target!.pose.x, y: target!.pose.y }, 0);
+      run(0.05);
+      world.dismiss(mochi);
+    };
+    fuse(left);
+    run(1.5);
+    expect(right!.alive).toBe(true);
+    expect(Math.abs(board.pose.angle)).toBeGreaterThan(0.5);
+    expect(board.pose.y).toBeGreaterThan(2);
+    fuse(right);
+    run(2);
+    expect(world.balloons).toHaveLength(0);
+    expect(board.pose.y).toBeLessThan(1);
+  });
+
+  it('つるしていたたぬきが先に倒れたら、風船は割れずに飛んでいく', () => {
+    const { world, run, types } = setup((b) => b.dangle('chibi', 9, 3.4));
+    const mochi = world.launch('shiro', flat);
+    mochi.body.setTransform({ x: 7, y: 3.4 }, 0);
+    run(1);
+    expect(types()).toContain('gone');
+    expect(types()).toContain('drift');
+    expect(types()).not.toContain('pop');
+    expect(world.balloons).toHaveLength(0);
+  });
+
+  it('花火の爆発でも割れる', () => {
+    const { world, run, types } = setup((b) => {
+      b.firework(9);
+      b.dangle('chibi', 9, 3);
+    });
+    world.launch('shiro', pullFrom(-0.24, 1));
+    run(2);
+    expect(types()).toContain('blast');
+    expect(world.balloons).toHaveLength(0);
+  });
+});
+
 describe('太鼓', () => {
   it('はね返っても「当たった」とは数えないので、そのあとも技を使える', () => {
     const { world, run, types } = setup((b) => b.drum(8, 2.2, Math.PI / 2));
@@ -243,6 +316,39 @@ describe('技', () => {
     run(2);
     expect(Math.abs(mochi.pose.x - x)).toBeLessThan(2);
     expect(events.filter((e) => e.type === 'blast')).toHaveLength(1);
+  });
+
+  it('クルミは輪を描いて下へ回りこみ、来た方へまっすぐ戻る', () => {
+    const { world, run } = setup(() => undefined);
+    const mochi = world.launch('kurumi', pullFrom(0.5, 1));
+    run(1);
+    const start = { ...mochi.pose };
+    expect(world.useAbility(mochi)).toBe(true);
+    let far = 0;
+    for (let i = 0; i < 60 && mochi.turning > 0; i++) {
+      world.step();
+      far = Math.max(far, mochi.pose.x);
+    }
+    const v = mochi.body.getLinearVelocity();
+    expect(far - start.x).toBeGreaterThan(ABILITY.turn.radius * 0.8);
+    expect(start.y - mochi.pose.y).toBeCloseTo(ABILITY.turn.radius * 2, 0);
+    expect(v.x).toBeCloseTo(-ABILITY.turn.speed, 0);
+    expect(Math.abs(v.y)).toBeLessThan(0.5);
+    run(0.4);
+    expect(mochi.pose.x).toBeLessThan(start.x - 4);
+  });
+
+  it('クルミは、壁の裏にいるたぬきを倒せる', () => {
+    const { world, run, types } = setup((b) => {
+      b.wall(9, 1, 3);
+      b.tanuki('mame', 10.4);
+      b.shelf(10, 3, 3.5);
+    });
+    const mochi = world.launch('kurumi', pullFrom(0.4, 1));
+    run(1.25);
+    world.useAbility(mochi);
+    run(2);
+    expect(types()).toContain('gone');
   });
 
   it('当たったあとは使えない（ヤキだけは使える）', () => {

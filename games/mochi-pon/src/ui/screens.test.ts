@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SaveStore } from '../core/storage';
-import { findStage, STAGES } from '../game/stages/index';
+import { findStage, STAGES, WORLDS } from '../game/stages/index';
 import { pauseDialog, resultDialog } from './dialogs';
 import { Hud } from './hud';
 import { bookScreen, mapScreen, soundButtons, titleScreen } from './screens';
 import type { ScreenActions } from './screens';
-import { ENDING, OPENING, storyOverlay } from './story';
+import { CHAPTERS, ENDING, OPENING, storyOverlay } from './story';
 
 const actions = {
   openTitle: vi.fn(), start: vi.fn(), openMap: vi.fn(), openBook: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(),
@@ -211,6 +211,11 @@ describe('お話', () => {
       press(story, i === pages.length - 1 ? 'しゅっぱつ！' : 'つぎへ');
     }
     expect(onEnd).toHaveBeenCalledOnce();
+  });
+
+  it('2 つめからの世界には、入るときのお話がある', () => {
+    for (const { id } of WORLDS.slice(1)) expect(CHAPTERS[id]?.().length, `世界 ${id}`).toBeGreaterThan(0);
+    expect(CHAPTERS[1]).toBeUndefined();
   });
 
   it('星を全部集めると、終わりの言葉が変わる', () => {

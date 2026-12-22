@@ -3,6 +3,7 @@ import type { StageDef, StageId, WorldId } from './types';
 import { WORLD_1 } from './world1';
 import { WORLD_2 } from './world2';
 import { WORLD_3 } from './world3';
+import { WORLD_4 } from './world4';
 
 /** 世界の紹介。 */
 export interface WorldInfo {
@@ -16,6 +17,7 @@ export const WORLDS: readonly WorldInfo[] = [
   { id: 1, name: 'はるの はらっぱ', stages: WORLD_1 },
   { id: 2, name: 'おつきみの おか', stages: WORLD_2 },
   { id: 3, name: 'ゆきぐにの やま', stages: WORLD_3 },
+  { id: 4, name: 'なつまつりの はま', stages: WORLD_4 },
 ];
 
 /** 遊ぶ順に並べた全ステージ。 */

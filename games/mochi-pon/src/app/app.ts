@@ -3,16 +3,16 @@ import { GameAudio } from '../audio/audio';
 import * as sounds from '../audio/sounds';
 import { browserStorage, SaveStore } from '../core/storage';
 import { clamp } from '../core/math';
-import { findStage, STAGES, worldOf } from '../game/stages/index';
+import { findStage, STAGES, worldOf, WORLDS } from '../game/stages/index';
 import type { StageId, WorldId } from '../game/stages/types';
 import { bakeMochi, bakeParticles, bakeStage, bakeTanuki, bakeWorld, isStale } from '../gfx/library';
 import type { Renderer } from '../gfx/renderer';
 import { TextureStore } from '../gfx/textures';
-import { TitleView } from '../gfx/titleView';
+import { CAST, TitleView } from '../gfx/titleView';
 import { h } from '../ui/dom';
 import { bookScreen, mapScreen, titleScreen } from '../ui/screens';
 import type { ScreenActions } from '../ui/screens';
-import { ENDING, OPENING, storyOverlay } from '../ui/story';
+import { CHAPTERS, ENDING, OPENING, storyOverlay } from '../ui/story';
 import { Haptics } from './haptics';
 import { Play } from './play';
 
@@ -29,13 +29,15 @@ export class App {
   private lastFrame = 0;
   /** 絵を用意している間に別の画面へ移ったら、古い方を捨てるための番号。 */
   private ticket = 0;
+  /** もうお話を見せた世界。やりなおすたびに同じ話をしないようにする。 */
+  private readonly told = new Set<WorldId>();
 
   private readonly actions: ScreenActions = {
     openTitle: () => void this.openTitle(),
     start: () => this.start(),
     openMap: (world) => void this.openMap(world ?? worldOf(this.save.nextToPlay)),
     openBook: () => this.ui.replaceChildren(bookScreen(this.save, this.actions)),
-    play: (id) => void this.startStage(id),
+    play: (id) => this.begin(id),
     toggle: (key) => {
       const on = this.save.toggle(key);
       this.audio.refresh();
@@ -75,6 +77,19 @@ export class App {
       this.save.markStorySeen();
       this.actions.play('1-1');
     }));
+  }
+
+  /** ステージを始める。新しい世界に初めて入るときは、その前にお話を見せる。 */
+  private begin(id: StageId): void {
+    const world = worldOf(id);
+    const chapter = CHAPTERS[world];
+    const isEntrance = WORLDS[world - 1]?.stages[0]?.id === id;
+    if (!chapter || !isEntrance || this.save.data.best[id] || this.told.has(world)) {
+      void this.startStage(id);
+      return;
+    }
+    this.told.add(world);
+    this.ui.append(storyOverlay(chapter(), 'しゅっぱつ！', this.actions.click, () => void this.startStage(id)));
   }
 
   /** 最後のステージをクリアしたあとのお話。 */
@@ -118,7 +133,7 @@ export class App {
     }
     const ready = await this.prepare(() => Promise.all([
       bakeWorld(this.store, world), bakeParticles(this.store),
-      ...(cast ? [...(['shiro', 'sakura', 'yomogi', 'yaki', 'anko'] as const).map((kind) => bakeMochi(this.store, kind)), bakeTanuki(this.store, 'mame')] : []),
+      ...(cast ? [...CAST.map((kind) => bakeMochi(this.store, kind)), bakeTanuki(this.store, 'mame')] : []),
     ]));
     if (!ready) return false;
     this.closeScene();

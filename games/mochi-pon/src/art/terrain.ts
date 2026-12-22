@@ -26,6 +26,7 @@ const SOILS: Readonly<Record<WorldId, Soil>> = {
   1: { cap: '#93d160', capLight: '#c0ec8b', capInk: '#5c9a3c', soil: '#d8a877', soilDark: '#b98355', pebble: '#c4925f', rock: ['#c9c3bd', '#bcb5b0', '#d6d0c8'], rockInk: '#7f756f' },
   2: { cap: '#5aa583', capLight: '#8ad0a5', capInk: '#2f6656', soil: '#6d6394', soilDark: '#4c4475', pebble: '#584f82', rock: ['#8d8db3', '#7f7fa6', '#9c9cc0'], rockInk: '#4a4a75' },
   3: { cap: '#fbfeff', capLight: '#ffffff', capInk: '#9fc3de', soil: '#a7bdd6', soilDark: '#839cbd', pebble: '#92abc9', rock: ['#b7c3d6', '#a8b5cb', '#c6d1e0'], rockInk: '#6f82a0' },
+  4: { cap: '#ffe3a0', capLight: '#fff5cf', capInk: '#c99a52', soil: '#efc684', soilDark: '#cc9b5c', pebble: '#dcae6d', rock: ['#f3dcc2', '#e8ccae', '#fae9d6'], rockInk: '#a9835f' },
 };
 
 /** 地面の絵 1 枚の横幅（メートル）。左右がぴったりつながる。 */
@@ -88,7 +89,7 @@ export function deepGroundArt(world: WorldId): Art {
 /** 積み木の手前に重ねる、草や花や雪のかたまり。 */
 export function groundDecorArt(world: WorldId, variant: number): Art {
   const box = { x: -60, y: -110, w: 120, h: 120 };
-  const body = { 1: springDecor, 2: autumnDecor, 3: winterDecor }[world](variant);
+  const body = { 1: springDecor, 2: autumnDecor, 3: winterDecor, 4: summerDecor }[world](variant);
   return { body, box, unit: UNIT };
 }
 
@@ -124,6 +125,14 @@ function winterDecor(variant: number): string {
   const mound = (x: number, w: number, h: number): string => `<path d="M${x - w / 2} 6Q${x - w * 0.4} ${-h} ${x} ${-h}T${x + w / 2} 6Z" fill="#fff" stroke="#9fc3de" stroke-width="4"/><path d="M${x - w * 0.2} ${-h * 0.62}q${w * 0.14} ${-h * 0.2} ${w * 0.28} ${-h * 0.05}" stroke="#d5e9f7" stroke-width="5" fill="none" stroke-linecap="round"/>`;
   const sprig = `<path d="M0 0V-46" stroke="#8a6a55" stroke-width="5"/><g fill="#6fa98d" stroke="#3f7a68" stroke-width="3"><path d="M0 -78L20 -44H-20Z"/><path d="M0 -58L26 -18H-26Z"/></g><path d="M0 -78L10 -61Q0 -55 -10 -61Z" fill="#fff"/><path d="M-19 -29q8 7 15 0q6 7 13 0q4 5 9 1L26 -18H-26Z" fill="#fff"/>`;
   return [mound(0, 74, 20), sprig + mound(14, 50, 14), mound(-18, 50, 16) + mound(20, 64, 24), mound(0, 60, 16) + '<g fill="#e8505b" stroke="#a33a48" stroke-width="2.5"><circle cx="-10" cy="-18" r="6"/><circle cx="3" cy="-23" r="6"/></g><path d="M8 -22q14 -14 24 -4q-8 12 -24 4z" fill="#6fa98d" stroke="#3f7a68" stroke-width="3"/>'][variant % 4]!;
+}
+
+function summerDecor(variant: number): string {
+  const grass = blades('#8fce7c', '#4f9a5c', [16, 26, 20]);
+  const shell = (x: number, color: string, ink: string): string => `<g transform="translate(${x} -10)" stroke="${ink}" stroke-width="2.500" stroke-linejoin="round"><path d="M-16 6C-20 -14 -8 -22 0 -22C8 -22 20 -14 16 6Q0 14 -16 6Z" fill="${color}"/><path d="M0 8V-20M-8 7L-11 -14M8 7L11 -14" fill="none"/></g>`;
+  const star = `<path d="M-20 -14L-13 -5L-22 3L-11 2L-6 11L-2 1L9 2L2 -6L5 -16L-5 -11Z" transform="translate(6 -4) scale(1.250)" fill="#ff9f6e" stroke="#c76a3f" stroke-width="2.500" stroke-linejoin="round"/>`;
+  const crab = '<g stroke="#a83a35" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><path d="M-17 -4l-9 6M-17 -8l-11 0M17 -4l9 6M17 -8l11 0" fill="none"/><path d="M-15 -16q-13 -4 -10 -15q6 3 7 -1q6 9 6 13zM15 -16q13 -4 10 -15q-6 3 -7 -1q-6 9 -6 13z" fill="#ff7a6b"/><ellipse cy="-9" rx="18" ry="12" fill="#ff7a6b"/><path d="M-6 -20v-6M6 -20v-6" fill="none"/></g><g fill="#43291f"><circle cx="-6" cy="-27" r="3.200"/><circle cx="6" cy="-27" r="3.200"/></g><path d="M-5 -7q5 4 10 0" fill="none" stroke="#7d2622" stroke-width="2.500" stroke-linecap="round"/>';
+  return [`${grass}${shell(28, '#fff1dc', '#c79f70')}`, shell(0, '#ffd0d9', '#c97f92'), star, crab][variant % 4]!;
 }
 
 /** 動かない足場。原点は、囲む四角形の中心。 */

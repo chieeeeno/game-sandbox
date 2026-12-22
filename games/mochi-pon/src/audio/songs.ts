@@ -26,7 +26,7 @@ export interface Song {
 }
 
 /** 曲の名前。 */
-export type SongId = 'title' | 'spring' | 'moon' | 'snow' | 'clear' | 'fail';
+export type SongId = 'title' | 'spring' | 'moon' | 'snow' | 'summer' | 'clear' | 'fail';
 
 function song(tempo: number, loop: boolean, drums: string, voices: readonly (readonly [Instrument, number, string])[]): Song {
   const parsed = voices.map(([instrument, gain, text]) => ({ instrument, gain, ...parseVoice(text, 8) }));
@@ -108,6 +108,29 @@ export const SONGS: Readonly<Record<SongId, Song>> = {
       g2 - . g2 d3 - . . | c3 - . c3 d3 - . . | e2 - . e2 c3 - . . | g2 - . g2 d3 - . . |
       c3 - . c3 g2 - . . | g2 - . g2 d3 - . . | c3 - . c3 g2 - . . | d3 - . d3 a2 - . . |
       g2 - . g2 d3 - . . | c3 - . c3 g2 - . . | c3 - . c3 d3 - . . | g2 - . g2 g2 - . .`],
+  ]),
+  // 夏祭りの浜。三線がはねる、沖縄の音階（ド・ミ・ファ・ソ・シ）の曲
+  summer: song(132, true, 'k . w k k . w s', [
+    ['koto', 0.46, `
+      c5 - e5 f5 g5 - g5 f5 | e5 f5 e5 c5 b4 - c5 . | e5 - f5 g5 b5 - c6 b5 | g5 - - - . . g5 . |
+      c6 - b5 g5 f5 - g5 f5 | e5 - f5 e5 c5 - b4 . | c5 - e5 f5 g5 f5 e5 c5 | c5 - - - . . . . |
+      f5 - f5 g5 f5 e5 c5 - | e5 f5 g5 f5 e5 - c5 . | b4 - c5 e5 f5 - e5 f5 | g5 - - - . . b5 . |
+      c6 - b5 g5 b5 - g5 f5 | e5 - f5 g5 f5 e5 c5 b4 | c5 - e5 f5 g5 f5 e5 b4 | c5 - - - c5 . c5 .`],
+    ['marimba', 0.3, `
+      c4 . g4 e4 . g4 c4 . | c4 . g4 e4 . g4 b3 . | c4 . g4 e4 . g4 c4 . | e4 . b4 g4 . b4 e4 . |
+      f4 . c5 a4 . c5 f4 . | c4 . g4 e4 . g4 c4 . | f4 . c5 g4 . b4 g4 . | c4 . g4 e4 . g4 c4 . |
+      f4 . c5 a4 . c5 f4 . | c4 . g4 e4 . g4 c4 . | g4 . d5 b4 . d5 g4 . | e4 . b4 g4 . b4 e4 . |
+      f4 . c5 a4 . c5 f4 . | c4 . g4 e4 . g4 c4 . | f4 . c5 g4 . b4 g4 . | c4 . g4 e4 . g4 c4 .`],
+    ['flute', 0.14, `
+      . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . g5 b5 c6 - |
+      . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . e5 f5 g5 - |
+      a5 - - - g5 - - - | g5 - - - e5 - - - | f5 - - - g5 - - - | b5 - - - g5 - - - |
+      a5 - - - c6 - - - | g5 - - - e5 - - - | f5 - - - g5 - - - | e5 - - - . . . .`],
+    ['bass', 0.5, `
+      c3 - . c3 g2 - . g2 | c3 - . c3 g2 - . g2 | c3 - . c3 g2 - . g2 | e3 - . e3 b2 - . b2 |
+      f2 - . f2 c3 - . c3 | c3 - . c3 g2 - . g2 | f2 - . f2 g2 - . g2 | c3 - . c3 g2 - . g2 |
+      f2 - . f2 c3 - . c3 | c3 - . c3 g2 - . g2 | g2 - . g2 d3 - . d3 | e3 - . e3 b2 - . b2 |
+      f2 - . f2 c3 - . c3 | c3 - . c3 g2 - . g2 | f2 - . f2 g2 - . g2 | c3 - . g2 c3 . c3 .`],
   ]),
   clear: song(150, false, '. . . . . . . .', [
     ['marimba', 0.6, 'g4 c5 e5 g5 e5 g5 c6 - | a5 - c6 - d6 - c6 - | c6 - - - - - - .'],

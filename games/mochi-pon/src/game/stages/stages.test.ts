@@ -5,7 +5,7 @@ import { replay } from '../replay';
 import type { Shot } from '../replay';
 import { TANUKI } from '../tanuki';
 import { GameWorld } from '../world';
-import { BELL, DRUM, FIREWORK_RADIUS, SITTING_FLAT } from './builder';
+import { BALLOON_RADIUS, BELL, DRUM, FIREWORK_RADIUS, SITTING_FLAT } from './builder';
 import { findStage, nextStage, STAGES, worldOf, WORLDS } from './index';
 import solutions from './solutions.json';
 import type { Piece, StageDef } from './types';
@@ -28,21 +28,24 @@ function extent(piece: Piece): { left: number; right: number; bottom: number; to
       return around(FIREWORK_RADIUS * 2, FIREWORK_RADIUS * SITTING_FLAT, FIREWORK_RADIUS);
     case 'bell':
       return around(BELL.w, BELL.h / 2);
+    case 'balloon':
+      return around(BALLOON_RADIUS * 2, BALLOON_RADIUS);
     case 'drum':
       return around(DRUM.h, DRUM.w / 2);
   }
 }
 
 describe('ステージの一覧', () => {
-  it('3 つの世界に 5 つずつあり、番号が順に並んでいる', () => {
-    expect(WORLDS.map((w) => w.stages.length)).toEqual([5, 5, 5]);
-    expect(STAGES.map((s) => s.id)).toEqual([1, 2, 3].flatMap((w) => [1, 2, 3, 4, 5].map((n) => `${w}-${n}`)));
+  it('4 つの世界に 5 つずつあり、番号が順に並んでいる', () => {
+    expect(WORLDS.map((w) => w.stages.length)).toEqual([5, 5, 5, 5]);
+    expect(STAGES.map((s) => s.id)).toEqual([1, 2, 3, 4].flatMap((w) => [1, 2, 3, 4, 5].map((n) => `${w}-${n}`)));
     expect(new Set(STAGES.map((s) => s.name)).size).toBe(STAGES.length);
   });
 
   it('次のステージへ進め、最後のステージの次はない', () => {
     expect(nextStage('1-5')?.id).toBe('2-1');
-    expect(nextStage('3-5')).toBeNull();
+    expect(nextStage('3-5')?.id).toBe('4-1');
+    expect(nextStage('4-5')).toBeNull();
     expect(worldOf('2-3')).toBe(2);
     expect(findStage('3-1').name).toBe('こおりの おうち');
   });

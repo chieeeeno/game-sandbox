@@ -27,6 +27,7 @@ const WIDTH = 8;
 
 const BROWN: Fur = { light: '#dcac7c', base: '#c08a5a', shade: '#94603d', dark: '#76503a', cream: '#fbecd3' };
 const BABY: Fur = { light: '#efc79a', base: '#dba878', shade: '#b57f55', dark: '#93674a', cream: '#fff4e0' };
+const ROSE: Fur = { light: '#edbd97', base: '#cf9670', shade: '#a2684a', dark: '#7f5343', cream: '#fff1de' };
 const DEEP: Fur = { light: '#c4946b', base: '#a3714b', shade: '#784b31', dark: '#5d3c2c', cream: '#f8e6ca' };
 
 /** 頭が小さく、おなかがまるい体。 */
@@ -61,17 +62,18 @@ function smirk(y: number): string {
 }
 
 /** 顔の表情。どのたぬきにも共通の部分。 */
-function faceOf(fur: Fur, extra: { readonly idleArms?: string; readonly brows?: string } = {}): Record<TanukiFace, string> {
+function faceOf(fur: Fur, extra: { readonly idleArms?: string; readonly brows?: string; readonly mouth?: string } = {}): Record<TanukiFace, string> {
   const blush = cheeks(63, 10, '#ff7a72', 0.86);
   const nose = `<ellipse cy="-2" rx="11" ry="8" fill="${FACE_INK}"/><ellipse cx="-3.5" cy="-4.5" rx="3.6" ry="2.2" fill="#fff" opacity="0.85"/>`;
   const down = arm(-72, 50, 28, fur) + arm(72, 50, -28, fur);
   const drum = arm(-50, 54, 58, fur) + arm(50, 54, -58, fur);
   const up = arm(-80, 14, -30, fur) + arm(80, 14, 30, fur);
   const lids = extra.brows ?? '';
+  const calm = extra.mouth ?? smirk(14);
   const plaster = `<g transform="translate(44 -58) rotate(24)"><rect x="-19" y="-8" width="38" height="16" rx="7" fill="#ffd9a8" stroke="${LINE}" stroke-width="4"/><path d="M-5 -3v6M0 -3v6M5 -3v6" stroke="#d99a5e" stroke-width="2.5" stroke-linecap="round"/></g>`;
   return {
-    idle: `${blush}${nose}${roundEyes(-22, 14.5, 10, 0)}${lids}${smirk(14)}${extra.idleArms ?? down}`,
-    blink: `${blush}${nose}${lineEyes(36, -20, 'closed')}${lids}${smirk(14)}${extra.idleArms ?? down}`,
+    idle: `${blush}${nose}${roundEyes(-22, 14.5, 10, 0)}${lids}${calm}${extra.idleArms ?? down}`,
+    blink: `${blush}${nose}${lineEyes(36, -20, 'closed')}${lids}${calm}${extra.idleArms ?? down}`,
     scared: `${nose}${roundEyes(-24, 19, 5.5)}${mouth(16, 'wavy')}${up}${sweat(-84, -42)}${sweat(88, -52, 0.85)}`,
     hurt: `${blush}${nose}${lineEyes(36, -22, 'tight')}${mouth(16, 'wavy')}${plaster}${down}${sweat(-58, -6, 0.75)}`,
     laugh: `${blush}${nose}${lineEyes(36, -21, 'happy')}${mouth(16, 'cheer')}${drum}`,
@@ -132,7 +134,40 @@ function oyabun(): Design {
   return { fur: DEEP, behind: cape, wear: collar, hat: crown, faces: faceOf(DEEP, { brows: thick }) };
 }
 
-const DESIGNS: Readonly<Record<TanukiKind, () => Design>> = { chibi, mame, kasa, kabuto, oyabun };
+function ukiwa(): Design {
+  const id = uid('u');
+  // あひるの浮き輪。奥の半分は体の後ろに描く
+  const back = `<ellipse cy="46" rx="121" ry="34" fill="#f0b72f" stroke="${LINE}" stroke-width="${WIDTH}"/>`;
+  const front = `<defs>${linear(id, [[0, '#ffe680'], [1, '#f7bd35']])}</defs><path d="M-124 44C-126 82 -68 101 0 101C68 101 126 82 124 44C122 32 108 33 99 42C82 58 42 65 0 65C-42 65 -82 58 -99 42C-108 33 -122 32 -124 44Z" fill="url(#${id})" stroke="${LINE}" stroke-width="7" stroke-linejoin="round"/><path d="M-60 88Q-20 95 26 93" fill="none" stroke="#fff6c8" stroke-width="6" stroke-linecap="round" opacity="0.9"/>`;
+  const duck = `<g transform="translate(-101 24)"><path d="M-22 6C-46 4 -48 18 -34 22C-28 24 -20 22 -16 18Z" fill="#ff9a3d" stroke="${LINE}" stroke-width="5.5" stroke-linejoin="round"/><circle r="26" fill="#ffe373" stroke="${LINE}" stroke-width="7"/><path d="M2 -26q0 -12 10 -13M-3 -26q-6 -9 -1 -15" fill="none" stroke="${LINE}" stroke-width="5" stroke-linecap="round"/><ellipse cx="-9" cy="-4" rx="4.5" ry="6" fill="${LINE}"/><circle cx="-10.500" cy="-6.500" r="1.700" fill="#fff"/><ellipse cx="4" cy="8" rx="6.500" ry="4" fill="#ff9f7a" opacity="0.85"/></g>`;
+  // 水中めがねを、おでこに上げている
+  const lens = uid('g');
+  const goggles = `<defs>${linear(lens, [[0, '#d5f5ff'], [1, '#77c9ee']])}</defs><path d="M-92 -44Q-80 -66 -58 -70M92 -44Q80 -66 58 -70" fill="none" stroke="${LINE}" stroke-width="17" stroke-linecap="round"/><path d="M-92 -44Q-80 -66 -58 -70M92 -44Q80 -66 58 -70" fill="none" stroke="#3f5f8f" stroke-width="7" stroke-linecap="round"/><path d="M88 -30Q116 -34 113 -74V-140" fill="none" stroke="${LINE}" stroke-width="24" stroke-linecap="round"/><path d="M88 -30Q116 -34 113 -74V-140" fill="none" stroke="#ff7a6b" stroke-width="12" stroke-linecap="round"/><path d="M113 -130V-142" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
+<path d="M-58 -76Q0 -94 58 -76Q68 -58 54 -46Q34 -38 20 -47Q10 -56 0 -56Q-10 -56 -20 -47Q-34 -38 -54 -46Q-68 -58 -58 -76Z" fill="url(#${lens})" stroke="${LINE}" stroke-width="13" stroke-linejoin="round"/><path d="M-58 -76Q0 -94 58 -76Q68 -58 54 -46Q34 -38 20 -47Q10 -56 0 -56Q-10 -56 -20 -47Q-34 -38 -54 -46Q-68 -58 -58 -76Z" fill="none" stroke="#ff7a6b" stroke-width="5" stroke-linejoin="round"/><path d="M-44 -70l-8 12M-32 -73l-9 16" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`;
+  return { fur: BROWN, behind: back, wear: front + duck, hat: leaf(-14, -100, -14, 0.72) + goggles, faces: faceOf(BROWN, { idleArms: arm(-62, 34, 46, BROWN) + arm(62, 34, -46, BROWN) }) };
+}
+
+function okami(): Design {
+  // 朝顔の浴衣に、お団子のかんざし。きりっとした浜の女将さん
+  const asagao = (x: number, y: number, s: number, color: string): string => `<g transform="translate(${x} ${y}) scale(${s})"><circle r="13" fill="${color}"/><path d="M0 -13V13M-12.400 -4L12.400 4M-7.600 10.500L7.600 -10.500" stroke="#fff" stroke-width="3" opacity="0.85"/><circle r="4" fill="#fff"/></g>`;
+  const robe = 'M-94 12Q-112 44 -100 72Q-78 100 0 100Q78 100 100 72Q112 44 94 12Q54 34 0 36Q-54 34 -94 12Z';
+  const id = uid('y');
+  const yukata = `<defs><clipPath id="${id}"><path d="${robe}"/></clipPath></defs><path d="${robe}" fill="#3d4d92"/><g clip-path="url(#${id})">${asagao(-78, 44, 1, '#ff9fc0')}${asagao(-46, 90, 0.85, '#9fd6f5')}${asagao(76, 40, 0.95, '#9fd6f5')}${asagao(50, 92, 1, '#ff9fc0')}${asagao(-96, 78, 0.7, '#cdb6ff')}${asagao(98, 72, 0.75, '#cdb6ff')}<path d="M-120 58Q0 86 120 58V80Q0 110 -120 80Z" fill="#f0626b" stroke="${LINE}" stroke-width="6"/><path d="M-120 69Q0 97 120 69" fill="none" stroke="#ffe08a" stroke-width="6"/></g>
+<path d="M-56 24L8 70L18 58L-34 27Z" fill="#fffaf2" stroke="${LINE}" stroke-width="5" stroke-linejoin="round"/><path d="M56 24L-10 72L-22 60L34 27Z" fill="#fffaf2" stroke="${LINE}" stroke-width="5" stroke-linejoin="round"/><path d="${robe}" fill="none" stroke="${LINE}" stroke-width="7" stroke-linejoin="round"/><circle cy="84" r="9" fill="#ffe08a" stroke="${LINE}" stroke-width="5"/>`;
+  const hair = '#4b2b2b';
+  const bangs = `<path d="M-84 -40C-88 -92 -46 -108 0 -108C46 -108 88 -92 84 -40C74 -58 56 -70 30 -74Q10 -62 -14 -76C-46 -74 -74 -60 -84 -40Z" fill="${hair}" stroke="${LINE}" stroke-width="7" stroke-linejoin="round"/><path d="M-60 -74Q-40 -92 -12 -96" fill="none" stroke="#8a5a55" stroke-width="6" stroke-linecap="round"/>`;
+  const bun = `<circle cy="-128" r="34" fill="${hair}" stroke="${LINE}" stroke-width="7"/><path d="M-20 -136Q-10 -152 8 -152M-22 -122Q0 -108 22 -124" fill="none" stroke="#8a5a55" stroke-width="5" stroke-linecap="round"/><path d="M-26 -104Q0 -92 26 -104" fill="none" stroke="#f0626b" stroke-width="10" stroke-linecap="round"/>`;
+  const ball = (x: number, y: number, color: string): string => `<circle cx="${x}" cy="${y}" r="12" fill="${color}" stroke="${LINE}" stroke-width="5"/><path d="M${x - 6} ${y - 4}q3 -4 6 -4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`;
+  const kanzashi = `<path d="M-52 -108L72 -158" stroke="${LINE}" stroke-width="9" stroke-linecap="round"/><path d="M-52 -108L72 -158" stroke="#ffd24a" stroke-width="4" stroke-linecap="round"/>${bun}${ball(46, -148, '#a5d977')}${ball(66, -156, '#fffaf0')}${ball(86, -164, '#ffa9bd')}`;
+  // まつげと、下がり気味のまゆ、口もとのほくろ
+  const lashes = `<path d="M50 -34l10 -7M53 -26l11 -3M-50 -34l-10 -7M-53 -26l-11 -3" stroke="${FACE_INK}" stroke-width="4.500" stroke-linecap="round"/><path d="M-50 -50Q-36 -58 -24 -50M50 -50Q36 -58 24 -50" fill="none" stroke="${FACE_INK}" stroke-width="6" stroke-linecap="round"/><circle cx="24" cy="22" r="2.800" fill="${FACE_INK}"/>`;
+  const lips = `<path d="M-12 13Q-5 7 0 11Q5 7 12 13Q6 24 0 24Q-6 24 -12 13Z" fill="#ee5570" stroke="${FACE_INK}" stroke-width="3.500" stroke-linejoin="round"/><path d="M-9 14Q0 17 9 14" fill="none" stroke="${FACE_INK}" stroke-width="2.500"/>`;
+  // 金魚のうちわ
+  const uchiwa = `<g transform="translate(108 4) rotate(14)"><path d="M0 30V78" stroke="${LINE}" stroke-width="13" stroke-linecap="round"/><path d="M0 30V78" stroke="#efc98d" stroke-width="6" stroke-linecap="round"/><ellipse rx="40" ry="36" fill="#fffaf2" stroke="${LINE}" stroke-width="6.500"/><path d="M0 34V6M-14 32L-6 6M14 32L6 6" stroke="#e8d3ae" stroke-width="3.500"/><g transform="translate(-3 -6)"><path d="M14 0Q28 -14 30 -2Q30 10 14 2Z" fill="#ff8d80"/><ellipse rx="17" ry="11" fill="#f0525f"/><circle cx="-8" cy="-2" r="2.600" fill="#fff"/><path d="M0 -10q6 -8 11 -2z" fill="#ff8d80"/></g></g>`;
+  return { fur: ROSE, wear: yukata, hat: bangs + kanzashi, faces: faceOf(ROSE, { brows: lashes, mouth: lips, idleArms: arm(-72, 50, 28, ROSE) + uchiwa + arm(80, 46, 22, ROSE) }) };
+}
+
+const DESIGNS: Readonly<Record<TanukiKind, () => Design>> = { chibi, mame, kasa, kabuto, oyabun, ukiwa, okami };
 
 /** 体。大きなおなかと、目のまわりの黒い模様。 */
 function bodyArt({ fur, behind = '', wear = '' }: Design): string {

@@ -1,5 +1,5 @@
 /** パチンコ・花火玉・鐘・太鼓の絵。 */
-import { BELL, DRUM, FIREWORK_RADIUS } from '../game/stages/builder';
+import { BALLOON_RADIUS, BELL, DRUM, FIREWORK_RADIUS } from '../game/stages/builder';
 import { centered, INK, linear, radial, uid } from './svg';
 import type { Art } from './svg';
 
@@ -17,6 +17,27 @@ export function fireworkArt(): Art {
 <path d="M0 -9l2.7 5.7 6.2.8-4.5 4.3 1.1 6.2L0 4l-5.5 3 1.1-6.2-4.5-4.3 6.2-.8z" fill="#fff8e1"/>
 <circle r="${r}" fill="url(#${id}s)"/><circle r="${r}" fill="none" stroke="${INK}" stroke-width="6"/>`;
   return { body, box: { x: -r - 8, y: -r - 30, w: r * 2 + 16, h: r * 2 + 38 }, unit: UNIT };
+}
+
+/** 風船の色。明るい所、地の色、暗い所。 */
+export const BALLOON_COLORS = [
+  { light: '#ffc3d0', base: '#ff7f9c', dark: '#dd5577', number: 0xff7f9c },
+  { light: '#fff0ae', base: '#ffce45', dark: '#e2a126', number: 0xffce45 },
+  { light: '#c4efff', base: '#66c9f2', dark: '#3a9dcc', number: 0x66c9f2 },
+  { light: '#dcf7bd', base: '#97d96a', dark: '#66ae40', number: 0x97d96a },
+] as const;
+
+/** お祭りの風船。水玉としま模様が入っている。 */
+export function balloonArt(hue: number): Art {
+  const { light, base, dark } = BALLOON_COLORS[hue % BALLOON_COLORS.length]!;
+  const r = BALLOON_RADIUS * UNIT;
+  const id = uid('w');
+  const shape = `M0 ${r - 6}C${-r * 0.5} ${r - 8} ${-r + 3} ${r * 0.34} ${-r + 3} ${-r * 0.12}C${-r + 3} ${-r * 0.66} ${-r * 0.56} ${-r + 3} 0 ${-r + 3}C${r * 0.56} ${-r + 3} ${r - 3} ${-r * 0.66} ${r - 3} ${-r * 0.12}C${r - 3} ${r * 0.34} ${r * 0.5} ${r - 8} 0 ${r - 6}Z`;
+  const body = `<defs>${radial(`${id}g`, [[0, light], [0.55, base], [1, dark]], 'cx="0.36" cy="0.28" r="0.85"')}<clipPath id="${id}c"><path d="${shape}"/></clipPath></defs>
+<path d="M-9 ${r + 5}L0 ${r - 9}L9 ${r + 5}Z" fill="${dark}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/><path d="${shape}" fill="url(#${id}g)"/>
+<g clip-path="url(#${id}c)" fill="none" stroke="#fff" stroke-linecap="round"><path d="M${-r} ${r * 0.1}Q0 ${r * 0.44} ${r} ${r * 0.1}" stroke-width="6" opacity="0.8"/><path d="M${-r} ${r * 0.36}Q0 ${r * 0.72} ${r} ${r * 0.36}" stroke-width="3.500" opacity="0.7"/></g><g fill="#fff" opacity="0.85"><circle cx="16" cy="-16" r="4.500"/><circle cx="33" cy="-4" r="3.500"/><circle cx="2" cy="-4" r="3.500"/></g>
+<path d="M${-r * 0.58} ${-r * 0.3}Q${-r * 0.5} ${-r * 0.62} ${-r * 0.2} ${-r * 0.74}" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity="0.9"/><path d="${shape}" fill="none" stroke="${INK}" stroke-width="6"/>`;
+  return { body, box: { x: -r - 4, y: -r - 4, w: r * 2 + 8, h: r * 2 + 16 }, unit: UNIT };
 }
 
 /** お寺の鐘。 */

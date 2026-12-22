@@ -68,6 +68,17 @@ export interface Bell extends Base {
   readonly rope: number;
 }
 
+/** 風船。物をひもでつるしている。何かが当たると割れて、つるしていた物が落ちる。 */
+export interface Balloon extends Base {
+  readonly kind: 'balloon';
+  /** つるしている物。 */
+  readonly load: Block | Tanuki;
+  /** つるしている物の、ひもの結び目。中心から見た位置。 */
+  readonly knot: Readonly<{ x: number; y: number }>;
+  /** 色の番号。 */
+  readonly hue: number;
+}
+
 /** 太鼓。 */
 export interface Drum extends Base {
   readonly kind: 'drum';
@@ -92,7 +103,9 @@ export interface Mochi extends Base {
   readonly hasAbility: boolean;
   /** 真下に落ちる技で、もう着地したか。 */
   stomped: boolean;
+  /** くるっと戻る技で、あと何ラジアン回るか。 */
+  turning: number;
 }
 
 /** 世界にいる物。 */
-export type Entity = Block | Tanuki | Firework | Bell | Drum | Mochi;
+export type Entity = Block | Tanuki | Firework | Bell | Balloon | Drum | Mochi;

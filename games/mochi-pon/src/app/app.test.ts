@@ -61,6 +61,22 @@ describe('App', () => {
     expect(ui.querySelector('.sign')?.textContent).toContain('おつきみの おか');
   });
 
+  it('新しい世界に入るときは、お話を 1 回だけ見せる', async () => {
+    saveCleared(5);
+    boot();
+    await app.openMap(2);
+    press('.spot.is-next');
+    expect(ui.querySelector('.story-text')?.textContent).toContain('おつきみの おか');
+    for (let i = 0; i < 2; i++) press('.story .pill');
+    await appears('.hud');
+    expect(app.current?.session.stage.id).toBe('2-1');
+    // やりなおしや、2 回目からは出さない
+    await app.openMap(2);
+    press('.spot.is-next');
+    await appears('.hud');
+    expect(has('.story')).toBe(false);
+  });
+
   it('絵を用意している間に別の画面へ移ったら、あとから古い画面に戻ったりしない', async () => {
     boot();
     await app.openTitle();

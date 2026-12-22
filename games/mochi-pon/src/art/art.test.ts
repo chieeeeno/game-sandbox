@@ -13,7 +13,8 @@ import { PARTICLE_KINDS, particleArt } from './effects';
 import { icon } from './icons';
 import { mochiRig } from './mochi';
 import { mochiPortrait, tanukiPortrait } from './portrait';
-import { bellArt, dangoPileArt, drumArt, fireworkArt, slingArt } from './props';
+import { EMOTE_KINDS, emoteArt } from './emotes';
+import { BALLOON_COLORS, balloonArt, bellArt, dangoPileArt, drumArt, fireworkArt, lastAimArt, slingArt } from './props';
 import { toDataUrl, toSvg } from './svg';
 import type { Art } from './svg';
 import { tanukiRig } from './tanuki';
@@ -73,13 +74,14 @@ describe('積み木と小道具', () => {
   });
 
   it('小道具と粒が描ける', () => {
-    for (const art of [fireworkArt(), bellArt(), drumArt(), slingArt('front'), slingArt('back'), dangoPileArt()]) expectDrawable(art, 'prop');
+    for (const art of [fireworkArt(), bellArt(), drumArt(), slingArt('front'), slingArt('back'), dangoPileArt(), lastAimArt(), ...BALLOON_COLORS.map((_, hue) => balloonArt(hue))]) expectDrawable(art, 'prop');
+    for (const kind of EMOTE_KINDS) expectDrawable(emoteArt(kind), kind);
     for (const kind of PARTICLE_KINDS) expectDrawable(particleArt(kind), kind);
   });
 });
 
 describe('景色', () => {
-  it.each([1, 2, 3] as const)('世界 %i の背景と地面が描ける', (world) => {
+  it.each([1, 2, 3, 4] as const)('世界 %i の背景と地面が描ける', (world) => {
     for (const depth of ['far', 'middle', 'near'] as const) expectDrawable(sceneryArt(world, depth), depth);
     for (const i of [0, 1, 2, 3]) expectDrawable(groundDecorArt(world, i), `decor${i}`);
     for (const art of [celestialArt(world), cloudArt(world, 1), groundArt(world), deepGroundArt(world)]) expectDrawable(art, 'scenery');

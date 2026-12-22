@@ -11,7 +11,11 @@ export type TanukiKind =
   /** かぶとをかぶった、かなりがんじょうなたぬき。 */
   | 'kabuto'
   /** 親分。 */
-  | 'oyabun';
+  | 'oyabun'
+  /** 浮き輪をつけた、よくはずむたぬき。 */
+  | 'ukiwa'
+  /** 親分のおかみさん。 */
+  | 'okami';
 
 /** まめだぬきの性質。 */
 export interface TanukiSpec {
@@ -25,6 +29,8 @@ export interface TanukiSpec {
   readonly armor: number;
   /** 倒したときの得点。 */
   readonly points: number;
+  /** はずみやすさ。省略すると、ほとんどはずまない。 */
+  readonly bounce?: number;
 }
 
 /** まめだぬきの一覧。 */
@@ -34,6 +40,8 @@ export const TANUKI: Readonly<Record<TanukiKind, TanukiSpec>> = {
   kasa: { name: 'かさぽん', radius: 0.62, hp: 6, armor: 1.4, points: 7000 },
   kabuto: { name: 'かぶとぽん', radius: 0.65, hp: 12, armor: 2.2, points: 9000 },
   oyabun: { name: 'おやぶん', radius: 1.05, hp: 30, armor: 3, points: 20000 },
+  ukiwa: { name: 'うきわぽん', radius: 0.64, hp: 7, armor: 2, points: 7000, bounce: 0.5 },
+  okami: { name: 'おかみさん', radius: 1.05, hp: 34, armor: 3, points: 25000 },
 };
 
 /** 1 平方メートルあたりの重さ。 */
