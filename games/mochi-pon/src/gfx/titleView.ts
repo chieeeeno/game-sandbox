@@ -14,10 +14,16 @@ import type { TextureStore } from './textures';
 /** 並び順。 */
 const CAST: readonly MochiKind[] = ['yomogi', 'sakura', 'shiro', 'yaki', 'anko'];
 
+/** 並ぶ位置（メートル）。横に持ったスマホでは、まんなかのボタンをよけて左右に分かれる。 */
+const LINEUP = { together: [-2.7, -1.35, 0, 1.35, 2.7], apart: [-5.3, -3.95, -2.65, 2.8, 4.3] } as const;
+
+/** これより低い画面では、ボタンの下に並ぶ場所がない。 */
+const SHORT_SCREEN = 480;
+
 interface Dancer {
   readonly view: MochiView;
   readonly kind: MochiKind;
-  readonly x: number;
+  x: number;
   time: number;
   landed: boolean;
 }
@@ -46,7 +52,7 @@ export class TitleView {
     this.dancers = withCast ? CAST.map((kind, i) => {
       const view = new MochiView(store, kind);
       this.world.addChild(view.root);
-      return { view, kind, x: (i - 2) * 1.35, time: -i * 0.22, landed: true };
+      return { view, kind, x: 0, time: -i * 0.22, landed: true };
     }) : [];
     this.root.addChild(this.backdrop.back, this.world, this.backdrop.front);
   }
@@ -64,12 +70,16 @@ export class TitleView {
     this.world.position.set(viewport.width / 2 - drift * scale, groundY);
     this.backdrop.update(view, view, viewport, dt);
 
-    for (const dancer of this.dancers) this.dance(dancer, dt);
+    const lineup = viewport.height < SHORT_SCREEN ? LINEUP.apart : LINEUP.together;
+    this.dancers.forEach((dancer, i) => {
+      dancer.x = lineup[i] ?? 0;
+      this.dance(dancer, dt);
+    });
     if (this.peeker) {
       // ときどき地面の下から顔を出す
       const cycle = (this.time % 7) / 7;
       const up = Math.max(0, Math.sin(Math.min(1, Math.max(0, (cycle - 0.45) * 2.6)) * Math.PI));
-      this.peeker.root.position.set(portrait ? -2 : 4.6, TANUKI.mame.radius * (1.7 - up * 2.3));
+      this.peeker.root.position.set(portrait ? -2 : viewport.height < SHORT_SCREEN ? 6 : 4.6, TANUKI.mame.radius * (1.7 - up * 2.3));
       this.peeker.update(dt, 0, 1, false);
     }
   }
