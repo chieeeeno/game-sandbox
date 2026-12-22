@@ -1,7 +1,7 @@
-/** 題名・ステージ選択・図鑑の画面。 */
+/** 題名・ステージ選択・図鑑の画面と、ほかの画面でも使う部品。 */
 import { icon } from '../art/icons';
 import type { IconName } from '../art/icons';
-import { mochiImage, tanukiImage } from '../art/portrait';
+import { tanukiImage } from '../art/portrait';
 import type { SaveStore, ToggleKey } from '../core/storage';
 import { MOCHI } from '../game/mochi';
 import type { MochiKind } from '../game/mochi';
@@ -11,6 +11,7 @@ import { TANUKI } from '../game/tanuki';
 import type { TanukiKind } from '../game/tanuki';
 import { h } from './dom';
 import { logoSvg } from './logo';
+import { lookOf } from './look';
 
 /** 画面から呼び出す操作。 */
 export interface ScreenActions {
@@ -19,6 +20,13 @@ export interface ScreenActions {
   readonly start: () => void;
   readonly openMap: (world?: WorldId) => void;
   readonly openBook: () => void;
+  /** もちうさを着せ替える画面。 */
+  readonly openDress: () => void;
+  /** 「きょうの おだい」の画面。 */
+  readonly openDaily: () => void;
+  readonly openSettings: () => void;
+  /** 「きょうの おだい」に挑戦する。 */
+  readonly playDaily: () => void;
   readonly play: (id: StageId) => void;
   readonly toggle: (key: ToggleKey) => boolean;
   /** 振動できる端末か。 */
@@ -59,22 +67,32 @@ export function soundButtons(save: SaveStore, actions: Pick<ScreenActions, 'togg
   return h('div', { class: 'sound-buttons' }, make('music', 'music', 'musicOff', 'おんがく'), make('sound', 'sound', 'soundOff', 'こうかおん'), actions.canVibrate && make('vibration', 'vibration', 'vibrationOff', 'しんどう'));
 }
 
-/** 題名の画面。 */
-export function titleScreen(save: SaveStore, actions: ScreenActions): HTMLElement {
+/** 絵と名前を縦に並べたボタン。badge があれば、右上に印をつける。 */
+function tile(name: IconName, text: string, color: string, badge: string | null, onClick: () => void): HTMLButtonElement {
+  const face = h('span', { class: `tile-face ${color}`, html: icon(name) });
+  const button = h('button', { class: 'tile', onClick }, face, h('span', { class: 'tile-name' }, text));
+  if (badge) button.append(h('i', { class: 'tile-badge' }, badge));
+  return button;
+}
+
+/** 題名の画面。dailyDone は、今日のおだいをもうクリアしたか。 */
+export function titleScreen(save: SaveStore, actions: ScreenActions, dailyDone = false): HTMLElement {
   const started = Object.keys(save.data.best).length > 0;
+  const go = (open: () => void) => (): void => { actions.click(); open(); };
   return h('section', { class: 'screen title-screen' },
     h('div', { class: 'title-logo', html: logoSvg() }),
     h('p', { class: 'title-tagline' }, 'とばせ！ もちうさ だいさくせん'),
-    h('div', { class: 'title-menu' },
-      textButton('play', started ? 'つづきから' : 'あそぶ', 'pink big', () => { actions.click(); actions.start(); })),
-    h('div', { class: 'corner top-right' },
-      iconButton('book', 'ずかん', 'green', () => { actions.click(); actions.openBook(); }),
-      soundButtons(save, actions)),
+    h('div', { class: 'title-menu' }, textButton('play', started ? 'つづきから' : 'あそぶ', 'pink big', go(actions.start))),
+    h('nav', { class: 'title-tiles' },
+      tile('calendar', 'きょうの おだい', 'yellow', dailyDone ? null : '！', go(actions.openDaily)),
+      tile('dress', 'おめかし', 'pink', save.newOutfits.length > 0 ? 'NEW' : null, go(actions.openDress)),
+      tile('book', 'ずかん', 'green', null, go(actions.openBook))),
+    h('div', { class: 'corner top-right' }, iconButton('gear', 'せってい', 'blue', go(actions.openSettings))),
     started && h('div', { class: 'corner top-left' }, starCounter(save)));
 }
 
 /** 集めた星の数。 */
-function starCounter(save: SaveStore): HTMLElement {
+export function starCounter(save: SaveStore): HTMLElement {
   const chip = h('div', { class: 'chip', html: icon('star') });
   chip.append(h('span', {}, `${save.totalStars}/${STAGES.length * 3}`));
   return chip;
@@ -113,7 +131,7 @@ export function mapScreen(save: SaveStore, world: WorldId, actions: ScreenAction
     if (isNext) button.append(h('img', { class: 'spot-guide' }));
     const guide = button.querySelector<HTMLImageElement>('.spot-guide');
     if (guide) {
-      guide.src = mochiImage(stage.mochi[0]!, 'happy');
+      guide.src = lookOf(save)(stage.mochi[0]!, 'happy');
       guide.alt = '';
     }
     return button;
@@ -149,7 +167,7 @@ export function mapScreen(save: SaveStore, world: WorldId, actions: ScreenAction
 
 /** 図鑑。まだ会っていないキャラクターは影だけにする。 */
 export function bookScreen(save: SaveStore, actions: ScreenActions): HTMLElement {
-  const visible = STAGES.filter((stage) => save.isUnlocked(stage.id));
+  const visible = STAGES.filter((stage) => save.isReached(stage.id));
   const metMochi = new Set(visible.flatMap((stage) => stage.mochi));
   const metTanuki = new Set(visible.flatMap((stage) => stage.layout.pieces.flatMap((p) => (p.type === 'tanuki' ? [p.kind] : []))));
   const card = (met: boolean, image: string, name: string, title: string, text: string): HTMLElement => {
@@ -171,7 +189,7 @@ export function bookScreen(save: SaveStore, actions: ScreenActions): HTMLElement
     h('header', { class: 'map-head' }, iconButton('back', 'もどる', 'pink', () => { actions.click(); actions.openTitle(); }), h('h1', { class: 'sign' }, 'なかま ずかん'), h('span', { class: 'spacer' })),
     h('div', { class: 'book-pages' },
       h('h2', {}, 'もちうさ'),
-      h('div', { class: 'cards' }, ...(Object.keys(MOCHI) as MochiKind[]).map((kind) => card(metMochi.has(kind), mochiImage(kind), MOCHI[kind].name, MOCHI[kind].title, MOCHI[kind].description))),
+      h('div', { class: 'cards' }, ...(Object.keys(MOCHI) as MochiKind[]).map((kind) => card(metMochi.has(kind), lookOf(save)(kind), MOCHI[kind].name, MOCHI[kind].title, MOCHI[kind].description))),
       h('h2', {}, 'まめだぬき'),
       h('div', { class: 'cards' }, ...(Object.keys(TANUKI) as TanukiKind[]).map((kind) => card(metTanuki.has(kind), tanukiImage(kind), TANUKI[kind].name, `${TANUKI[kind].points.toLocaleString('en-US')} てん`, notes[kind])))));
 }

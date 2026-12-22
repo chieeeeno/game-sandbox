@@ -14,7 +14,7 @@ import type { MochiKind } from './mochi';
 import { insetConvex, roofPoints, sittingCircle } from './shapes';
 import { hasPassedSling, launchVelocity, pullPower } from './sling';
 import { BALLOON_RADIUS, BELL, DRUM, FIREWORK_RADIUS, SITTING_FLAT, THICK } from './stages/builder';
-import type { Piece, StageLayout } from './stages/types';
+import type { Piece, StageLayout, StageRule } from './stages/types';
 import { TANUKI, TANUKI_DENSITY } from './tanuki';
 
 /** 多角形をおおう見えない皮の厚さ。 */
@@ -54,7 +54,7 @@ export class GameWorld {
   /** 始まってからの時間。 */
   time = 0;
 
-  private readonly physics = new World({ gravity: { x: 0, y: -GRAVITY } });
+  private readonly physics: World;
   private readonly hits: Hit[] = [];
   /** この 1 コマの間に、もちうさが何かを突き破って残す勢い。 */
   private readonly breakthroughs = new Map<Mochi, number>();
@@ -67,11 +67,14 @@ export class GameWorld {
   /**
    * @param layout ステージの配置
    * @param emit 起きたことの届け先
+   * @param rule いつもと違う決まり
    */
   constructor(
     layout: StageLayout,
     private readonly emit: (event: GameEvent) => void,
+    private readonly rule: StageRule = {},
   ) {
+    this.physics = new World({ gravity: { x: 0, y: -GRAVITY * (rule.gravity ?? 1) } });
     this.buildTerrain(layout);
     const byIndex = layout.pieces.map((piece) => (piece.type === 'bell' || piece.type === 'balloon' ? null : this.addPiece(piece)));
     // 鐘と風船は、ひもで結ぶ相手ができてから付ける
@@ -89,6 +92,11 @@ export class GameWorld {
     this.fallAsleep();
     this.physics.on('begin-contact', (contact) => this.onBeginContact(contact));
     this.physics.on('post-solve', (contact, impulse) => this.onPostSolve(contact, impulse));
+  }
+
+  /** もちうさの大きさの倍率。 */
+  private get size(): number {
+    return this.rule.size ?? 1;
   }
 
   /** 残っているたぬき。 */
@@ -134,7 +142,7 @@ export class GameWorld {
 
   /** もちうさをパチンコから飛ばす。 */
   launch(kind: MochiKind, pull: Vec): Mochi {
-    const mochi = this.addMochi(kind, MOCHI[kind].radius, { x: SLING.x + pull.x, y: SLING.y + pull.y }, launchVelocity(pull), true);
+    const mochi = this.addMochi(kind, MOCHI[kind].radius * this.size, { x: SLING.x + pull.x, y: SLING.y + pull.y }, launchVelocity(pull), true);
     mochi.released = hasPassedSling(mochi.pose, launchVelocity(pull));
     mochi.body.setGravityScale(mochi.released ? 1 : 0);
     this.emit({ type: 'launch', mochi, power: pullPower(pull) });
@@ -157,11 +165,12 @@ export class GameWorld {
     const speed = Math.hypot(v.x, v.y) || 1;
     if (ability === 'split') {
       this.remove(mochi);
+      const radius = ABILITY.split.radius * this.size;
       for (const side of [-1, 0, 1]) {
         const velocity = rotate(v, side * ABILITY.split.spread);
-        const offset = rotate({ x: 0, y: side * ABILITY.split.radius }, Math.atan2(v.y, v.x));
-        const at = { x: mochi.pose.x + offset.x, y: Math.max(ABILITY.split.radius, mochi.pose.y + offset.y) };
-        this.addMochi(mochi.type, ABILITY.split.radius, at, velocity, false).released = true;
+        const offset = rotate({ x: 0, y: side * radius }, Math.atan2(v.y, v.x));
+        const at = { x: mochi.pose.x + offset.x, y: Math.max(radius, mochi.pose.y + offset.y) };
+        this.addMochi(mochi.type, radius, at, velocity, false).released = true;
       }
     } else if (ability === 'dash') {
       const boost = ABILITY.dash.speed / speed;
@@ -315,7 +324,7 @@ export class GameWorld {
       angularDamping: 0.6,
     });
     // もちうさどうしは重なってもよい
-    body.createFixture({ shape: new Circle(radius), density, friction: 0.7, restitution, filterGroupIndex: -1 });
+    body.createFixture({ shape: new Circle(radius), density, friction: 0.7, restitution: this.rule.bounce ?? restitution, filterGroupIndex: -1 });
     return this.register<Mochi>({
       kind: 'mochi', type, radius, hasAbility,
       age: 0, released: false, sinceHit: null, still: 0, sinceAbility: null, stomped: false, turning: 0,

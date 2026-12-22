@@ -49,6 +49,16 @@ export interface StageLayout {
   readonly top: number;
 }
 
+/** いつもと違う決まり。「きょうの おだい」で使う。 */
+export interface StageRule {
+  /** 重力の倍率。 */
+  readonly gravity?: number;
+  /** もちうさの大きさの倍率。 */
+  readonly size?: number;
+  /** もちうさのはずみやすさ。 */
+  readonly bounce?: number;
+}
+
 /** ステージの内容。 */
 export interface StageDef {
   /** 番号。 */
@@ -61,6 +71,8 @@ export interface StageDef {
   readonly stars: readonly [number, number];
   /** 最初に出す手引き。 */
   readonly hint?: string;
+  /** いつもと違う決まり。 */
+  readonly rule?: StageRule;
   /** 配置。 */
   readonly layout: StageLayout;
 }

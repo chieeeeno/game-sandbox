@@ -137,7 +137,36 @@ describe('App', () => {
   it('設定を切り替えると保存される', async () => {
     boot();
     await app.openTitle();
-    press('.sound-buttons button');
+    press('[aria-label="せってい"]');
+    press('.setting');
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ music: false, sound: true });
+    press('.settings-panel .pill');
+    await vi.waitFor(() => expect(has('.settings-panel')).toBe(false));
+  });
+
+  it('おだいを選ぶと、今日のおだいが始まる。やりなおしても、おだいのまま', async () => {
+    saveCleared(3);
+    boot();
+    await app.openDaily();
+    expect(has('.daily-screen')).toBe(true);
+    press('.daily-card .pill');
+    await appears('.hud');
+    const first = app.current;
+    expect(first?.session.stage.name).toBe('きょうの おだい');
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR' }));
+    await vi.waitFor(() => expect(app.current).not.toBe(first));
+    expect(app.current?.session.stage.name).toBe('きょうの おだい');
+  });
+
+  it('おめかしを替えて題名に戻ると、並んでいるもちうさも着替えている', async () => {
+    saveCleared(5);
+    boot();
+    await app.openTitle();
+    expect(store.keys.has('outfit/santa/shiro')).toBe(false);
+    await app.openDress();
+    [...ui.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'サンタぼうし')!.click();
+    press('.map-head button');
+    await appears('.title-screen');
+    expect(store.keys.has('outfit/santa/shiro')).toBe(true);
   });
 });

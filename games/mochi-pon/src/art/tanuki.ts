@@ -34,7 +34,7 @@ const DEEP: Fur = { light: '#c4946b', base: '#a3714b', shade: '#784b31', dark: '
 const BODY = 'M0 -90C47 -90 81 -68 88 -32C92 -12 101 8 101 36C101 77 66 97 0 97C-66 97 -101 77 -101 36C-101 8 -92 -12 -88 -32C-81 -68 -47 -90 0 -90Z';
 
 /** 葉っぱ。化けるときに頭に乗せる。 */
-function leaf(x: number, y: number, angle: number, size: number): string {
+export function leaf(x: number, y: number, angle: number, size: number): string {
   const id = uid('l');
   return `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${size})"><defs>${linear(id, [[0, '#b2e67d'], [1, '#6dbb45']])}</defs><path d="M-44 6C-34 -34 20 -42 48 -12C26 22 -18 28 -44 6Z" fill="url(#${id})" stroke="#3f7030" stroke-width="7" stroke-linejoin="round"/><path d="M-58 14Q-20 2 24 -8M-22 4Q-14 -10 -10 -17M-4 0Q6 -10 10 -19M-12 6Q-2 12 6 14" fill="none" stroke="#3f7030" stroke-width="5" stroke-linecap="round"/></g>`;
 }

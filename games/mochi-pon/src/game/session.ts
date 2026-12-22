@@ -50,7 +50,7 @@ export class Session {
 
   constructor(readonly stage: StageDef) {
     this.waiting = [...stage.mochi];
-    this.world = new GameWorld(stage.layout, (event) => this.record(event));
+    this.world = new GameWorld(stage.layout, (event) => this.record(event), stage.rule);
   }
 
   /** 進み具合。 */

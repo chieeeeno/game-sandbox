@@ -6,7 +6,9 @@
  * 配置や強さを変えたら実行し、--write で攻略の記録を作り直す。星の基準（stars）は、
  * 慣れた人の得点の真ん中あたりを星 2 つ、上位 2 割を星 3 つの目安にしている。
  *
- * 使い方: pnpm solve [ステージ番号...] [--plays=回数] [--write]
+ * 「きょうの おだい」は、d1・d2 のように番号で選ぶ。--daily で、すべてのおだいを調べる。
+ *
+ * 使い方: pnpm solve [ステージ番号...] [--daily] [--plays=回数] [--write]
  */
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -17,6 +19,7 @@ import { fly, replay } from '../src/game/replay';
 import type { Shot } from '../src/game/replay';
 import { Session } from '../src/game/session';
 import { findStage, STAGES } from '../src/game/stages/index';
+import { CHALLENGES, challengeStage } from '../src/rewards/daily';
 import type { StageDef, StageId } from '../src/game/stages/types';
 import { createRandom, pick, range } from '../src/core/random';
 import type { Random } from '../src/core/random';
@@ -36,13 +39,13 @@ function gaussian(random: Random): number {
 }
 
 /** (x, y) に届く角度。低い弾道か高い弾道かを選べる。届かなければ 45 度。 */
-function angleTo(x: number, y: number, speed: number, high: boolean): number {
+function angleTo(x: number, y: number, speed: number, high: boolean, gravity: number): number {
   const dx = x - SLING.x;
   const dy = y - SLING.y;
   const v2 = speed * speed;
-  const root = v2 * v2 - GRAVITY * (GRAVITY * dx * dx + 2 * dy * v2);
+  const root = v2 * v2 - gravity * (gravity * dx * dx + 2 * dy * v2);
   if (root < 0) return Math.PI / 4;
-  return Math.atan2(v2 + (high ? 1 : -1) * Math.sqrt(root), GRAVITY * dx);
+  return Math.atan2(v2 + (high ? 1 : -1) * Math.sqrt(root), gravity * dx);
 }
 
 /** 人間らしい 1 回を考える。sloppiness は狙いの雑さ。 */
@@ -58,7 +61,7 @@ function think(session: Session, random: Random, sloppiness: number): Shot {
   const high = random() < 0.25;
   // クルミは、相手の上を余裕をもって通りすぎてから、回って戻る
   const above = ability === 'turn' && random() < 0.8 ? ABILITY.turn.radius * 2 + range(random, 0, 1.2) : 0;
-  const angle = angleTo(target.pose.x, target.pose.y + above + range(random, -0.3, 0.8), speed, high) + gaussian(random) * sloppiness;
+  const angle = angleTo(target.pose.x, target.pose.y + above + range(random, -0.3, 0.8), speed, high, GRAVITY * (session.stage.rule?.gravity ?? 1)) + gaussian(random) * sloppiness;
 
   const flightTime = (target.pose.x - SLING.x) / Math.max(1, Math.cos(angle) * speed);
   const timing = { none: null, split: range(random, 0.4, 0.8), dash: range(random, 0.25, 0.7), puff: random() < 0.5 ? null : range(random, 0.75, 1.2), stomp: range(random, 0.85, 1.05), turn: above > 0 ? range(random, 1.05, 1.6) : null }[ability];
@@ -117,9 +120,18 @@ function percentile(sorted: readonly number[], p: number): number {
   return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0;
 }
 
+/** 番号から、調べるステージかおだいを探す。 */
+function targetOf(id: string): StageDef {
+  if (!id.startsWith('d')) return findStage(id as StageId);
+  const challenge = CHALLENGES[Number(id.slice(1)) - 1];
+  if (!challenge) throw new Error(`おだい ${id} はありません`);
+  return challengeStage(challenge);
+}
+
 /** 1 ステージを調べて 1 行で出す。 */
-function report(stage: StageDef, plays: number): void {
-  const random = createRandom([...stage.id].reduce((seed, c) => seed * 31 + c.charCodeAt(0), 7));
+function report(id: string, plays: number): void {
+  const stage = targetOf(id);
+  const random = createRandom([...id].reduce((seed, c) => seed * 31 + c.charCodeAt(0), 7));
   // 初めて遊ぶ人は何となく狙って 3 度くらい外す。慣れた人は少し考えて、1.2 度くらい外す
   const beginner = Array.from({ length: plays }, () => playOnce(stage, random, 0.052, 1));
   const skilled = Array.from({ length: Math.ceil(plays / 3) }, () => playOnce(stage, random, 0.021, 4));
@@ -130,7 +142,7 @@ function report(stage: StageDef, plays: number): void {
   const gimmicks = [...new Set(wins.flatMap((p) => [...p.gimmicks]))].map((g) => `${g}${Math.round((wins.filter((p) => p.gimmicks.has(g)).length / wins.length) * 100)}%`);
   const verified = wins.map((p) => ({ ...p, shots: roundShots(p.shots) })).filter((p, i) => i < 40 && replay(stage, p.shots).result?.cleared);
   console.log(JSON.stringify({
-    id: stage.id, beginner: rate(beginner), skilled: rate(skilled),
+    id, beginner: rate(beginner), skilled: rate(skilled),
     p10: percentile(scores, 0.1), p50: percentile(scores, 0.5), p80: percentile(scores, 0.8), best: wins[0]?.score ?? 0, gimmicks,
     solutions: verified.slice(0, 3).map((p) => p.shots),
   }));
@@ -139,19 +151,21 @@ function report(stage: StageDef, plays: number): void {
 /** 入口。 */
 export async function main(args: string[]): Promise<void> {
   const plays = Number(args.find((a) => a.startsWith('--plays='))?.slice(8) ?? 120);
-  const ids = args.filter((a) => !a.startsWith('--')) as StageId[];
-  if (ids.length === 1) {
-    report(findStage(ids[0]!), plays);
+  const all = args.includes('--daily') ? CHALLENGES.map((_, i) => `d${i + 1}`) : STAGES.map((s) => s.id as string);
+  const chosen = args.filter((a) => !a.startsWith('--'));
+  const ids = chosen.length > 0 ? chosen : all;
+  if (args.includes('--single')) {
+    report(ids[0]!, plays);
     return;
   }
   // 1 ステージごとに別のプロセスで、使えるだけの CPU を使って調べる
-  const queue = ids.length > 0 ? ids : STAGES.map((s) => s.id);
+  const queue = [...ids];
   const results = new Map<string, string>();
   const work = async (): Promise<void> => {
     for (let id = queue.shift(); id; id = queue.shift()) {
       const current = id;
       await new Promise<void>((resolve) => {
-        const child = spawn(process.execPath, ['scripts/run.mjs', 'scripts/solve.ts', current, `--plays=${plays}`], { stdio: ['ignore', 'pipe', 'inherit'] });
+        const child = spawn(process.execPath, ['scripts/run.mjs', 'scripts/solve.ts', current, '--single', `--plays=${plays}`], { stdio: ['ignore', 'pipe', 'inherit'] });
         let output = '';
         child.stdout.on('data', (chunk) => (output += chunk));
         child.on('close', () => {
@@ -162,21 +176,25 @@ export async function main(args: string[]): Promise<void> {
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, availableParallelism() - 2) }, work));
-  const lines = STAGES.flatMap(({ id }) => results.get(id) ?? []);
+  const lines = ids.flatMap((id) => results.get(id) ?? []);
   for (const line of lines) console.log(line);
-  if (args.includes('--write')) writeSolutions(lines);
+  if (!args.includes('--write')) return;
+  writeSolutions(SOLUTIONS_FILE, lines.filter((line) => !line.startsWith('{"id":"d')));
+  writeSolutions(DAILY_FILE, lines.filter((line) => line.startsWith('{"id":"d')));
 }
 
 const SOLUTIONS_FILE = 'src/game/stages/solutions.json';
+const DAILY_FILE = 'src/rewards/dailySolutions.json';
 
 /** 攻略の記録を書き出す。調べなかったステージの記録は残す。 */
-function writeSolutions(lines: readonly string[]): void {
-  const solutions = JSON.parse(readFileSync(SOLUTIONS_FILE, 'utf8')) as Record<string, Shot[][]>;
+function writeSolutions(file: string, lines: readonly string[]): void {
+  if (lines.length === 0) return;
+  const solutions = JSON.parse(readFileSync(file, 'utf8')) as Record<string, Shot[][]>;
   for (const line of lines) {
     const result = JSON.parse(line) as { id: string; solutions: Shot[][] };
     solutions[result.id] = result.solutions;
   }
-  const body = Object.entries(solutions).sort(([a], [b]) => a.localeCompare(b))
+  const body = Object.entries(solutions).sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))
     .map(([id, list]) => `  "${id}": [\n${list.map((shots) => `    ${JSON.stringify(shots)}`).join(',\n')}\n  ]`);
-  writeFileSync(SOLUTIONS_FILE, `{\n${body.join(',\n')}\n}\n`);
+  writeFileSync(file, `{\n${body.join(',\n')}\n}\n`);
 }

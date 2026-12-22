@@ -19,7 +19,7 @@ const ALL: readonly (readonly [string, (s: Synth) => void])[] = [
   ...(['firework', 'puff', 'stomp'] as const).map((c) => [`爆発 ${c}`, (s: Synth) => sounds.blast(s, c)] as const),
   ...[2, 3, 4, 9].map((n) => [`${n} れんさ`, (s: Synth) => sounds.chain(s, n)] as const),
   ['とどめ', sounds.finish], ['太鼓', (s) => sounds.drum(s, 1)], ['ぽんっ', sounds.pon], ['風船', sounds.pop], ['導火線', sounds.fuse], ['消える', sounds.vanish], ['次', sounds.hop],
-  ['ボーナス', (s) => sounds.bonus(s, 4)], ['星', (s) => sounds.star(s, 2)], ['ボタン', sounds.press], ['だめ', sounds.denied], ['ぷにっ', sounds.squish],
+  ['ボーナス', (s) => sounds.bonus(s, 4)], ['星', (s) => sounds.star(s, 2)], ['ボタン', sounds.press], ['だめ', sounds.denied], ['ぷにっ', sounds.squish], ['きらきら', sounds.sparkle], ['ごほうび', sounds.gift], ['はんこ', sounds.stamp],
 ];
 
 describe('効果音', () => {

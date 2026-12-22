@@ -3,13 +3,15 @@ import { Container } from 'pixi.js';
 import type { Sprite } from 'pixi.js';
 import type { MochiFace, TanukiFace } from '../art/characters';
 import { BODY_RADIUS } from '../art/characters';
+import { OUTFIT_SLOTS } from '../art/outfits';
 import { clamp, damp, Spring } from '../core/math';
 import type { Vec } from '../core/math';
 import { MOCHI } from '../game/mochi';
 import type { MochiKind } from '../game/mochi';
 import { TANUKI } from '../game/tanuki';
 import type { TanukiKind } from '../game/tanuki';
-import { rigOfMochi, rigOfTanuki } from './library';
+import type { OutfitId } from '../rewards/outfits';
+import { outfitKey, rigOfMochi, rigOfTanuki } from './library';
 import type { TextureStore } from './textures';
 
 /** 動いている向きへ伸び、ぶつかるとつぶれる入れ物。 */
@@ -89,11 +91,13 @@ export class MochiView {
 
   /**
    * @param radius 体の半径。分かれたあとの小さなもちうさは小さくなる
+   * @param outfit おめかし。していなければ null
    */
   constructor(
     private readonly store: TextureStore,
     readonly kind: MochiKind,
     private readonly radius: number = MOCHI[kind].radius,
+    outfit: OutfitId | null = null,
   ) {
     const rig = rigOfMochi(kind);
     this.root = this.body.root;
@@ -103,7 +107,10 @@ export class MochiView {
     this.earLeft.position.set(rig.earAt.left.x * unit, rig.earAt.left.y * unit);
     this.earRight.position.set(rig.earAt.right.x * unit, rig.earAt.right.y * unit);
     this.face = store.sprite(`mochi/${kind}/idle`);
-    this.body.inner.addChild(this.earLeft, this.earRight, store.sprite(`mochi/${kind}/body`), this.face);
+    const slot = outfit ? OUTFIT_SLOTS[outfit] : null;
+    this.body.inner.addChild(this.earLeft, this.earRight, store.sprite(`mochi/${kind}/${slot === 'hat' ? 'bare' : 'body'}`), this.face);
+    // マフラーは前足の奥、帽子やめがねは顔の手前
+    if (outfit) this.body.inner.addChildAt(store.sprite(outfitKey(outfit, kind)), slot === 'neck' ? 3 : 4);
     this.applyScale();
   }
 

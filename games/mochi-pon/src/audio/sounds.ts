@@ -212,6 +212,24 @@ export function denied(s: Synth): void {
   s.tone({ type: 'triangle', from: 210, to: 160, time: 0.14, gain: 0.22 });
 }
 
+/** おめかしをした音。きらきらっ。 */
+export function sparkle(s: Synth): void {
+  [1175, 1480, 1760, 2349].forEach((f, i) => s.tone({ from: f, time: 0.3, gain: 0.13, delay: i * 0.05 }));
+}
+
+/** ごほうびが届いた音。 */
+export function gift(s: Synth): void {
+  [523, 659, 784, 1047, 1319].forEach((f, i) => s.tone({ type: 'triangle', from: f, time: 0.34, gain: 0.22, delay: i * 0.075 }));
+  s.tone({ from: 2093, time: 0.7, gain: 0.09, delay: 0.4 });
+}
+
+/** はんこを押す音。ぽんっ。 */
+export function stamp(s: Synth): void {
+  s.tone({ from: 240, to: 90, time: 0.13, gain: 0.5 });
+  s.noise({ filter: 'lowpass', from: 900, to: 200, time: 0.08, gain: 0.34 });
+  s.tone({ from: 880, time: 0.3, gain: 0.12, delay: 0.12 });
+}
+
 /** もちうさを選んだときの、ぷにっとした音。 */
 export function squish(s: Synth): void {
   s.tone({ from: 280, to: 560, time: 0.1, gain: 0.22 });

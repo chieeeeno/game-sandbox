@@ -43,15 +43,16 @@ export function pullFrom(angle: number, power: number): Vec {
  * ゴムを抜けるまではまっすぐ進み、抜けたところから落ち始める。
  * @param pull 引き
  * @param steps 何コマ先まで計算するか
+ * @param gravity 重力の倍率
  * @returns 1 コマごとの位置。先頭は引いた位置
  */
-export function predictPath(pull: Vec, steps: number): Vec[] {
+export function predictPath(pull: Vec, steps: number, gravity = 1): Vec[] {
   const velocity = launchVelocity(pull);
   const position = { x: SLING.x + pull.x, y: SLING.y + pull.y };
   const path: Vec[] = [{ ...position }];
   let released = hasPassedSling(position, velocity);
   for (let i = 0; i < steps; i++) {
-    if (released) velocity.y -= GRAVITY * STEP;
+    if (released) velocity.y -= GRAVITY * gravity * STEP;
     position.x += velocity.x * STEP;
     position.y += velocity.y * STEP;
     released ||= hasPassedSling(position, velocity);

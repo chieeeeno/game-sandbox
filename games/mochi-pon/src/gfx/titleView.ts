@@ -9,6 +9,8 @@ import { Backdrop } from './backdrop';
 import { isPortrait } from './camera';
 import type { View, Viewport } from './camera';
 import { MochiView, RESTING, TanukiView } from './characterViews';
+import { PLAIN } from './library';
+import type { Wardrobe } from './library';
 import type { TextureStore } from './textures';
 
 /** 並び順。 */
@@ -38,7 +40,7 @@ export class TitleView {
   private time = 0;
 
   /** @param withCast もちうさたちを並べるか。ステージ選択では景色だけにする */
-  constructor(store: TextureStore, worldId: WorldId, withCast: boolean) {
+  constructor(store: TextureStore, worldId: WorldId, withCast: boolean, wardrobe: Wardrobe = PLAIN) {
     this.backdrop = new Backdrop(store, worldId);
     for (let x = -40; x < 40; x += GROUND_TILE) {
       for (const [key, y] of [[`deep/${worldId}`, GROUND_DEPTH], [`ground/${worldId}`, 0]] as const) {
@@ -50,7 +52,7 @@ export class TitleView {
     this.peeker = withCast ? new TanukiView(store, 'mame') : null;
     if (this.peeker) this.world.addChildAt(this.peeker.root, 0);
     this.dancers = withCast ? CAST.map((kind, i) => {
-      const view = new MochiView(store, kind);
+      const view = new MochiView(store, kind, MOCHI[kind].radius, wardrobe(kind));
       this.world.addChild(view.root);
       return { view, kind, x: 0, time: -i * 0.22, landed: true };
     }) : [];

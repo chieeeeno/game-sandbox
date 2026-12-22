@@ -1,23 +1,29 @@
 /** 画面の流れ。題名 → ステージ選択 → 遊ぶ、を切り替える。 */
 import { GameAudio } from '../audio/audio';
 import * as sounds from '../audio/sounds';
+import { dateKey } from '../core/calendar';
 import { browserStorage, SaveStore } from '../core/storage';
 import { clamp } from '../core/math';
 import { findStage, STAGES, worldOf, WORLDS } from '../game/stages/index';
-import type { StageId, WorldId } from '../game/stages/types';
+import type { StageDef, StageId, WorldId } from '../game/stages/types';
 import { bakeMochi, bakeParticles, bakeStage, bakeTanuki, bakeWorld, isStale } from '../gfx/library';
 import type { Renderer } from '../gfx/renderer';
 import { TextureStore } from '../gfx/textures';
 import { CAST, TitleView } from '../gfx/titleView';
+import { challengeOf, challengeStage } from '../rewards/daily';
+import { dailyScreen, dailyWorld } from '../ui/daily';
 import { h } from '../ui/dom';
+import { dressScreen } from '../ui/dress';
 import { bookScreen, mapScreen, titleScreen } from '../ui/screens';
 import type { ScreenActions } from '../ui/screens';
+import { settingsDialog } from '../ui/settings';
+import { canShare, share } from '../ui/share';
 import { CHAPTERS, ENDING, OPENING, storyOverlay } from '../ui/story';
 import { Haptics } from './haptics';
 import { Play } from './play';
 
 /** 画面に映している物。 */
-type Scene = { readonly kind: 'title'; readonly view: TitleView; readonly world: WorldId; readonly cast: boolean } | { readonly kind: 'play'; readonly play: Play };
+type Scene = { readonly kind: 'title'; readonly view: TitleView; readonly world: WorldId; readonly cast: boolean; readonly dressing: string } | { readonly kind: 'play'; readonly play: Play };
 
 /** ゲーム全体。 */
 export class App {
@@ -37,6 +43,10 @@ export class App {
     start: () => this.start(),
     openMap: (world) => void this.openMap(world ?? worldOf(this.save.nextToPlay)),
     openBook: () => this.ui.replaceChildren(bookScreen(this.save, this.actions)),
+    openDress: () => void this.openDress(),
+    openDaily: () => void this.openDaily(),
+    openSettings: () => this.openSettings(),
+    playDaily: () => void this.startDaily(),
     play: (id) => this.begin(id),
     toggle: (key) => {
       const on = this.save.toggle(key);
@@ -64,7 +74,33 @@ export class App {
   async openTitle(): Promise<void> {
     if (!(await this.showScenery(1, true))) return;
     this.audio.playSong('title');
-    this.ui.replaceChildren(titleScreen(this.save, this.actions));
+    this.ui.replaceChildren(titleScreen(this.save, this.actions, this.save.data.stamps.includes(this.today)));
+  }
+
+  /** 遊ぶ人のいる所の、今日の日付。 */
+  private get today(): string {
+    return dateKey(new Date());
+  }
+
+  /** おめかしの画面を開く。 */
+  async openDress(): Promise<void> {
+    if (!(await this.showScenery(1, false))) return;
+    this.audio.playSong('title');
+    this.ui.replaceChildren(dressScreen(this.save, this.actions, () => this.audio.play(sounds.sparkle)));
+  }
+
+  /** 「きょうの おだい」の画面を開く。 */
+  async openDaily(): Promise<void> {
+    const { today } = this;
+    if (!(await this.showScenery(dailyWorld(today), false))) return;
+    this.audio.playSong('title');
+    this.ui.replaceChildren(dailyScreen(this.save, this.actions, today));
+  }
+
+  /** 設定の小窓を、今の画面の上に出す。 */
+  private openSettings(): void {
+    const panel = settingsDialog(this.save, this.actions, () => void this.openTitle(), () => void this.openTitle());
+    this.ui.append(panel);
   }
 
   /** 「あそぶ」を押した。初めてなら、お話を見せてからそのまま最初のステージへ進む。 */
@@ -106,18 +142,38 @@ export class App {
   }
 
   /** ステージを始める。 */
-  async startStage(id: StageId): Promise<Play | null> {
-    const stage = findStage(id);
-    if (!(await this.prepare(() => bakeStage(this.store, stage)))) return null;
+  startStage(id: StageId): Promise<Play | null> {
+    return this.play(findStage(id), null);
+  }
+
+  /** 「きょうの おだい」を始める。日付が変わったあとのやりなおしは、新しい日のおだいになる。 */
+  startDaily(date = this.today): Promise<Play | null> {
+    return this.play(challengeStage(challengeOf(date)), date);
+  }
+
+  private async play(stage: StageDef, daily: string | null): Promise<Play | null> {
+    const { id } = stage;
+    if (!(await this.prepare(() => bakeStage(this.store, stage, (kind) => this.save.outfitOf(kind))))) return null;
     this.closeScene();
     this.store.release((key) => isStale(key, worldOf(id), id));
     const play = new Play(stage, {
       renderer: this.renderer, store: this.store, audio: this.audio, haptics: this.haptics, save: this.save, surface: this.canvas, ui: this.ui, actions: this.actions,
+      daily,
       finish: () => void this.showEnding(),
+      share: canShare() ? (text) => void this.share(text) : null,
     });
     this.scene = { kind: 'play', play };
     this.renderer.root.addChild(play.view.root);
     return play;
+  }
+
+  /** 結果を友だちに伝える。写し取っただけのときは、そのことを知らせる。 */
+  private async share(text: string): Promise<void> {
+    const outcome = await share(text, location.href.split(/[?#]/)[0]!);
+    if (outcome !== 'copied' && outcome !== 'failed') return;
+    const toast = h('div', { class: 'toast' }, outcome === 'copied' ? 'コピーしたよ。ともだちに おくってね' : 'ごめんね、おくれなかったよ');
+    this.ui.append(toast);
+    setTimeout(() => toast.remove(), 2400);
   }
 
   /** 遊んでいる最中のステージ。開発中の確認に使う。 */
@@ -127,19 +183,21 @@ export class App {
 
   /** 題名かステージ選択の背景を映す。同じ背景なら、動きを止めずにそのまま使う。 */
   private async showScenery(world: WorldId, cast: boolean): Promise<boolean> {
-    if (this.scene?.kind === 'title' && this.scene.world === world && this.scene.cast === cast) {
+    // おめかしを替えたら、並んでいるもちうさも着替えさせる
+    const dressing = cast ? JSON.stringify(this.save.data.outfits) : '';
+    if (this.scene?.kind === 'title' && this.scene.world === world && this.scene.cast === cast && this.scene.dressing === dressing) {
       this.ticket++;
       return true;
     }
     const ready = await this.prepare(() => Promise.all([
       bakeWorld(this.store, world), bakeParticles(this.store),
-      ...(cast ? [...CAST.map((kind) => bakeMochi(this.store, kind)), bakeTanuki(this.store, 'mame')] : []),
+      ...(cast ? [...CAST.map((kind) => bakeMochi(this.store, kind, this.save.outfitOf(kind))), bakeTanuki(this.store, 'mame')] : []),
     ]));
     if (!ready) return false;
     this.closeScene();
     this.store.release((key) => isStale(key, world, null));
-    const view = new TitleView(this.store, world, cast);
-    this.scene = { kind: 'title', view, world, cast };
+    const view = new TitleView(this.store, world, cast, (kind) => this.save.outfitOf(kind));
+    this.scene = { kind: 'title', view, world, cast, dressing };
     this.renderer.root.addChild(view.root);
     return true;
   }
@@ -190,7 +248,7 @@ export class App {
     window.addEventListener('keydown', (event) => {
       if (event.repeat || this.scene?.kind !== 'play') return;
       if (event.code === 'Escape' || event.code === 'KeyP') this.scene.play.pause();
-      if (event.code === 'KeyR') this.actions.play(this.scene.play.session.stage.id);
+      if (event.code === 'KeyR') this.scene.play.retry();
     });
     this.canvas.addEventListener('pointerdown', (event) => {
       if (this.scene?.kind === 'title' && this.scene.view.poke(event.clientX, event.clientY)) this.audio.play(sounds.squish);

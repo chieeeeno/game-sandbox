@@ -1,12 +1,13 @@
 /** 遊んでいる間の表示。得点と星のゲージ、手引き、技の合図。 */
 import { icon } from '../art/icons';
-import { mochiImage } from '../art/portrait';
 import { damp } from '../core/math';
 import type { Vec } from '../core/math';
 import { MOCHI } from '../game/mochi';
 import type { MochiKind } from '../game/mochi';
 import type { StageDef } from '../game/stages/types';
 import { formatScore, h } from './dom';
+import { picture } from './look';
+import type { Look } from './look';
 import { iconButton } from './screens';
 
 /** れんさをほめる言葉。2 れんさから順に並べ、それより続いたら最後のものを使う。 */
@@ -32,13 +33,17 @@ export class Hud {
   private shownScore = 0;
   private score = 0;
 
-  constructor(private readonly stage: StageDef, onPause: () => void) {
+  /**
+   * @param look 今のおめかしをした、もちうさの絵
+   * @param daily 「きょうの おだい」か。星は数えないので、ゲージを出さない
+   */
+  constructor(private readonly stage: StageDef, onPause: () => void, private readonly look: Look, daily = false) {
     const [two, three] = stage.stars;
     this.marks = [two / three, 1].map((at) => h('span', { class: 'gauge-mark', style: `left:${at * 100}%`, html: icon('starEmpty') }));
     this.tap.append(h('span', {}, 'おす！'));
     this.root = h('div', { class: 'hud' },
-      h('div', { class: 'hud-left' }, iconButton('pause', 'いちじ ていし', 'pink', onPause), h('div', { class: 'plate' }, h('b', {}, stage.id), h('span', {}, stage.name))),
-      h('div', { class: 'scoreboard' }, this.scoreText, h('div', { class: 'gauge' }, this.gauge, ...this.marks)),
+      h('div', { class: 'hud-left' }, iconButton('pause', 'いちじ ていし', 'pink', onPause), h('div', { class: 'plate' }, h('b', {}, daily ? 'おだい' : stage.id), !daily && h('span', {}, stage.name))),
+      h('div', { class: 'scoreboard' }, this.scoreText, !daily && h('div', { class: 'gauge' }, this.gauge, ...this.marks)),
       this.bubble, this.tap, this.finger);
     if (stage.hint) this.showHint(stage.hint);
   }
@@ -51,10 +56,7 @@ export class Hud {
   /** 手引きのふきだしを出す。話すのは、このステージの主役のもちうさ。 */
   private showHint(text: string): void {
     const speaker = (Object.keys(MOCHI) as MochiKind[]).find((kind) => text.includes(MOCHI[kind].name)) ?? this.stage.mochi[0]!;
-    const face = h('img', {});
-    face.src = mochiImage(speaker, 'happy');
-    face.alt = '';
-    this.bubble.replaceChildren(face, h('p', {}, text));
+    this.bubble.replaceChildren(picture(this.look(speaker, 'happy')), h('p', {}, text));
     this.bubble.classList.add('is-on');
   }
 
@@ -72,10 +74,7 @@ export class Hud {
 
   /** 最後の 1 ぴきになったことを、そのもちうさが知らせる。 */
   showLastMochi(kind: MochiKind): void {
-    const face = h('img', {});
-    face.src = mochiImage(kind, 'power');
-    face.alt = '';
-    this.addCue('notice', 2.2, h('div', { class: 'hint is-on is-notice' }, face, h('p', {}, 'さいごの 1ぴき！ まかせて！')));
+    this.addCue('notice', 2.2, h('div', { class: 'hint is-on is-notice' }, picture(this.look(kind, 'power')), h('p', {}, 'さいごの 1ぴき！ まかせて！')));
   }
 
   /** 最後のたぬきを倒した瞬間の、集中線。 */

@@ -5,6 +5,7 @@ import type { MochiFace, MochiRig, TanukiFace, TanukiRig } from '../art/characte
 import { PARTICLE_KINDS, particleArt } from '../art/effects';
 import { EMOTE_KINDS, emoteArt } from '../art/emotes';
 import { mochiRig } from '../art/mochi';
+import { outfitArt } from '../art/outfits';
 import { balloonArt, bellArt, drumArt, fireworkArt, lastAimArt, slingArt } from '../art/props';
 import { tanukiRig } from '../art/tanuki';
 import { DECOR_VARIANTS, deepGroundArt, groundArt, groundDecorArt, terrainArt } from '../art/terrain';
@@ -15,7 +16,14 @@ import type { MochiKind } from '../game/mochi';
 import { worldOf } from '../game/stages/index';
 import type { StageDef, StageId, WorldId } from '../game/stages/types';
 import type { TanukiKind } from '../game/tanuki';
+import type { OutfitId } from '../rewards/outfits';
 import type { TextureStore } from './textures';
+
+/** もちうさごとの、今のおめかしを答える関数。 */
+export type Wardrobe = (kind: MochiKind) => OutfitId | null;
+
+/** だれもおめかしをしていない。 */
+export const PLAIN: Wardrobe = () => null;
 
 const mochiRigs = new Map<MochiKind, MochiRig>();
 const tanukiRigs = new Map<TanukiKind, TanukiRig>();
@@ -55,13 +63,19 @@ export function poleKey(height: number): string {
   return `pole/${height}`;
 }
 
+/** おめかしの絵の名前。もちうさごとに、かぶり方が少し違う。 */
+export function outfitKey(id: OutfitId, kind: MochiKind): string {
+  return `outfit/${id}/${kind}`;
+}
+
 /** もちうさの絵を用意する。 */
-export function bakeMochi(store: TextureStore, kind: MochiKind): Promise<unknown> {
+export function bakeMochi(store: TextureStore, kind: MochiKind, outfit: OutfitId | null = null): Promise<unknown> {
   const rig = rigOfMochi(kind);
   return Promise.all([
     store.bake(`mochi/${kind}/earL`, () => rig.ears.left),
     store.bake(`mochi/${kind}/earR`, () => rig.ears.right),
     store.bake(`mochi/${kind}/body`, () => rig.body),
+    ...(outfit ? [store.bake(`mochi/${kind}/bare`, () => rig.bare), store.bake(outfitKey(outfit, kind), () => outfitArt(outfit, kind))] : []),
     ...(Object.keys(rig.faces) as MochiFace[]).map((face) => store.bake(`mochi/${kind}/${face}`, () => rig.faces[face])),
   ]);
 }
@@ -102,7 +116,7 @@ export function isStale(key: string, world: WorldId, stage: StageId | null): boo
 }
 
 /** 1 ステージで使う絵をすべて用意する。 */
-export function bakeStage(store: TextureStore, stage: StageDef): Promise<unknown> {
+export function bakeStage(store: TextureStore, stage: StageDef, wardrobe: Wardrobe = PLAIN): Promise<unknown> {
   const world = worldOf(stage.id);
   const tasks: Promise<unknown>[] = [
     bakeWorld(store, world),
@@ -111,7 +125,7 @@ export function bakeStage(store: TextureStore, stage: StageDef): Promise<unknown
     store.bake('aim/last', lastAimArt),
     store.bake('sling/front', () => slingArt('front')),
     store.bake('sling/back', () => slingArt('back')),
-    ...[...new Set(stage.mochi)].map((kind) => bakeMochi(store, kind)),
+    ...[...new Set(stage.mochi)].map((kind) => bakeMochi(store, kind, wardrobe(kind))),
     ...stage.layout.terrain.map((terrain, i) => store.bake(terrainKey(stage, i), () => terrainArt(terrain, world))),
   ];
   for (const piece of stage.layout.pieces) {

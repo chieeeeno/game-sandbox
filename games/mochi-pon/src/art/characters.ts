@@ -43,6 +43,8 @@ export interface MochiRig {
   readonly earAt: { readonly left: Vec; readonly right: Vec };
   /** 体と小物。 */
   readonly body: Art;
+  /** 頭に乗せた物を外した体。帽子をかぶるときに使う。 */
+  readonly bare: Art;
   /** 表情。 */
   readonly faces: Readonly<Record<MochiFace, Art>>;
 }

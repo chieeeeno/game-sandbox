@@ -3,7 +3,7 @@ import { INK } from './svg';
 
 /** アイコンの種類。 */
 export type IconName =
-  | 'pause' | 'play' | 'retry' | 'list' | 'next' | 'back' | 'home' | 'music' | 'musicOff' | 'sound' | 'soundOff' | 'vibration' | 'vibrationOff' | 'book' | 'lock' | 'star' | 'starEmpty' | 'close' | 'hand' | 'tap';
+  | 'pause' | 'play' | 'retry' | 'list' | 'next' | 'back' | 'home' | 'music' | 'musicOff' | 'sound' | 'soundOff' | 'vibration' | 'vibrationOff' | 'book' | 'lock' | 'star' | 'starEmpty' | 'close' | 'hand' | 'tap' | 'gear' | 'dress' | 'calendar' | 'share' | 'check';
 
 const STAR = 'M24 4.5l5.9 12.3 13.5 1.8-9.9 9.4 2.5 13.4L24 34.9l-12 6.5 2.5-13.4-9.9-9.4 13.5-1.8z';
 
@@ -26,6 +26,11 @@ const SHAPES: Readonly<Record<IconName, string>> = {
   star: `<path d="${STAR}" fill="#ffd13d"/><path d="M24 9.500l3.7 8.5 4 .8L24 20z" fill="#fff3b8" stroke="none"/>`,
   starEmpty: `<path d="${STAR}" fill="#d8c8b4"/>`,
   close: '<path d="M12.5 6.500L24 18 35.5 6.500l6 6L30 24l11.5 11.5-6 6L24 30 12.5 41.500l-6-6L18 24 6.5 12.500z"/>',
+  gear: '<path d="M20.500 4.500h7l1.200 5 4 1.700 4.400-2.700 4.900 4.900-2.700 4.400 1.700 4 5 1.200v0l-5 1.200v5.800l-1.700 4 2.700 4.400-4.900 4.900-4.400-2.700-4 1.700-1.200 5h-7l-1.200-5-4-1.700-4.400 2.700L5.500 38.400l2.700-4.400-1.700-4-5-1.200v-7l5-1.200 1.700-4-2.700-4.400 4.900-4.900 4.400 2.700 4-1.700zM24 17a7.500 7.500 0 1 0 0 15 7.500 7.500 0 0 0 0-15z" fill-rule="evenodd" transform="translate(.5 -.5)"/>',
+  dress: '<path d="M24 22C17 10 5 8 4 17c-1 10 10 13 20 9 10 4 21 1 20-9-1-9-13-7-20 5z"/><path d="M19 26l-7 16 7-3 5 5 5-5 7 3-7-16z"/><rect x="18.500" y="18" width="11" height="11" rx="4"/>',
+  calendar: '<path d="M10 9h28q4 0 4 4v24q0 4-4 4H10q-4 0-4-4V13q0-4 4-4z"/><path d="M6.500 18.500h35" stroke-width="4"/><path d="M15 5v8M33 5v8" fill="none" stroke-width="9"/><path d="M15 5v8M33 5v8" fill="none" stroke="#fff" stroke-width="3.500"/><circle cx="24" cy="30" r="6" fill="#ff7b7b" stroke-width="3"/>',
+  share: '<path d="M24 4l10.500 11h-6.500v15h-8V15h-6.500z"/><path d="M12 21H8.500q-2.500 0-2.500 2.500V40q0 3 3 3h30q3 0 3-3V23.500Q42 21 39.500 21H36v6h.5v10.500h-25V27h.5z"/>',
+  check: '<path d="M8 24.500L13.500 19l7 7L35 10.500l5.500 5.500L20.500 37z"/>',
   hand: '<path d="M17 6q3.5 0 3.5 3.500V21l2-.500q1.8-2.5 4.5-.8 2-1.7 4.3.4 2.7-1 4.3 1.3 5 3 3.4 10.6-1.2 7.5-5 11H18Q8.5 33 6.5 28.500q0-3.5 3.7-2.300l3.3 2.800V9.500Q13.5 6 17 6z"/>',
   tap: '<path d="M20 14q3.4 0 3.4 3.400V26l1.8-.5q1.7-2.3 4.3-.7 1.9-1.6 4 .4 2.6-1 4 1.3 4.7 2.8 3.2 9.7-1.1 5-3.6 8.800H20.600Q12 37 10 33q0-3.3 3.5-2.200l3.1 2.600V17.400Q16.6 14 20 14z"/><path d="M9 8l4 4M20 3v6M31 8l-4 4M5 18h6" fill="none" stroke-width="4"/>',
 };

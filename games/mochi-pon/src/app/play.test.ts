@@ -18,20 +18,19 @@ import { Haptics } from './haptics';
 import { Play } from './play';
 
 const viewport = { width: 844, height: 390 };
-const actions = { openTitle: vi.fn(), start: vi.fn(), openMap: vi.fn(), openBook: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(), toggle: vi.fn(() => true), canVibrate: false };
+const actions = { openTitle: vi.fn(), start: vi.fn(), openMap: vi.fn(), openBook: vi.fn(), openDress: vi.fn(), openDaily: vi.fn(), openSettings: vi.fn(), playDaily: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(), toggle: vi.fn(() => true), canVibrate: false };
 const vibrate = vi.fn();
 const audio = { handle: vi.fn(), play: vi.fn(), playSong: vi.fn(), bonus: vi.fn() };
 
-function start(id: StageId): { play: Play; ui: HTMLElement; surface: HTMLElement; save: SaveStore; finish: ReturnType<typeof vi.fn<() => void>> } {
+function start(id: StageId, { save = new SaveStore(null), daily = null as string | null } = {}): { play: Play; ui: HTMLElement; surface: HTMLElement; save: SaveStore; finish: ReturnType<typeof vi.fn<() => void>> } {
   const stage = findStage(id);
   const store = new FakeStore() as unknown as TextureStore;
-  void bakeStage(store, stage);
+  void bakeStage(store, stage, (kind) => save.outfitOf(kind));
   const ui = document.createElement('div');
   const surface = document.createElement('div');
   document.body.replaceChildren(surface, ui);
-  const save = new SaveStore(null);
   const finish = vi.fn<() => void>();
-  const play = new Play(stage, { renderer: { viewport } as Renderer, store, audio: audio as unknown as GameAudio, haptics: new Haptics({ vibration: true }, vibrate), save, surface, ui, actions, finish });
+  const play = new Play(stage, { renderer: { viewport } as Renderer, store, audio: audio as unknown as GameAudio, haptics: new Haptics({ vibration: true }, vibrate), save, surface, ui, actions, daily, finish, share: null });
   return { play, ui, surface, save, finish };
 }
 
@@ -202,6 +201,50 @@ describe('遊んでいるとき', () => {
       run(play, 15, () => play.session.canAim);
       expect(ui.querySelector('.is-notice') !== null).toBe(i === 1);
     }
+  });
+
+  it('星がたまると、結果の画面でおめかしがもらえる。次からは出ない', () => {
+    const win = (save: SaveStore): HTMLElement => {
+      const { play, ui } = start('1-1', { save });
+      play.session.world.tanukis.forEach((t) => t.body.setTransform({ x: 60, y: 1 }, 0));
+      run(play, 9);
+      play.dispose();
+      return ui;
+    };
+    const save = new SaveStore(null);
+    save.record('1-2', { cleared: true, score: 1, bonus: 0, stars: 2 });
+    expect(win(save).querySelector('.gift')?.textContent).toContain('リボン');
+    expect(win(save).querySelector('.gift')).toBeNull();
+  });
+
+  it('おめかしをしたまま遊べる', () => {
+    const save = new SaveStore(null);
+    for (const id of ['1-1', '1-2', '1-3', '1-4', '1-5', '2-1', '2-2', '2-3', '2-4', '2-5'] as const) save.record(id, { cleared: true, score: 1, bonus: 0, stars: 3 });
+    save.dress('shiro', 'santa');
+    save.dress('sakura', 'scarf');
+    save.dress('yomogi', 'glasses');
+    const { play } = start('1-5', { save });
+    for (let i = 0; i < 2; i++) {
+      play.session.aim(pullFrom(0.6, 1));
+      play.session.launch();
+      run(play, 0.4);
+      play.session.useAbility();
+      run(play, 12, () => play.session.canAim);
+    }
+    play.dispose();
+  });
+
+  it('おだいとして遊ぶと、記録ではなくスタンプが残る', () => {
+    const { play, ui, save } = start('1-1', { daily: '2026-12-23' });
+    expect(ui.querySelector('.plate')?.textContent).toBe('おだい');
+    expect(ui.querySelector('.gauge')).toBeNull();
+    play.session.world.tanukis.forEach((t) => t.body.setTransform({ x: 60, y: 1 }, 0));
+    run(play, 9);
+    expect(ui.querySelector('.is-daily')?.textContent).toContain('おだい クリア');
+    expect(save.data.stamps).toEqual(['2026-12-23']);
+    expect(save.data.best).toEqual({});
+    play.retry();
+    expect(actions.playDaily).toHaveBeenCalledOnce();
   });
 
   it('途中でやめたあとに、結果の小窓が遅れて出たりしない', () => {

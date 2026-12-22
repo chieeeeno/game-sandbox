@@ -23,7 +23,8 @@ import type { View, Viewport } from './camera';
 import { MochiView, RESTING, TanukiView } from './characterViews';
 import { Emotes } from './emotes';
 import type { Anchor } from './emotes';
-import { balloonKey, blockKey, poleKey, terrainKey } from './library';
+import { balloonKey, blockKey, PLAIN, poleKey, terrainKey } from './library';
+import type { Wardrobe } from './library';
 import { Particles } from './particles';
 import { Popups } from './popups';
 import { SlingView } from './slingView';
@@ -109,6 +110,7 @@ export class StageView {
     private readonly store: TextureStore,
     private readonly session: Session,
     viewport: Viewport,
+    private readonly wardrobe: Wardrobe = PLAIN,
   ) {
     const { stage } = session;
     this.viewport = viewport;
@@ -191,7 +193,7 @@ export class StageView {
         if (!this.calm) this.finale.left = FINALE_TIME;
         break;
       case 'next':
-        this.queue.forEach((item, i) => this.hopTo(item, slot(item.kind, i)));
+        this.queue.forEach((item, i) => this.hopTo(item, this.slot(item.kind, i)));
         break;
       case 'cleared':
         this.sinceCleared = 0;
@@ -288,7 +290,7 @@ export class StageView {
       this.tanukis.set(entity, view);
       this.actors.addChild(view.root);
     } else if (entity.kind === 'mochi') {
-      const view = new MochiView(this.store, entity.type, entity.radius);
+      const view = new MochiView(this.store, entity.type, entity.radius, this.wardrobe(entity.type));
       this.mochis.set(entity, view);
       this.actors.addChild(view.root);
     } else {
@@ -299,9 +301,20 @@ export class StageView {
     }
   }
 
+  /** このステージでの、もちうさの半径。 */
+  private radiusOf(kind: MochiKind): number {
+    return MOCHI[kind].radius * (this.session.stage.rule?.size ?? 1);
+  }
+
+  /** 順番待ちの i 番目の位置。0 番目はパチンコの上。 */
+  private slot(kind: MochiKind, index: number): Vec {
+    const gap = QUEUE_GAP * (this.session.stage.rule?.size ?? 1);
+    return index === 0 ? { x: SLING.x, y: SLING.y } : { x: QUEUE_START - (index - 1) * gap, y: this.radiusOf(kind) * 0.92 };
+  }
+
   private addWaiting(kind: MochiKind, index: number): void {
-    const view = new MochiView(this.store, kind);
-    const at = slot(kind, index);
+    const view = new MochiView(this.store, kind, this.radiusOf(kind), this.wardrobe(kind));
+    const at = this.slot(kind, index);
     this.queue.push({ view, kind, from: at, to: at, hop: 1, idle: 0.6 + Math.random() * 3 });
     // 順番待ちは、パチンコより奥に描く
     this.sling.back.addChildAt(view.root, 0);
@@ -468,7 +481,7 @@ export class StageView {
       item.view.update(dt, { ...RESTING, face, angle: lean });
     });
     const first = this.queue[0];
-    const held = first && canAim && first.hop > 0.7 ? { center: { x: first.view.root.position.x, y: -first.view.root.position.y }, radius: MOCHI[first.kind].radius } : null;
+    const held = first && canAim && first.hop > 0.7 ? { center: { x: first.view.root.position.x, y: -first.view.root.position.y }, radius: this.radiusOf(first.kind) } : null;
     this.sling.update(dt, held);
   }
 
@@ -484,7 +497,7 @@ export class StageView {
     const show = canAim && canLaunch(pull);
     this.updateLastAim(show, { x: SLING.x + pull.x, y: SLING.y + pull.y });
     // 引き始めは短く、しっかり引くと遠くまで見える
-    const path = show ? predictPath(pull, AIM_DOTS * AIM_DOT_STEPS + 12) : [];
+    const path = show ? predictPath(pull, AIM_DOTS * AIM_DOT_STEPS + 12, this.session.stage.rule?.gravity) : [];
     const start = path.findIndex((p) => (p.x - SLING.x) * -pull.x + (p.y - SLING.y) * -pull.y > 0);
     this.aimDots.forEach((dot, i) => {
       const p = path[start + 2 + i * AIM_DOT_STEPS];
@@ -600,12 +613,7 @@ function headOf(tanuki: Tanuki): Anchor {
 
 /** 順番待ちのもちうさの、頭の上。 */
 function aboveOf({ view, kind }: Waiting): Anchor {
-  return () => (view.root.destroyed ? null : { x: view.root.position.x + 0.2, y: -view.root.position.y + MOCHI[kind].radius * 1.7 });
-}
-
-/** 順番待ちの i 番目の位置。0 番目はパチンコの上。 */
-function slot(kind: MochiKind, index: number): Vec {
-  return index === 0 ? { x: SLING.x, y: SLING.y } : { x: QUEUE_START - (index - 1) * QUEUE_GAP, y: MOCHI[kind].radius * 0.92 };
+  return () => (view.root.destroyed ? null : { x: view.root.position.x + 0.2, y: -view.root.position.y + (view.root.scale.y * MOCHI[kind].radius) * 1.7 });
 }
 
 /** 跳んでいる途中の位置。 */

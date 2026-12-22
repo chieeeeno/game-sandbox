@@ -1,23 +1,65 @@
 import { describe, expect, it } from 'vitest';
 import type { StageResult } from '../game/scoring';
 import { sanitizeSave, SaveStore, STORAGE_KEY } from './storage';
-import type { StorageLike } from './storage';
+import type { SaveData, StorageLike } from './storage';
 
 function memory(initial?: string): StorageLike & { text: () => string | null } {
   let text = initial ?? null;
   return { getItem: () => text, setItem: (_key, value) => (text = value), text: () => text };
 }
 
+const FRESH: SaveData = { music: true, sound: true, vibration: true, storySeen: false, openAll: false, best: {}, chain: 0, stamps: [], outfits: {}, outfitsSeen: [] };
+
 const win = (score: number, stars: 1 | 2 | 3): StageResult => ({ cleared: true, score, bonus: 0, stars });
 
 describe('読み込みの検査', () => {
   it.each([null, 42, 'x', [], { best: 'x' }, { best: { '9-9': { score: 1 } } }])('おかしな内容 %j は既定値に戻す', (raw) => {
-    expect(sanitizeSave(raw)).toEqual({ music: true, sound: true, vibration: true, storySeen: false, best: {} });
+    expect(sanitizeSave(raw)).toEqual(FRESH);
   });
 
   it('一部だけ壊れていても、残りは生かす', () => {
     const save = sanitizeSave({ music: false, best: { '1-1': { score: 12000.7, stars: 9 }, '1-2': { score: Number.NaN, stars: 3 }, '1-3': { score: 5, stars: 3 } } });
-    expect(save).toEqual({ music: false, sound: true, vibration: true, storySeen: false, best: { '1-1': { score: 12000, stars: 1 }, '1-3': { score: 5, stars: 3 } } });
+    expect(save).toEqual({ ...FRESH, music: false, best: { '1-1': { score: 12000, stars: 1 }, '1-3': { score: 5, stars: 3 } } });
+  });
+});
+
+describe('ごほうびの記録', () => {
+  it('おかしな日付・知らないおめかし・負の数は捨てる', () => {
+    const save = sanitizeSave({ chain: -3, stamps: ['2026-12-02', 'きのう', '2026-12-01', '2026-12-01', 5], outfits: { shiro: 'santa', sakura: 'tuxedo', だれか: 'ribbon' }, outfitsSeen: ['crown', 'ribbon', 7] });
+    expect(save).toEqual({ ...FRESH, stamps: ['2026-12-01', '2026-12-02'], outfits: { shiro: 'santa' }, outfitsSeen: ['ribbon', 'crown'] });
+  });
+
+  it('前の版の記録も、そのまま読める', () => {
+    const save = sanitizeSave({ music: true, sound: false, storySeen: true, best: { '1-1': { score: 20000, stars: 2 } } });
+    expect(save).toEqual({ ...FRESH, sound: false, storySeen: true, best: { '1-1': { score: 20000, stars: 2 } } });
+  });
+
+  it('スタンプは 1 日 1 つ。れんさは長い方を残す', () => {
+    const store = new SaveStore(null);
+    expect([store.stamp('2026-12-23'), store.stamp('2026-12-23'), store.stamp('2026-12-22')]).toEqual([true, false, true]);
+    store.recordChain(3);
+    store.recordChain(2);
+    expect(store.progress).toEqual({ stars: 0, chain: 3, stamps: 2 });
+  });
+
+  it('まだもらっていないおめかしは着られない。記録を消したら、着ていたものも脱ぐ', () => {
+    const storage = memory();
+    const store = new SaveStore(storage);
+    store.dress('shiro', 'ribbon');
+    expect(store.outfitOf('shiro')).toBeNull();
+    store.record('1-1', win(1, 3));
+    store.dress('shiro', 'ribbon');
+    expect(new SaveStore(storage).outfitOf('shiro')).toBe('ribbon');
+    store.toggle('music');
+    store.reset();
+    expect(new SaveStore(storage).data).toEqual({ ...FRESH, music: false });
+  });
+
+  it('全部のステージを開けても、図鑑や進み具合は変わらない', () => {
+    const store = new SaveStore(null);
+    store.toggle('openAll');
+    expect([store.isUnlocked('4-5'), store.isReached('4-5')]).toEqual([true, false]);
+    expect(store.nextToPlay).toBe('1-1');
   });
 });
 

@@ -2,14 +2,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SaveStore } from '../core/storage';
 import { findStage, STAGES, WORLDS } from '../game/stages/index';
+import { OUTFITS } from '../rewards/outfits';
+import { dailyResultDialog, dailyScreen } from './daily';
 import { pauseDialog, resultDialog } from './dialogs';
+import { dressScreen } from './dress';
 import { Hud } from './hud';
+import { lookOf } from './look';
 import { bookScreen, mapScreen, soundButtons, titleScreen } from './screens';
 import type { ScreenActions } from './screens';
+import { settingsDialog } from './settings';
+import { canShare, share } from './share';
 import { CHAPTERS, ENDING, OPENING, storyOverlay } from './story';
 
 const actions = {
-  openTitle: vi.fn(), start: vi.fn(), openMap: vi.fn(), openBook: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(),
+  openTitle: vi.fn(), start: vi.fn(), openMap: vi.fn(), openBook: vi.fn(), openDress: vi.fn(), openDaily: vi.fn(), openSettings: vi.fn(), playDaily: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(),
   toggle: vi.fn<ScreenActions['toggle']>(), canVibrate: false,
 };
 const clear = (save: SaveStore, count: number): void => {
@@ -20,6 +26,8 @@ const press = (root: HTMLElement, text: string): void => {
   if (!button) throw new Error(`ボタン「${text}」がない`);
   button.click();
 };
+
+const plain = lookOf(new SaveStore(null));
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -41,6 +49,157 @@ describe('題名', () => {
     press(buttons, 'おんがくをきる');
     expect(actions.toggle).toHaveBeenCalledWith('music');
     expect(buttons.querySelector('[aria-label="おんがくをいれる"]')?.classList.contains('is-off')).toBe(true);
+  });
+});
+
+describe('題名のメニュー', () => {
+  it('おだい・おめかし・ずかん・設定へ行ける', () => {
+    const title = titleScreen(new SaveStore(null), actions);
+    for (const name of ['おだい', 'おめかし', 'ずかん', 'せってい']) press(title, name);
+    for (const open of [actions.openDaily, actions.openDress, actions.openBook, actions.openSettings]) expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('今日のおだいがまだなら印をつけ、新しいおめかしがあっても印をつける', () => {
+    const save = new SaveStore(null);
+    const badges = (done: boolean): (string | null)[] => [...titleScreen(save, actions, done).querySelectorAll('.tile-badge')].map((b) => b.textContent);
+    expect(badges(true)).toEqual([]);
+    expect(badges(false)).toEqual(['！']);
+    clear(save, 2);
+    expect(badges(true)).toEqual(['NEW']);
+  });
+});
+
+describe('おめかしの画面', () => {
+  const open = (save: SaveStore, onDress = vi.fn()): HTMLElement => dressScreen(save, actions, onDress);
+
+  it('もらったものだけ着られる。着ると、その姿で出てくる', () => {
+    const save = new SaveStore(null);
+    clear(save, 2);
+    const onDress = vi.fn();
+    const screen = open(save, onDress);
+    press(screen, 'むぎわらぼうし');
+    expect(actions.denied).toHaveBeenCalledOnce();
+    expect(save.outfitOf('shiro')).toBeNull();
+    press(screen, 'あかい リボン');
+    expect(onDress).toHaveBeenCalledOnce();
+    expect(save.outfitOf('shiro')).toBe('ribbon');
+    expect(lookOf(save)('shiro')).not.toBe(plain('shiro'));
+    press(screen, 'もとの すがた');
+    expect(save.outfitOf('shiro')).toBeNull();
+  });
+
+  it('もちうさごとに着せられる。まだ会っていない子は選べない', () => {
+    const save = new SaveStore(null);
+    clear(save, 3);
+    const screen = open(save);
+    press(screen, 'サクラ');
+    press(screen, 'あかい リボン');
+    expect([save.outfitOf('sakura'), save.outfitOf('shiro')]).toEqual(['ribbon', null]);
+    screen.querySelectorAll<HTMLButtonElement>('.dress-tab.is-unknown')[0]!.click();
+    expect(actions.denied).toHaveBeenCalledOnce();
+    expect(screen.querySelector('.dress-name')?.textContent).toContain('サクラ');
+  });
+
+  it('新しい印は、1 回見たら次からは消える', () => {
+    const save = new SaveStore(null);
+    clear(save, 2);
+    expect(open(save).querySelectorAll('.tile-badge')).toHaveLength(1);
+    expect(open(save).querySelectorAll('.tile-badge')).toHaveLength(0);
+  });
+});
+
+describe('きょうの おだいの画面', () => {
+  it('今日のおだいと、押したスタンプが出る', () => {
+    const save = new SaveStore(null);
+    save.stamp('2026-12-01');
+    save.stamp('2026-11-30');
+    const screen = dailyScreen(save, actions, '2026-12-23');
+    expect(screen.textContent).toContain('12がつ 23にち');
+    expect(screen.querySelectorAll('.day-stamp')).toHaveLength(1);
+    expect(screen.querySelector('.day.is-today')?.textContent).toBe('23');
+    press(screen, 'ちょうせん');
+    expect(actions.playDaily).toHaveBeenCalledOnce();
+  });
+
+  it('もうクリアしていても、もう一度遊べる', () => {
+    const save = new SaveStore(null);
+    save.stamp('2026-12-23');
+    const screen = dailyScreen(save, actions, '2026-12-23');
+    expect(screen.querySelector('.daily-done')).not.toBeNull();
+    press(screen, 'もういちど');
+    expect(actions.playDaily).toHaveBeenCalledOnce();
+  });
+
+  it('クリアするとスタンプが押され、ごほうびがあれば出る', () => {
+    vi.useFakeTimers();
+    const save = new SaveStore(null);
+    save.stamp('2026-12-23');
+    const steps = { retry: vi.fn(), leave: vi.fn(), dress: vi.fn(), onStamp: vi.fn(), onGift: vi.fn() };
+    const dialog = dailyResultDialog({ save, cleared: true, stamped: true, gifts: [OUTFITS[3]!], look: plain, lead: 'shiro' }, steps);
+    document.body.append(dialog);
+    vi.advanceTimersByTime(3000);
+    vi.useRealTimers();
+    expect(dialog.querySelector('.big-stamp')?.classList.contains('is-on')).toBe(true);
+    expect(steps.onStamp).toHaveBeenCalledOnce();
+    expect(steps.onGift).toHaveBeenCalledOnce();
+    expect(dialog.textContent).toContain(OUTFITS[3]!.name);
+  });
+
+  it('失敗したら、スタンプは押さない', () => {
+    const dialog = dailyResultDialog({ save: new SaveStore(null), cleared: false, stamped: false, gifts: [], look: plain, lead: 'shiro' }, { retry: vi.fn(), leave: vi.fn(), dress: vi.fn(), onStamp: vi.fn(), onGift: vi.fn() });
+    expect(dialog.querySelector('.big-stamp')).toBeNull();
+    expect(dialog.textContent).toContain('ちょうせん できるよ');
+  });
+});
+
+describe('設定', () => {
+  it('入り切りの様子を、読み上げにも伝える', () => {
+    actions.toggle.mockReturnValue(false);
+    const dialog = settingsDialog(new SaveStore(null), actions, vi.fn(), vi.fn());
+    const music = dialog.querySelector<HTMLButtonElement>('.setting')!;
+    expect(music.getAttribute('aria-checked')).toBe('true');
+    music.click();
+    expect(actions.toggle).toHaveBeenCalledWith('music');
+    expect(music.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('記録を消すには、もう一度たしかめる', () => {
+    const save = new SaveStore(null);
+    clear(save, 3);
+    const onReset = vi.fn();
+    const dialog = settingsDialog(save, actions, vi.fn(), onReset);
+    press(dialog, 'さいしょから');
+    press(dialog, 'やめる');
+    expect(save.totalStars).toBe(6);
+    press(dialog, 'さいしょから');
+    press(dialog, 'けす');
+    expect(save.totalStars).toBe(0);
+    expect(onReset).toHaveBeenCalledOnce();
+  });
+});
+
+describe('友だちに伝える', () => {
+  const url = 'https://example.test/';
+
+  it('端末の共有が使えれば、それを使う', async () => {
+    const device = { share: vi.fn(() => Promise.resolve()) };
+    expect(await share('クリア！', url, device)).toBe('shared');
+    expect(device.share).toHaveBeenCalledWith({ text: 'クリア！', url });
+  });
+
+  it('相手を選ばずに閉じたら、何もしない', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    const device = { share: () => Promise.reject(new DOMException('', 'AbortError')), clipboard: { writeText } as unknown as Clipboard };
+    expect(await share('クリア！', url, device)).toBe('canceled');
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it('共有が使えなければ写し取り、それもだめなら失敗を返す', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    expect(await share('クリア！', url, { clipboard: { writeText } as unknown as Clipboard })).toBe('copied');
+    expect(writeText).toHaveBeenCalledWith(`クリア！\n${url}`);
+    expect(await share('クリア！', url, {})).toBe('failed');
+    expect(canShare({})).toBe(false);
   });
 });
 
@@ -100,7 +259,7 @@ describe('遊んでいる間の表示', () => {
   const stage = findStage('1-1');
 
   it('得点が増えるとゲージがのび、基準を超えると星がつく', () => {
-    const hud = new Hud(stage, () => undefined);
+    const hud = new Hud(stage, () => undefined, plain);
     const marks = (): number => hud.root.querySelectorAll('.gauge-mark.is-on').length;
     hud.setScore(stage.stars[0]);
     for (let i = 0; i < 120; i++) hud.update(1 / 60);
@@ -112,7 +271,7 @@ describe('遊んでいる間の表示', () => {
   });
 
   it('手引きは、名前の出てくるもちうさが話す', () => {
-    const hud = new Hud(findStage('1-4'), () => undefined);
+    const hud = new Hud(findStage('1-4'), () => undefined, plain);
     expect(hud.root.querySelector('.hint')?.classList.contains('is-on')).toBe(true);
     expect(hud.root.querySelector('.hint')?.textContent).toContain('ヨモギ');
     hud.hideHint();
@@ -120,7 +279,7 @@ describe('遊んでいる間の表示', () => {
   });
 
   it('れんさの合図は、しばらくすると消える。続けて出たら入れ替わる', () => {
-    const hud = new Hud(stage, () => undefined);
+    const hud = new Hud(stage, () => undefined, plain);
     hud.showChain(2, 1000);
     hud.showChain(3, 2000);
     expect(hud.root.querySelectorAll('.chain')).toHaveLength(1);
@@ -131,26 +290,26 @@ describe('遊んでいる間の表示', () => {
   });
 
   it('最後の 1 ぴきになったら、そのもちうさが声をかける', () => {
-    const hud = new Hud(stage, () => undefined);
+    const hud = new Hud(stage, () => undefined, plain);
     hud.showLastMochi('anko');
     expect(hud.root.querySelector('.is-notice')?.textContent).toContain('さいご');
   });
 
   it('一時停止を押せる', () => {
     const onPause = vi.fn();
-    press(new Hud(stage, onPause).root, 'いちじ ていし');
+    press(new Hud(stage, onPause, plain).root, 'いちじ ていし');
     expect(onPause).toHaveBeenCalledOnce();
   });
 });
 
 describe('結果', () => {
   const stage = findStage('1-1');
-  const buttons = { retry: vi.fn(), map: vi.fn(), next: vi.fn(), onStar: vi.fn() };
+  const buttons = { retry: vi.fn(), leave: vi.fn(), next: vi.fn(), onStar: vi.fn(), dress: vi.fn(), share: null, onGift: vi.fn() };
   const won = { cleared: true, score: 29000, bonus: 20000, stars: 2 } as const;
 
   it('もらった数だけ、星が順番に光る', () => {
     vi.useFakeTimers();
-    const dialog = resultDialog({ stage, result: won, improved: true, hasNext: true, remaining: 0 }, buttons);
+    const dialog = resultDialog({ stage, result: won, improved: true, hasNext: true, remaining: 0, gifts: [], look: plain }, buttons);
     document.body.append(dialog);
     vi.advanceTimersByTime(5000);
     expect(dialog.querySelectorAll('.big-star.is-on')).toHaveLength(2);
@@ -162,14 +321,14 @@ describe('結果', () => {
   });
 
   it('次の星まであと何点かを教える。3 つ取ったら出さない', () => {
-    const note = (score: number, stars: 1 | 2 | 3): string | undefined => resultDialog({ stage, result: { cleared: true, score, bonus: 0, stars }, improved: false, hasNext: true, remaining: 0 }, buttons).querySelector('.next-star')?.textContent ?? undefined;
+    const note = (score: number, stars: 1 | 2 | 3): string | undefined => resultDialog({ stage, result: { cleared: true, score, bonus: 0, stars }, improved: false, hasNext: true, remaining: 0, gifts: [], look: plain }, buttons).querySelector('.next-star')?.textContent ?? undefined;
     expect(note(stage.stars[1] - 1500, 2)).toContain('1,500てんで ほし 3つ');
     expect(note(stage.stars[1], 3)).toBeUndefined();
   });
 
   it('閉じたあとに、星の音が遅れて鳴ったりしない', () => {
     vi.useFakeTimers();
-    const dialog = resultDialog({ stage, result: won, improved: false, hasNext: true, remaining: 0 }, buttons);
+    const dialog = resultDialog({ stage, result: won, improved: false, hasNext: true, remaining: 0, gifts: [], look: plain }, buttons);
     document.body.append(dialog);
     dialog.remove();
     vi.advanceTimersByTime(5000);
@@ -178,7 +337,7 @@ describe('結果', () => {
   });
 
   it('失敗したら、責めずにもう一度を勧める', () => {
-    const dialog = resultDialog({ stage, result: { cleared: false, score: 0, bonus: 0, stars: 0 }, improved: false, hasNext: true, remaining: 1 }, buttons);
+    const dialog = resultDialog({ stage, result: { cleared: false, score: 0, bonus: 0, stars: 0 }, improved: false, hasNext: true, remaining: 1, gifts: [], look: plain }, buttons);
     expect(dialog.textContent).toContain('もういちど');
     expect(dialog.textContent).not.toContain('つぎへ');
     expect(dialog.textContent).toContain('あと 1ぴき');
@@ -186,17 +345,32 @@ describe('結果', () => {
     expect(buttons.retry).toHaveBeenCalledOnce();
   });
 
+  it('新しいおめかしをもらったら知らせて、すぐに着せに行ける', () => {
+    const dialog = resultDialog({ stage, result: won, improved: false, hasNext: true, remaining: 0, gifts: [OUTFITS[0]!], look: plain }, buttons);
+    expect(dialog.textContent).toContain(OUTFITS[0]!.name);
+    dialog.querySelector<HTMLButtonElement>('.gift')!.click();
+    expect(buttons.dress).toHaveBeenCalledOnce();
+  });
+
+  it('友だちに伝えるボタンは、使える端末でだけ出る', () => {
+    const tell = vi.fn();
+    const info = { stage, result: won, improved: false, hasNext: true, remaining: 0, gifts: [], look: plain };
+    expect(resultDialog(info, buttons).querySelector('[aria-label="ともだちに おしえる"]')).toBeNull();
+    press(resultDialog(info, { ...buttons, share: tell }), 'ともだちに おしえる');
+    expect(tell).toHaveBeenCalledOnce();
+  });
+
   it('最後のステージでは「おしまい」になる', () => {
-    expect(resultDialog({ stage, result: won, improved: false, hasNext: false, remaining: 0 }, buttons).textContent).toContain('おしまい');
+    expect(resultDialog({ stage, result: won, improved: false, hasNext: false, remaining: 0, gifts: [], look: plain }, buttons).textContent).toContain('おしまい');
   });
 
   it('一時停止から、再開・やりなおし・ステージ選択ができる', () => {
-    const menu = { resume: vi.fn(), retry: vi.fn(), map: vi.fn() };
-    const dialog = pauseDialog(stage, document.createElement('div'), menu);
+    const menu = { resume: vi.fn(), retry: vi.fn(), leave: vi.fn() };
+    const dialog = pauseDialog('1-1 はじめの いっぽ', 'ステージを えらぶ', document.createElement('div'), menu);
     press(dialog, 'つづける');
     press(dialog, 'やりなおす');
     press(dialog, 'ステージを えらぶ');
-    expect([menu.resume, menu.retry, menu.map].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
+    expect([menu.resume, menu.retry, menu.leave].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
   });
 });
 

@@ -2,6 +2,7 @@
 import type { GameAudio } from '../audio/audio';
 import * as sounds from '../audio/sounds';
 import type { SongId } from '../audio/songs';
+import type { DateKey } from '../core/calendar';
 import type { SaveStore } from '../core/storage';
 import { SPARE_BONUS, STEP } from '../game/balance';
 import type { GameEvent } from '../game/events';
@@ -15,8 +16,11 @@ import type { StageDef, WorldId } from '../game/stages/types';
 import type { Renderer } from '../gfx/renderer';
 import { StageView } from '../gfx/stageView';
 import type { TextureStore } from '../gfx/textures';
+import { newlyOwned } from '../rewards/outfits';
+import { dailyResultDialog } from '../ui/daily';
 import { pauseDialog, resultDialog } from '../ui/dialogs';
 import { Hud } from '../ui/hud';
+import { lookOf } from '../ui/look';
 import { soundButtons } from '../ui/screens';
 import type { ScreenActions } from '../ui/screens';
 import { Controls } from './controls';
@@ -41,8 +45,12 @@ export interface PlayContext {
   readonly surface: HTMLElement;
   readonly ui: HTMLElement;
   readonly actions: ScreenActions;
+  /** 「きょうの おだい」として遊ぶときの日付。ふつうのステージなら null。 */
+  readonly daily: DateKey | null;
   /** 最後のステージまでクリアして「おしまい」を押した。 */
   readonly finish: () => void;
+  /** 結果を友だちに伝える。使えない端末では null。 */
+  readonly share: ((text: string) => void) | null;
 }
 
 /** 1 ステージを遊ぶ。 */
@@ -67,14 +75,14 @@ export class Play {
   private static readonly usedAbilities = new Map<MochiKind, number>();
 
   constructor(private readonly stage: StageDef, private readonly context: PlayContext) {
-    const { renderer, store, audio, ui, surface } = context;
+    const { renderer, store, audio, ui, surface, save, daily } = context;
     this.session = new Session(stage);
-    this.view = new StageView(store, this.session, renderer.viewport);
+    this.view = new StageView(store, this.session, renderer.viewport, (kind) => save.outfitOf(kind));
     this.view.onBonus = () => {
       this.bonus += SPARE_BONUS;
       audio.bonus();
     };
-    this.hud = new Hud(stage, () => this.pause());
+    this.hud = new Hud(stage, () => this.pause(), lookOf(save), daily !== null);
     ui.replaceChildren(this.hud.root);
     this.controls = new Controls(surface, {
       canAim: () => this.session.canAim && !this.dialog,
@@ -122,11 +130,26 @@ export class Play {
     const { audio, actions, save } = this.context;
     audio.play(sounds.press);
     this.controls.cancel();
-    this.openDialog(pauseDialog(this.stage, soundButtons(save, actions), {
+    const [title, leaveLabel] = this.context.daily ? ['きょうの おだい', 'おだいに もどる'] : [`${this.stage.id} ${this.stage.name}`, 'ステージを えらぶ'];
+    this.openDialog(pauseDialog(title, leaveLabel, soundButtons(save, actions), {
       resume: () => { actions.click(); this.closeDialog(); },
-      retry: () => { actions.click(); actions.play(this.stage.id); },
-      map: () => { actions.click(); actions.openMap(worldOf(this.stage.id)); },
+      retry: () => { actions.click(); this.retry(); },
+      leave: () => { actions.click(); this.leave(); },
     }));
+  }
+
+  /** 同じ内容で、最初からやりなおす。 */
+  retry(): void {
+    const { actions, daily } = this.context;
+    if (daily) actions.playDaily();
+    else actions.play(this.stage.id);
+  }
+
+  /** 遊ぶのをやめて、選ぶ画面へ戻る。 */
+  private leave(): void {
+    const { actions, daily } = this.context;
+    if (daily) actions.openDaily();
+    else actions.openMap(worldOf(this.stage.id));
   }
 
   /** 別のアプリへ移ったときなどに、止まっていなければ止める。 */
@@ -250,14 +273,31 @@ export class Play {
   private showResult(cleared: boolean): void {
     const { result } = this.session;
     if (!result) return;
-    const { audio, actions, save, finish } = this.context;
+    const { audio, actions, save, finish, daily, share } = this.context;
+    const look = lookOf(save);
+    const before = save.progress;
+    save.recordChain(this.session.bestChain);
+    const buttons = {
+      retry: () => { actions.click(); this.retry(); },
+      leave: () => { actions.click(); this.leave(); },
+      dress: () => { actions.click(); actions.openDress(); },
+      onGift: () => audio.play(sounds.gift),
+    };
+    if (daily) {
+      const stamped = cleared && save.stamp(daily);
+      const gifts = newlyOwned(before, save.progress);
+      this.openDialog(dailyResultDialog({ save, cleared, stamped, gifts, look, lead: this.stage.mochi[0]! }, { ...buttons, onStamp: () => audio.play(sounds.stamp) }));
+      return;
+    }
     const improved = cleared && save.record(this.stage.id, result);
+    const gifts = newlyOwned(before, save.progress);
     const next = nextStage(this.stage.id);
-    this.openDialog(resultDialog({ stage: this.stage, result, improved, hasNext: next !== null, remaining: this.session.world.tanukis.length }, {
-      retry: () => { actions.click(); actions.play(this.stage.id); },
-      map: () => { actions.click(); actions.openMap(worldOf(this.stage.id)); },
+    const stars = '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars);
+    this.openDialog(resultDialog({ stage: this.stage, result, improved, hasNext: next !== null, remaining: this.session.world.tanukis.length, gifts, look }, {
+      ...buttons,
       next: () => { actions.click(); if (next) actions.play(next.id); else finish(); },
-      onStar: (index) => audio.play((s) => sounds.star(s, index)),
+      onStar: (index) => audio.play((synth) => sounds.star(synth, index)),
+      share: share && (() => { actions.click(); share(`もちぽん！ ${this.stage.id}「${this.stage.name}」を ${stars} で クリア！ ${result.score.toLocaleString('en-US')}てん`); }),
     }));
   }
 
