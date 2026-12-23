@@ -661,12 +661,12 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 
 /* 横に並べる置き方 */
 .is-side .hud-pause { top: var(--top); left: var(--left); }
-.is-side .hud-coins { top: calc(var(--top) + 62px); left: var(--left); }
-.is-side .scoreboard { top: calc(var(--top) + 106px); left: var(--left); width: calc(var(--frame-left) - var(--left) - 8px); padding-inline: 2px; }
+.is-side .hud-coins { top: calc(var(--frame-roof) + 17px); left: var(--left); }
+.is-side .scoreboard { top: calc(var(--frame-roof) + 57px); left: var(--left); width: calc(var(--frame-left) - var(--left) - 8px); padding-inline: 2px; }
 .is-side .clock { top: calc(var(--frame-roof) - 49px); left: calc(var(--frame-left) + 8px); width: calc(var(--frame-width) - 16px); }
 .is-side .skill { bottom: calc(var(--bottom) + 10px); left: calc((var(--frame-left) + var(--left)) / 2 - var(--skill-size) / 2 - 3px); }
 .is-side .hud-shake { right: calc((var(--frame-left) + var(--right)) / 2 - 32px); bottom: calc(var(--bottom) + 2px); }
-.is-side .combo { top: calc(var(--top) + 78px); right: calc((var(--frame-left) + var(--right)) / 2); flex-direction: column; align-items: center; gap: 2px; translate: 50% 0; }
+.is-side .combo { top: calc(var(--frame-roof) + 26px); right: calc((var(--frame-left) + var(--right)) / 2); flex-direction: column; align-items: center; gap: 2px; translate: 50% 0; }
 .is-side .combo-bar { width: 72px; left: 50%; translate: -50% 0; }
 .is-side > .wide-button { top: var(--top); right: var(--right); }
 .is-side { --skill-size: clamp(76px, calc(var(--frame-left) - 34px), 132px); }
@@ -755,8 +755,14 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
   .cards { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; }
   .card img { width: 108px; height: 108px; }
   .hud { --round-size: 60px; }
-  .is-side .scoreboard { top: calc(var(--top) + 130px); padding-block: 4px 8px; }
-  .is-side .hud-coins { top: calc(var(--top) + 78px); }
+  .is-side .scoreboard { top: calc(var(--frame-roof) + 72px); padding-block: 4px 8px; }
+  .hud-coins .chip { height: 46px; font-size: 19px; }
+  .hud-coins .chip .icon { width: 30px; height: 30px; }
+  .hud-shake { --round-size: 76px; }
+  .hud-shake span { padding: 1px 12px 4px; font-size: 14px; }
+  .skill-note { bottom: -15px; font-size: 18px; }
+  .skill.is-ready .skill-note { font-size: 21px; }
+  .is-side .hud-shake { right: calc((var(--frame-left) + var(--right)) / 2 - 38px); }
   .score-value { font-size: 33px; }
   .scoreboard small { font-size: 13px; }
   .is-tall { --skill-size: 104px; }
@@ -781,6 +787,9 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
   .is-tall .scoreboard { min-width: 128px; padding-inline: 8px; }
   .score-value { font-size: 21px; }
   .bread-tab { width: 45px; height: 45px; }
+  .result-face { width: 82px; height: 82px; }
+  .result-lines { min-width: 150px; }
+  .result-score { font-size: 29px; }
 }
 
 /* 背の低いスマホ */
@@ -880,7 +889,8 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
   .bread-panel .bread-photo { width: 150px; height: 110px; grid-row: 1 / span 3; }
   .bread-panel .hero-bread { height: 98px; }
   .bread-panel .panel-buttons { grid-column: 1 / -1; }
-  .bread-panel .skill-card { grid-column: 2; }
+  .bread-panel .skill-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 10px; grid-column: 2; }
+  .bread-panel .skill-card p { margin: 0; }
   .bread-panel .panel-note { margin: 0; font-size: 13px; }
   .bread-text { margin-bottom: 9px; font-size: 11px; line-height: 1.35; }
   .bread-panel .level { margin-bottom: 9px; }
@@ -895,15 +905,15 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
   .guide-picture .icon { width: 26px; height: 26px; }
   .guide-app { width: 34px; height: 34px; }
   .hud { --round-size: 44px; }
-  .is-side .hud-coins { top: calc(var(--top) + 52px); }
-  .is-side .scoreboard { top: calc(var(--top) + 91px); }
+  .is-side .hud-coins { top: calc(var(--frame-roof) + 15px); }
+  .is-side .scoreboard { top: calc(var(--frame-roof) + 54px); }
   /* 7 けたの点でも、枠からはみ出さない大きさ */
   .is-side .score-value { font-size: min(19px, calc((var(--frame-left) - 32px) / 5.1)); }
   .is-side .clock { top: calc(var(--frame-roof) - 42px); }
   .is-side .clock-face { width: 38px; height: 38px; font-size: 16px; }
   .is-side .loaf { height: 22px; }
   .is-side .loaf-eater { width: 32px; height: 32px; }
-  .is-side .combo { top: calc(var(--top) + 62px); }
+  .is-side .combo { top: calc(var(--frame-roof) + 24px); }
   .hud-shake { --round-size: 52px; }
   .toast { font-size: 13px; }
 }

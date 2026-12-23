@@ -267,12 +267,12 @@ export class BoardView {
     };
     draw(0.15, 0.5, INK);
     draw(0.085, 0.37, color);
-    // 次につなげるパンに、うっすらと印をつける
+    // 次につなげるパンを、輪で囲む。塗りつぶすと顔が隠れてしまう
     const last = chain.at(-1)!;
     for (const piece of this.session.board.pieces) {
       if (piece.state !== 'free' || !canLink(last, piece, this.session.mixLeft > 0) || !isNear(last, piece)) continue;
       const p = this.spot(piece);
-      this.links.circle(p.x, -p.y, piece.r * 1.05 + 0.08 + Math.sin(this.time * 9) * 0.03).fill({ color: 0xffffff, alpha: 0.85 });
+      this.links.circle(p.x, -p.y, piece.r * 1.04 + 0.05 + Math.sin(this.time * 9) * 0.03).stroke({ width: 0.09, color: 0xffffff, alpha: 0.95 });
     }
   }
 
