@@ -8,7 +8,7 @@ function memory(initial?: string): StorageLike & { text: () => string | null } {
   return { getItem: () => text, setItem: (_key, value) => (text = value), text: () => text };
 }
 
-const FRESH: SaveData = { music: true, sound: true, vibration: true, storySeen: false, openAll: false, best: {}, chain: 0, stamps: [], outfits: {}, outfitsSeen: [] };
+const FRESH: SaveData = { music: true, sound: true, vibration: true, fullscreen: false, storySeen: false, openAll: false, best: {}, chain: 0, stamps: [], outfits: {}, outfitsSeen: [] };
 
 const win = (score: number, stars: 1 | 2 | 3): StageResult => ({ cleared: true, score, bonus: 0, stars });
 
@@ -51,8 +51,9 @@ describe('ごほうびの記録', () => {
     store.dress('shiro', 'ribbon');
     expect(new SaveStore(storage).outfitOf('shiro')).toBe('ribbon');
     store.toggle('music');
+    store.setFullscreen(true);
     store.reset();
-    expect(new SaveStore(storage).data).toEqual({ ...FRESH, music: false });
+    expect(new SaveStore(storage).data).toEqual({ ...FRESH, music: false, fullscreen: true });
   });
 
   it('全部のステージを開けても、図鑑や進み具合は変わらない', () => {

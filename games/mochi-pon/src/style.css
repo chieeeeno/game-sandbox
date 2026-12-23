@@ -179,7 +179,12 @@ body {
 
 .top-right { top: var(--top); right: var(--right); }
 .top-left { top: var(--top); left: var(--left); }
-.sound-buttons { display: flex; gap: 10px; }
+.quick-buttons { display: flex; gap: 10px; }
+
+/* 画面を広げるボタン。絵は 2 つ入っていて、今できる方だけを見せる */
+.wide-button .icon:last-child,
+.is-wide .wide-button .icon:first-child { display: none; }
+.is-wide .wide-button .icon:last-child { display: block; }
 
 .chip {
   display: inline-flex;
@@ -701,6 +706,60 @@ body {
 .eraser { margin-top: 14px; }
 .quiet { padding: 6px 10px; border: 0; background: none; color: #a07a62; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
 
+/* ---- 「ホーム画面に追加」の案内 ---- */
+.guide-lead { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; text-align: left; }
+.guide-lead img { width: 62px; height: 68px; object-fit: contain; }
+.guide-lead p { flex: 1; margin: 0; font-size: 14px; line-height: 1.5; }
+.guide-steps { display: grid; gap: 9px; margin: 0; padding: 0; counter-reset: step; list-style: none; }
+
+.guide-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px 8px 14px;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  background: #fff;
+  counter-increment: step;
+  text-align: left;
+}
+
+.guide-step::before {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: #ffd13d;
+  font-size: 13px;
+  line-height: 1;
+  content: counter(step);
+}
+
+.guide-step p { flex: 1; margin: 0; font-size: 15px; line-height: 1.35; }
+.guide-step small { display: block; margin-top: 2px; color: #a07a62; font-size: 11px; }
+
+.guide-picture {
+  display: grid;
+  flex: none;
+  width: 50px;
+  height: 50px;
+  place-items: center;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: linear-gradient(#a5e3fb, #63c7ef);
+}
+
+.guide-picture i { display: grid; }
+.guide-picture .icon { width: 32px; height: 32px; }
+.guide-picture:has(.guide-app) { background: linear-gradient(#ffc9d6, #ff9fb5); }
+.guide-app { width: 40px; height: 42px; object-fit: contain; }
+
 /* ---- 遊んでいる間の表示 ---- */
 .hud {
   position: absolute;
@@ -709,6 +768,9 @@ body {
   padding: var(--top) var(--right) var(--bottom) var(--left);
   --round-size: 50px;
 }
+
+/* 遊んでいる間の広げるボタンは、画面の低い、横に持ったスマホでだけ見せる */
+.hud > .wide-button { display: none; }
 
 .hud-left {
   display: flex;
@@ -838,6 +900,8 @@ body {
 
 /* 文は空白で区切ってあるので、単語の途中では折り返さない */
 .hint p,
+.guide-lead p,
+.guide-step p,
 .card p,
 .gift span,
 .setting span,
@@ -952,7 +1016,7 @@ body {
 
 .panel-buttons.row .pill { flex: 1; min-width: 0; flex-direction: column; gap: 0; min-height: 76px; padding: 4px 2px 9px; border-radius: 24px; font-size: clamp(12px, 3.9vw, 15px); }
 .panel-buttons.row .pill .icon { width: 32px; height: 32px; }
-.pause-panel .sound-buttons { justify-content: center; }
+.pause-panel .quick-buttons { justify-content: center; }
 
 .big-stars { display: flex; justify-content: center; height: 92px; }
 .big-star { width: 92px; height: 92px; margin: 0 -3px; }
@@ -1218,6 +1282,20 @@ body {
 
 /* ---- 横に持ったスマホ ---- */
 @media (orientation: landscape) and (max-height: 480px) {
+  .hud > .wide-button { position: absolute; top: calc(var(--top) + var(--round-size) + 13px); left: var(--left); display: inline-flex; }
+  .is-wide .hud > .wide-button { display: none; }
+  .guide-lead { margin-bottom: 7px; }
+  .guide-lead img { width: 44px; height: 46px; }
+  .guide-lead p { font-size: 13px; line-height: 1.35; }
+  .guide-steps { grid-template-columns: repeat(3, 1fr); }
+  .guide-step { flex-direction: column; gap: 3px; padding: 6px 4px 7px; text-align: center; }
+  .guide-step p { font-size: 12px; }
+  .guide-step small { font-size: 10px; }
+  .guide-picture { width: 40px; height: 40px; border-radius: 12px; }
+  .guide-picture .icon { width: 26px; height: 26px; }
+  .guide-app { width: 32px; height: 34px; }
+  .guide-panel .panel-buttons { margin-top: 8px; }
+  .guide-panel .pill { min-height: 42px; font-size: 16px; }
   .title-tiles { top: calc(var(--top) + var(--round-size) + 14px); gap: 7px; }
   .tile { width: 92px; }
   .tile-face { width: 50px; height: 50px; border-radius: 17px; }
@@ -1268,7 +1346,8 @@ body {
   .sign { padding: 3px 26px 6px; font-size: 18px; }
   .chip { height: 38px; font-size: 15px; }
   .spot { scale: 0.76; }
-  .hint { top: var(--top); max-width: calc(100% - 410px); padding: 0 16px 3px 6px; }
+  /* 右上の得点の枠に重ならない幅で折り返す */
+  .hint { top: var(--top); max-width: calc(100% - 2 * (clamp(150px, 26vw, 230px) + var(--right) + 8px)); padding: 0 16px 3px 6px; }
   .plate span { display: none; }
   .chain { --size: clamp(30px, 11vmin, 48px) !important; top: calc(var(--top) + 2px); }
   .next-star { padding: 1px 10px 3px; font-size: 12px; }
@@ -1291,4 +1370,18 @@ body {
   .pause-panel { display: grid; grid-template-columns: 1fr auto; align-items: center; }
   .pause-panel .panel-buttons { grid-column: 1 / -1; flex-direction: row; margin-top: 8px; }
   .pause-panel .pill { flex: 1; min-height: 50px; padding: 2px 8px 7px; font-size: 15px; }
+}
+
+/* アドレス欄が出ていて、とても低くなっているとき */
+@media (orientation: landscape) and (max-height: 300px) {
+  .title-tiles { top: calc(var(--top) + var(--round-size) + 8px); gap: 3px; }
+  .tile-face { width: 45px; height: 45px; }
+  .tile-face .icon { width: 28px; height: 28px; }
+  .panel { margin-top: 18px; padding-top: 30px; padding-bottom: 12px; }
+  .ribbon { top: -26px; }
+  .guide-lead { margin-bottom: 4px; }
+  .guide-lead img { width: 34px; height: 36px; }
+  .guide-step { padding-block: 4px 5px; }
+  .guide-picture { width: 34px; height: 34px; }
+  .guide-panel .panel-buttons { margin-top: 6px; }
 }

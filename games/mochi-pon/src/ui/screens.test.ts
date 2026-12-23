@@ -8,7 +8,8 @@ import { pauseDialog, resultDialog } from './dialogs';
 import { dressScreen } from './dress';
 import { Hud } from './hud';
 import { lookOf } from './look';
-import { bookScreen, mapScreen, soundButtons, titleScreen } from './screens';
+import { homeScreenDialog } from './guide';
+import { bookScreen, mapScreen, quickButtons, titleScreen } from './screens';
 import type { ScreenActions } from './screens';
 import { settingsDialog } from './settings';
 import { canShare, share } from './share';
@@ -16,7 +17,7 @@ import { CHAPTERS, ENDING, OPENING, storyOverlay } from './story';
 
 const actions = {
   openTitle: vi.fn(), start: vi.fn(), openMap: vi.fn(), openBook: vi.fn(), openDress: vi.fn(), openDaily: vi.fn(), openSettings: vi.fn(), playDaily: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(),
-  toggle: vi.fn<ScreenActions['toggle']>(), canVibrate: false,
+  toggle: vi.fn<ScreenActions['toggle']>(), canVibrate: false, widen: null,
 };
 const clear = (save: SaveStore, count: number): void => {
   for (const { id } of STAGES.slice(0, count)) save.record(id, { cleared: true, score: 30000, bonus: 0, stars: 2 });
@@ -44,7 +45,7 @@ describe('題名', () => {
   });
 
   it('音の切り替えボタンは、今の状態を読み上げ用の名前でも伝える', () => {
-    const buttons = soundButtons(new SaveStore(null), actions);
+    const buttons = quickButtons(new SaveStore(null), actions);
     actions.toggle.mockReturnValue(false);
     press(buttons, 'おんがくをきる');
     expect(actions.toggle).toHaveBeenCalledWith('music');
@@ -206,10 +207,39 @@ describe('友だちに伝える', () => {
 describe('振動の切り替え', () => {
   it('振動できる端末でだけ、ボタンが出る', () => {
     const save = new SaveStore(null);
-    expect(soundButtons(save, actions).querySelectorAll('button')).toHaveLength(2);
-    const buttons = soundButtons(save, { ...actions, canVibrate: true });
+    expect(quickButtons(save, actions).querySelectorAll('button')).toHaveLength(2);
+    const buttons = quickButtons(save, { ...actions, canVibrate: true });
     press(buttons, 'しんどうをきる');
     expect(actions.toggle).toHaveBeenCalledWith('vibration');
+  });
+});
+
+describe('画面を広げるボタン', () => {
+  it('広げられる端末でだけ、題名・遊んでいる画面・一時停止に出る', () => {
+    const save = new SaveStore(null);
+    const places = (widen: ScreenActions['widen']): HTMLElement[] => [
+      titleScreen(save, { ...actions, widen }), new Hud(findStage('1-1'), () => undefined, plain, { ...actions, widen }).root, quickButtons(save, { ...actions, widen }),
+    ];
+    for (const place of places(null)) expect(place.querySelector('.wide-button')).toBeNull();
+    const widen = vi.fn();
+    for (const place of places(widen)) press(place, 'がめんの ひろさ');
+    expect(widen).toHaveBeenCalledTimes(3);
+  });
+
+  it('iPhone への案内は、画面に出る言葉で順番を教える', () => {
+    const onClose = vi.fn();
+    const guide = homeScreenDialog(false, onClose);
+    const steps = [...guide.querySelectorAll('.guide-step')].map((step) => step.textContent);
+    expect(steps).toHaveLength(3);
+    expect(steps[0]).toContain('「共有」');
+    expect(steps[1]).toContain('「ホーム画面に追加」');
+    expect(guide.textContent).not.toContain('Safari');
+    press(guide, 'わかった');
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('LINE などの中で開いているときは、先に Safari で開くように伝える', () => {
+    expect(homeScreenDialog(true, () => undefined).querySelector('.guide-lead')?.textContent).toContain('Safari');
   });
 });
 
@@ -259,7 +289,7 @@ describe('遊んでいる間の表示', () => {
   const stage = findStage('1-1');
 
   it('得点が増えるとゲージがのび、基準を超えると星がつく', () => {
-    const hud = new Hud(stage, () => undefined, plain);
+    const hud = new Hud(stage, () => undefined, plain, actions);
     const marks = (): number => hud.root.querySelectorAll('.gauge-mark.is-on').length;
     hud.setScore(stage.stars[0]);
     for (let i = 0; i < 120; i++) hud.update(1 / 60);
@@ -271,7 +301,7 @@ describe('遊んでいる間の表示', () => {
   });
 
   it('手引きは、名前の出てくるもちうさが話す', () => {
-    const hud = new Hud(findStage('1-4'), () => undefined, plain);
+    const hud = new Hud(findStage('1-4'), () => undefined, plain, actions);
     expect(hud.root.querySelector('.hint')?.classList.contains('is-on')).toBe(true);
     expect(hud.root.querySelector('.hint')?.textContent).toContain('ヨモギ');
     hud.hideHint();
@@ -279,7 +309,7 @@ describe('遊んでいる間の表示', () => {
   });
 
   it('れんさの合図は、しばらくすると消える。続けて出たら入れ替わる', () => {
-    const hud = new Hud(stage, () => undefined, plain);
+    const hud = new Hud(stage, () => undefined, plain, actions);
     hud.showChain(2, 1000);
     hud.showChain(3, 2000);
     expect(hud.root.querySelectorAll('.chain')).toHaveLength(1);
@@ -290,14 +320,14 @@ describe('遊んでいる間の表示', () => {
   });
 
   it('最後の 1 ぴきになったら、そのもちうさが声をかける', () => {
-    const hud = new Hud(stage, () => undefined, plain);
+    const hud = new Hud(stage, () => undefined, plain, actions);
     hud.showLastMochi('anko');
     expect(hud.root.querySelector('.is-notice')?.textContent).toContain('さいご');
   });
 
   it('一時停止を押せる', () => {
     const onPause = vi.fn();
-    press(new Hud(stage, onPause, plain).root, 'いちじ ていし');
+    press(new Hud(stage, onPause, plain, actions).root, 'いちじ ていし');
     expect(onPause).toHaveBeenCalledOnce();
   });
 });

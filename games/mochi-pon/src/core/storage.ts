@@ -26,6 +26,8 @@ export interface SaveData {
   sound: boolean;
   /** 振動させるか。 */
   vibration: boolean;
+  /** 全画面で遊んでいたか。次に遊ぶときも全画面にする。 */
+  fullscreen: boolean;
   /** 始まりのお話を見たか。 */
   storySeen: boolean;
   /** クリアしていないステージも選べるようにするか。 */
@@ -62,12 +64,13 @@ function isDate(raw: unknown): raw is string {
 
 /** 読み込んだ内容を検査し、おかしな部分を既定値に置き換える。 */
 export function sanitizeSave(raw: unknown): SaveData {
-  const save: SaveData = { music: true, sound: true, vibration: true, storySeen: false, openAll: false, best: {}, chain: 0, stamps: [], outfits: {}, outfitsSeen: [] };
+  const save: SaveData = { music: true, sound: true, vibration: true, fullscreen: false, storySeen: false, openAll: false, best: {}, chain: 0, stamps: [], outfits: {}, outfitsSeen: [] };
   if (typeof raw !== 'object' || raw === null) return save;
   const source = raw as Partial<Record<keyof SaveData, unknown>>;
   save.music = source.music !== false;
   save.sound = source.sound !== false;
   save.vibration = source.vibration !== false;
+  save.fullscreen = source.fullscreen === true;
   save.storySeen = source.storySeen === true;
   save.openAll = source.openAll === true;
   save.chain = count(source.chain);
@@ -103,6 +106,13 @@ export class SaveStore {
     this.data[key] = !this.data[key];
     this.save();
     return this.data[key];
+  }
+
+  /** 全画面で遊んでいるかを覚える。 */
+  setFullscreen(on: boolean): void {
+    if (this.data.fullscreen === on) return;
+    this.data.fullscreen = on;
+    this.save();
   }
 
   /** 始まりのお話を見たことを記録する。 */
@@ -179,8 +189,8 @@ export class SaveStore {
 
   /** 進み具合とおめかしを、最初の状態に戻す。音などの設定は残す。 */
   reset(): void {
-    const { music, sound, vibration } = this.data;
-    Object.assign(this.data, sanitizeSave(null), { music, sound, vibration });
+    const { music, sound, vibration, fullscreen } = this.data;
+    Object.assign(this.data, sanitizeSave(null), { music, sound, vibration, fullscreen });
     this.save();
   }
 

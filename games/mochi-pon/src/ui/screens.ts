@@ -31,6 +31,8 @@ export interface ScreenActions {
   readonly toggle: (key: ToggleKey) => boolean;
   /** 振動できる端末か。 */
   readonly canVibrate: boolean;
+  /** 画面を広げる・戻す。広げる方法がない端末や、初めから広い端末では null。 */
+  readonly widen: (() => void) | null;
   /** 押したときの音。 */
   readonly click: () => void;
   /** まだ選べないものを押したときの音。 */
@@ -49,8 +51,13 @@ export function textButton(name: IconName, text: string, color: string, onClick:
   return button;
 }
 
-/** 音楽・効果音・振動の切り替えボタン。振動できない端末では、振動のボタンを出さない。 */
-export function soundButtons(save: SaveStore, actions: Pick<ScreenActions, 'toggle' | 'click' | 'canVibrate'>): HTMLElement {
+/** 画面を広げるボタン。広げている間は、戻すボタンに変わる。どちらの絵を見せるかは style.css で決める。 */
+export function wideButton({ widen, click }: Pick<ScreenActions, 'widen' | 'click'>): HTMLButtonElement | null {
+  return widen && h('button', { class: 'round blue wide-button', label: 'がめんの ひろさを かえる', html: icon('expand') + icon('shrink'), onClick: () => { click(); widen(); } });
+}
+
+/** 音楽・効果音・振動・画面の広さの切り替えボタン。その端末でできないもののボタンは出さない。 */
+export function quickButtons(save: SaveStore, actions: Pick<ScreenActions, 'toggle' | 'click' | 'canVibrate' | 'widen'>): HTMLElement {
   const make = (key: ToggleKey, on: IconName, off: IconName, label: string): HTMLButtonElement => {
     const button = iconButton(save.data[key] ? on : off, '', 'blue', () => {
       show(actions.toggle(key));
@@ -64,7 +71,7 @@ export function soundButtons(save: SaveStore, actions: Pick<ScreenActions, 'togg
     show(save.data[key]);
     return button;
   };
-  return h('div', { class: 'sound-buttons' }, make('music', 'music', 'musicOff', 'おんがく'), make('sound', 'sound', 'soundOff', 'こうかおん'), actions.canVibrate && make('vibration', 'vibration', 'vibrationOff', 'しんどう'));
+  return h('div', { class: 'quick-buttons' }, make('music', 'music', 'musicOff', 'おんがく'), make('sound', 'sound', 'soundOff', 'こうかおん'), actions.canVibrate && make('vibration', 'vibration', 'vibrationOff', 'しんどう'), wideButton(actions));
 }
 
 /** 絵と名前を縦に並べたボタン。badge があれば、右上に印をつける。 */
@@ -87,7 +94,7 @@ export function titleScreen(save: SaveStore, actions: ScreenActions, dailyDone =
       tile('calendar', 'きょうの おだい', 'yellow', dailyDone ? null : '！', go(actions.openDaily)),
       tile('dress', 'おめかし', 'pink', save.newOutfits.length > 0 ? 'NEW' : null, go(actions.openDress)),
       tile('book', 'ずかん', 'green', null, go(actions.openBook))),
-    h('div', { class: 'corner top-right' }, iconButton('gear', 'せってい', 'blue', go(actions.openSettings))),
+    h('div', { class: 'corner top-right' }, wideButton(actions), iconButton('gear', 'せってい', 'blue', go(actions.openSettings))),
     started && h('div', { class: 'corner top-left' }, starCounter(save)));
 }
 

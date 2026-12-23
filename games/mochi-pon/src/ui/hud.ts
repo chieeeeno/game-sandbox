@@ -8,7 +8,8 @@ import type { StageDef } from '../game/stages/types';
 import { formatScore, h } from './dom';
 import { picture } from './look';
 import type { Look } from './look';
-import { iconButton } from './screens';
+import { iconButton, wideButton } from './screens';
+import type { ScreenActions } from './screens';
 
 /** れんさをほめる言葉。2 れんさから順に並べ、それより続いたら最後のものを使う。 */
 const PRAISE = ['いいね！', 'すごい！', 'さいこう！', 'もちぽん！'] as const;
@@ -35,16 +36,17 @@ export class Hud {
 
   /**
    * @param look 今のおめかしをした、もちうさの絵
+   * @param actions 画面を広げるボタンの動き。横に持ったスマホで、まだ広げていないときだけボタンを見せる
    * @param daily 「きょうの おだい」か。星は数えないので、ゲージを出さない
    */
-  constructor(private readonly stage: StageDef, onPause: () => void, private readonly look: Look, daily = false) {
+  constructor(private readonly stage: StageDef, onPause: () => void, private readonly look: Look, actions: Pick<ScreenActions, 'widen' | 'click'>, daily = false) {
     const [two, three] = stage.stars;
     this.marks = [two / three, 1].map((at) => h('span', { class: 'gauge-mark', style: `left:${at * 100}%`, html: icon('starEmpty') }));
     this.tap.append(h('span', {}, 'おす！'));
     this.root = h('div', { class: 'hud' },
       h('div', { class: 'hud-left' }, iconButton('pause', 'いちじ ていし', 'pink', onPause), h('div', { class: 'plate' }, h('b', {}, daily ? 'おだい' : stage.id), !daily && h('span', {}, stage.name))),
       h('div', { class: 'scoreboard' }, this.scoreText, !daily && h('div', { class: 'gauge' }, this.gauge, ...this.marks)),
-      this.bubble, this.tap, this.finger);
+      wideButton(actions), this.bubble, this.tap, this.finger);
     if (stage.hint) this.showHint(stage.hint);
   }
 

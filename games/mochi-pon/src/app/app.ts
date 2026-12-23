@@ -14,11 +14,14 @@ import { challengeOf, challengeStage } from '../rewards/daily';
 import { dailyScreen, dailyWorld } from '../ui/daily';
 import { h } from '../ui/dom';
 import { dressScreen } from '../ui/dress';
+import { homeScreenDialog } from '../ui/guide';
 import { bookScreen, mapScreen, titleScreen } from '../ui/screens';
 import type { ScreenActions } from '../ui/screens';
 import { settingsDialog } from '../ui/settings';
 import { canShare, share } from '../ui/share';
 import { CHAPTERS, ENDING, OPENING, storyOverlay } from '../ui/story';
+import { deviceTraits, FullScreen, isInsideApp, wideMeans } from './fullscreen';
+import { offerSave } from './handoff';
 import { Haptics } from './haptics';
 import { Play } from './play';
 
@@ -27,9 +30,11 @@ type Scene = { readonly kind: 'title'; readonly view: TitleView; readonly world:
 
 /** ゲーム全体。 */
 export class App {
-  private readonly save = new SaveStore(browserStorage());
+  private readonly storage = browserStorage();
+  private readonly save = new SaveStore(this.storage);
   private readonly audio = new GameAudio(this.save.data);
   private readonly haptics = new Haptics(this.save.data);
+  private readonly wide = new FullScreen(wideMeans(deviceTraits()), this.save, (active) => this.ui.classList.toggle('is-wide', active));
   private readonly store: TextureStore;
   private scene: Scene | null = null;
   private lastFrame = 0;
@@ -40,14 +45,14 @@ export class App {
 
   private readonly actions: ScreenActions = {
     openTitle: () => void this.openTitle(),
-    start: () => this.start(),
+    start: () => { this.wide.restore(); this.start(); },
     openMap: (world) => void this.openMap(world ?? worldOf(this.save.nextToPlay)),
     openBook: () => this.ui.replaceChildren(bookScreen(this.save, this.actions)),
     openDress: () => void this.openDress(),
     openDaily: () => void this.openDaily(),
     openSettings: () => this.openSettings(),
-    playDaily: () => void this.startDaily(),
-    play: (id) => this.begin(id),
+    playDaily: () => { this.wide.restore(); void this.startDaily(); },
+    play: (id) => { this.wide.restore(); this.begin(id); },
     toggle: (key) => {
       const on = this.save.toggle(key);
       this.audio.refresh();
@@ -56,6 +61,7 @@ export class App {
     click: () => this.audio.play(sounds.press),
     denied: () => this.audio.play(sounds.denied),
     canVibrate: this.haptics.supported,
+    widen: this.wide.means === 'none' ? null : () => void this.widen(),
   };
 
   constructor(
@@ -104,6 +110,30 @@ export class App {
       this.told.clear();
       void this.openTitle();
     }));
+  }
+
+  /** 画面を広げる・戻す。ボタンでは切り替えられない端末では、やり方を案内する。 */
+  private async widen(): Promise<void> {
+    if (this.wide.means === 'homeScreen') this.showHomeScreenGuide();
+    else if (!(await this.wide.toggle())) this.toast('ごめんね、ここでは ひろげられないみたい');
+  }
+
+  /** 「ホーム画面に追加」の案内を、今の画面の上に出す。遊んでいる最中なら、止めておく。 */
+  private showHomeScreenGuide(): void {
+    if (this.ui.querySelector('.guide-panel')) return;
+    if (this.scene?.kind === 'play') this.scene.play.pauseIfRunning();
+    // 小窓どうしが重ならないように、下の小窓は閉じるまで隠しておく
+    const below = [...this.ui.querySelectorAll<HTMLElement>('.overlay')];
+    const show = (visible: boolean): void => below.forEach((overlay) => { overlay.hidden = !visible; });
+    const withdraw = offerSave(this.storage);
+    const guide = homeScreenDialog(isInsideApp(navigator), () => {
+      this.actions.click();
+      withdraw();
+      guide.remove();
+      show(true);
+    });
+    show(false);
+    this.ui.append(guide);
   }
 
   /** 「あそぶ」を押した。初めてなら、お話を見せてからそのまま最初のステージへ進む。 */
@@ -166,6 +196,7 @@ export class App {
       renderer: this.renderer, store: this.store, audio: this.audio, haptics: this.haptics, save: this.save, surface: this.canvas, ui: this.ui, actions: this.actions,
       daily,
       finish: () => void this.showEnding(),
+      onResume: () => this.wide.restore(),
       share: canShare() ? (text) => void this.share(text) : null,
     });
     this.scene = { kind: 'play', play };
@@ -176,10 +207,15 @@ export class App {
   /** 結果を友だちに伝える。写し取っただけのときは、そのことを知らせる。 */
   private async share(text: string): Promise<void> {
     const outcome = await share(text, location.href.split(/[?#]/)[0]!);
-    if (outcome !== 'copied' && outcome !== 'failed') return;
-    const toast = h('div', { class: 'toast' }, outcome === 'copied' ? 'コピーしたよ。ともだちに おくってね' : 'ごめんね、おくれなかったよ');
-    this.ui.append(toast);
-    setTimeout(() => toast.remove(), 2400);
+    if (outcome === 'copied') this.toast('コピーしたよ。ともだちに おくってね');
+    if (outcome === 'failed') this.toast('ごめんね、おくれなかったよ');
+  }
+
+  /** しばらくすると消える、短い知らせ。 */
+  private toast(text: string): void {
+    const element = h('div', { class: 'toast' }, text);
+    this.ui.append(element);
+    setTimeout(() => element.remove(), 2400);
   }
 
   /** 遊んでいる最中のステージ。開発中の確認に使う。 */
@@ -252,7 +288,10 @@ export class App {
       if (document.hidden && this.scene?.kind === 'play') this.scene.play.pauseIfRunning();
     });
     window.addEventListener('keydown', (event) => {
-      if (event.repeat || this.scene?.kind !== 'play') return;
+      if (event.repeat) return;
+      // ページの中を探すときの Ctrl + F などとは区別する
+      if (event.code === 'KeyF' && !event.ctrlKey && !event.metaKey && !event.altKey) this.actions.widen?.();
+      if (this.scene?.kind !== 'play') return;
       if (event.code === 'Escape' || event.code === 'KeyP') this.scene.play.pause();
       if (event.code === 'KeyR') this.scene.play.retry();
     });

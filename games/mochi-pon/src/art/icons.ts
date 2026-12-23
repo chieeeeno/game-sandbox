@@ -3,9 +3,14 @@ import { INK } from './svg';
 
 /** アイコンの種類。 */
 export type IconName =
-  | 'pause' | 'play' | 'retry' | 'list' | 'next' | 'back' | 'home' | 'music' | 'musicOff' | 'sound' | 'soundOff' | 'vibration' | 'vibrationOff' | 'book' | 'lock' | 'star' | 'starEmpty' | 'close' | 'hand' | 'tap' | 'gear' | 'dress' | 'calendar' | 'share' | 'check';
+  | 'pause' | 'play' | 'retry' | 'list' | 'next' | 'back' | 'home' | 'music' | 'musicOff' | 'sound' | 'soundOff' | 'vibration' | 'vibrationOff' | 'book' | 'lock' | 'star' | 'starEmpty' | 'close' | 'hand' | 'tap' | 'gear' | 'dress' | 'calendar' | 'share' | 'check' | 'expand' | 'shrink' | 'addHome';
 
 const STAR = 'M24 4.5l5.9 12.3 13.5 1.8-9.9 9.4 2.5 13.4L24 34.9l-12 6.5 2.5-13.4-9.9-9.4 13.5-1.8z';
+
+/** 斜めに向き合う 2 本の矢印。線だけなので、ふちの分だけ太い線を先に引く。 */
+function arrows(path: string): string {
+  return `<path d="${path}" fill="none" stroke-width="13"/><path d="${path}" fill="none" stroke="#fff" stroke-width="6.500"/>`;
+}
 
 const SHAPES: Readonly<Record<IconName, string>> = {
   pause: '<rect x="11" y="9" width="10" height="30" rx="4"/><rect x="27" y="9" width="10" height="30" rx="4"/>',
@@ -31,6 +36,9 @@ const SHAPES: Readonly<Record<IconName, string>> = {
   calendar: '<path d="M10 9h28q4 0 4 4v24q0 4-4 4H10q-4 0-4-4V13q0-4 4-4z"/><path d="M6.500 18.500h35" stroke-width="4"/><path d="M15 5v8M33 5v8" fill="none" stroke-width="9"/><path d="M15 5v8M33 5v8" fill="none" stroke="#fff" stroke-width="3.500"/><circle cx="24" cy="30" r="6" fill="#ff7b7b" stroke-width="3"/>',
   share: '<path d="M24 4l10.500 11h-6.500v15h-8V15h-6.500z"/><path d="M12 21H8.500q-2.500 0-2.500 2.500V40q0 3 3 3h30q3 0 3-3V23.500Q42 21 39.500 21H36v6h.5v10.500h-25V27h.5z"/>',
   check: '<path d="M8 24.500L13.500 19l7 7L35 10.500l5.500 5.500L20.500 37z"/>',
+  expand: arrows('M28 7.500h12.500V20M40 8L29 19M20 40.500H7.500V28M8 40L19 29'),
+  shrink: arrows('M41 19.500H28.500V7M29 19L41 7M7 28.500h12.500V41M19 29L7 41'),
+  addHome: '<rect x="6" y="6" width="36" height="36" rx="9"/><path d="M24 14.500v19M14.500 24h19" stroke-width="6"/>',
   hand: '<path d="M17 6q3.5 0 3.5 3.500V21l2-.500q1.8-2.5 4.5-.8 2-1.7 4.3.4 2.7-1 4.3 1.3 5 3 3.4 10.6-1.2 7.5-5 11H18Q8.5 33 6.5 28.500q0-3.5 3.7-2.300l3.3 2.800V9.500Q13.5 6 17 6z"/>',
   tap: '<path d="M20 14q3.4 0 3.4 3.400V26l1.8-.5q1.7-2.3 4.3-.7 1.9-1.6 4 .4 2.6-1 4 1.3 4.7 2.8 3.2 9.7-1.1 5-3.6 8.800H20.600Q12 37 10 33q0-3.3 3.5-2.200l3.1 2.600V17.400Q16.6 14 20 14z"/><path d="M9 8l4 4M20 3v6M31 8l-4 4M5 18h6" fill="none" stroke-width="4"/>',
 };

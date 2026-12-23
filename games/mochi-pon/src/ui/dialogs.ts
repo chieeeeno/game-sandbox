@@ -26,10 +26,10 @@ export function giftCard(outfit: Outfit, model: MochiKind, onOpen: () => void): 
 }
 
 /** 一時停止の小窓。title は、今遊んでいるもの。 */
-export function pauseDialog(title: string, leaveLabel: string, sounds: HTMLElement, actions: { readonly resume: () => void; readonly retry: () => void; readonly leave: () => void }): HTMLElement {
+export function pauseDialog(title: string, leaveLabel: string, settings: HTMLElement, actions: { readonly resume: () => void; readonly retry: () => void; readonly leave: () => void }): HTMLElement {
   return dialog('pause-panel', 'ひとやすみ',
     h('p', { class: 'panel-note' }, title),
-    sounds,
+    settings,
     h('div', { class: 'panel-buttons' },
       textButton('play', 'つづける', 'pink', actions.resume),
       textButton('retry', 'やりなおす', 'yellow', actions.retry),

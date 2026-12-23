@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEY } from '../core/storage';
 import { STAGES } from '../game/stages/index';
 import type { Renderer } from '../gfx/renderer';
-import { FakeStore, stubCanvas } from '../testing/fakes';
+import { FakeStore, stubCanvas, stubFullscreen } from '../testing/fakes';
 import { App } from './app';
 
 let store: FakeStore;
@@ -208,5 +208,78 @@ describe('App', () => {
     press('.map-head button');
     await appears('.title-screen');
     expect(store.keys.has('outfit/santa/shiro')).toBe(true);
+  });
+
+  describe('広い画面', () => {
+    const saved = (): boolean => JSON.parse(localStorage.getItem(STORAGE_KEY)!).fullscreen;
+
+    it('題名のボタンか F キーで切り替わり、次に開いたときのために覚える', async () => {
+      const { request } = stubFullscreen();
+      boot();
+      await app.openTitle();
+      press('.wide-button');
+      await vi.waitFor(() => expect(ui.classList.contains('is-wide')).toBe(true));
+      expect(saved()).toBe(true);
+      const key = (init: KeyboardEventInit): void => void window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', ...init }));
+      // ページの中を探すときのキーには反応しない
+      key({ ctrlKey: true });
+      key({ metaKey: true });
+      expect(ui.classList.contains('is-wide')).toBe(true);
+      key({});
+      await vi.waitFor(() => expect(ui.classList.contains('is-wide')).toBe(false));
+      expect(saved()).toBe(false);
+      expect(request).toHaveBeenCalledOnce();
+    });
+
+    it('別のアプリから戻って「つづける」を押すと、また広がる', async () => {
+      const browser = stubFullscreen();
+      boot();
+      await app.startStage('1-1');
+      press('.hud > .wide-button');
+      await vi.waitFor(() => expect(ui.classList.contains('is-wide')).toBe(true));
+      browser.switchApp();
+      expect([has('.pause-panel'), ui.classList.contains('is-wide')]).toEqual([true, false]);
+      press('.pause-panel .pill.pink');
+      expect(has('.pause-panel')).toBe(false);
+      await vi.waitFor(() => expect(ui.classList.contains('is-wide')).toBe(true));
+    });
+
+    it('前に広い画面で遊んでいたら、「つづきから」を押したときに広がる', async () => {
+      const { request } = stubFullscreen();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ storySeen: true, fullscreen: true }));
+      boot();
+      await app.openTitle();
+      expect(request).not.toHaveBeenCalled();
+      press('.pill.big');
+      expect(request).toHaveBeenCalledWith({ navigationUI: 'hide' });
+      await appears('.map-screen');
+    });
+
+    it('広げられなかったら、そのことを知らせる', async () => {
+      stubFullscreen().request.mockRejectedValue(new TypeError('だめ'));
+      boot();
+      await app.openTitle();
+      press('.wide-button');
+      await appears('.toast');
+      expect(ui.classList.contains('is-wide')).toBe(false);
+    });
+
+    it('iPhone では、ゲームを止めて案内を出す。その間だけ、記録をアドレスに書いておく', async () => {
+      const { request } = stubFullscreen();
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1');
+      (window as unknown as { happyDOM: { setURL: (url: string) => void } }).happyDOM.setURL('https://game.test/');
+      saveCleared(2);
+      boot();
+      await app.startStage('1-3');
+      press('.hud > .wide-button');
+      expect(has('.guide-panel')).toBe(true);
+      expect(request).not.toHaveBeenCalled();
+      expect(location.search).toContain('save=');
+      // 後ろの小窓は、重ならないように隠れている
+      const pause = ui.querySelector('.pause-panel')!.closest<HTMLElement>('.overlay')!;
+      expect(pause.hidden).toBe(true);
+      press('.guide-panel .pill');
+      expect([has('.guide-panel'), pause.hidden, location.href]).toEqual([false, false, 'https://game.test/']);
+    });
   });
 });

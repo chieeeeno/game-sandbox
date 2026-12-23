@@ -18,7 +18,7 @@ import { Haptics } from './haptics';
 import { Play } from './play';
 
 const viewport = { width: 844, height: 390 };
-const actions = { openTitle: vi.fn(), start: vi.fn(), openMap: vi.fn(), openBook: vi.fn(), openDress: vi.fn(), openDaily: vi.fn(), openSettings: vi.fn(), playDaily: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(), toggle: vi.fn(() => true), canVibrate: false };
+const actions = { openTitle: vi.fn(), start: vi.fn(), openMap: vi.fn(), openBook: vi.fn(), openDress: vi.fn(), openDaily: vi.fn(), openSettings: vi.fn(), playDaily: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(), toggle: vi.fn(() => true), canVibrate: false, widen: null };
 const vibrate = vi.fn();
 const audio = { handle: vi.fn(), play: vi.fn(), playSong: vi.fn(), bonus: vi.fn() };
 
@@ -30,7 +30,7 @@ function start(id: StageId, { save = new SaveStore(null), daily = null as string
   const surface = document.createElement('div');
   document.body.replaceChildren(surface, ui);
   const finish = vi.fn<() => void>();
-  const play = new Play(stage, { renderer: { viewport } as Renderer, store, audio: audio as unknown as GameAudio, haptics: new Haptics({ vibration: true }, vibrate), save, surface, ui, actions, daily, finish, share: null });
+  const play = new Play(stage, { renderer: { viewport } as Renderer, store, audio: audio as unknown as GameAudio, haptics: new Haptics({ vibration: true }, vibrate), save, surface, ui, actions, daily, finish, onResume: vi.fn(), share: null });
   return { play, ui, surface, save, finish };
 }
 

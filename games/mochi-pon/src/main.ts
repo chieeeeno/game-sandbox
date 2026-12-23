@@ -1,7 +1,10 @@
 /** 起動。 */
 import './style.css';
 import { App } from './app/app';
+import { deviceTraits, wideMeans } from './app/fullscreen';
+import { keepAddress, receiveSave } from './app/handoff';
 import { registerOffline } from './app/offline';
+import { browserStorage } from './core/storage';
 import { Renderer } from './gfx/renderer';
 import { h } from './ui/dom';
 import { loadFont } from './ui/font';
@@ -24,6 +27,9 @@ async function start(root: HTMLElement): Promise<void> {
 }
 
 registerOffline();
+const traits = deviceTraits();
+if (wideMeans(traits) === 'homeScreen') keepAddress();
+receiveSave(browserStorage(), traits.installed);
 const root = document.querySelector<HTMLElement>('#app');
 if (!root) throw new Error('#app が見つかりません');
 start(root).catch((error: unknown) => {

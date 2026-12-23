@@ -1,6 +1,6 @@
 /** テストで使う、本物の代わり。配布用のファイルには入らない。 */
 import { Sprite, Texture } from 'pixi.js';
-import { vi } from 'vitest';
+import { onTestFinished, vi } from 'vitest';
 import type { BakedArt } from '../gfx/textures';
 
 /** 絵を実際には描かず、名前だけを覚える置き場。用意していない絵を使おうとしたら失敗する。 */
@@ -37,6 +37,54 @@ export class FakeStore {
   swap(_sprite: Sprite, key: string): void {
     this.get(key);
   }
+}
+
+/** happy-dom に無い、全画面の仕組み。 */
+export interface FakeFullscreen {
+  /** 全画面にする命令。断らせたいときは、答えを差し替える。 */
+  readonly request: ReturnType<typeof vi.fn<(options?: FullscreenOptions) => Promise<void>>>;
+  /** Esc や「戻る」で、遊ぶ人が全画面を終わらせる。 */
+  readonly end: () => void;
+  /** 別のアプリへ移って、戻ってくる。Android のように、そのとき全画面も終わる。 */
+  readonly switchApp: () => void;
+  /** 別の窓を見て、戻ってくる。パソコンのように、全画面は続いている。 */
+  readonly glance: () => void;
+}
+
+/** 全画面の仕組みを用意する。テストが終わると片づく。 */
+export function stubFullscreen(): FakeFullscreen {
+  let element: Element | null = null;
+  const change = (next: Element | null): void => {
+    element = next;
+    document.dispatchEvent(new Event('fullscreenchange'));
+  };
+  const define = (target: object, name: string, value: PropertyDescriptor): void => {
+    Object.defineProperty(target, name, { configurable: true, ...value });
+    onTestFinished(() => void Reflect.deleteProperty(target, name));
+  };
+  const request = vi.fn<(options?: FullscreenOptions) => Promise<void>>(async () => change(document.documentElement));
+  define(document, 'fullscreenEnabled', { value: true });
+  define(document, 'fullscreenElement', { get: () => element });
+  define(document, 'exitFullscreen', { value: async () => change(null) });
+  define(document.documentElement, 'requestFullscreen', { value: request });
+  const hide = (hidden: boolean): void => {
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+  return {
+    request,
+    end: () => change(null),
+    switchApp: () => {
+      // 隠れている間は知らせが届かず、戻ってきてから「終わった」と分かる
+      hide(true);
+      hide(false);
+      change(null);
+    },
+    glance: () => {
+      hide(true);
+      hide(false);
+    },
+  };
 }
 
 /** 文字の幅などを適当に答える、偽の 2D 描画。 */

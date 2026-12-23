@@ -21,7 +21,7 @@ import { dailyResultDialog } from '../ui/daily';
 import { pauseDialog, resultDialog } from '../ui/dialogs';
 import { Hud } from '../ui/hud';
 import { lookOf } from '../ui/look';
-import { soundButtons } from '../ui/screens';
+import { quickButtons } from '../ui/screens';
 import type { ScreenActions } from '../ui/screens';
 import { Controls } from './controls';
 import type { Haptics } from './haptics';
@@ -49,6 +49,8 @@ export interface PlayContext {
   readonly daily: DateKey | null;
   /** 最後のステージまでクリアして「おしまい」を押した。 */
   readonly finish: () => void;
+  /** 一時停止をやめて、続きを遊ぶ。 */
+  readonly onResume: () => void;
   /** 結果を友だちに伝える。使えない端末では null。 */
   readonly share: ((text: string) => void) | null;
 }
@@ -82,7 +84,7 @@ export class Play {
       this.bonus += SPARE_BONUS;
       audio.bonus();
     };
-    this.hud = new Hud(stage, () => this.pause(), lookOf(save), daily !== null);
+    this.hud = new Hud(stage, () => this.pause(), lookOf(save), context.actions, daily !== null);
     ui.replaceChildren(this.hud.root);
     this.controls = new Controls(surface, {
       canAim: () => this.session.canAim && !this.dialog,
@@ -131,8 +133,8 @@ export class Play {
     audio.play(sounds.press);
     this.controls.cancel();
     const [title, leaveLabel] = this.context.daily ? ['きょうの おだい', 'おだいに もどる'] : [`${this.stage.id} ${this.stage.name}`, 'ステージを えらぶ'];
-    this.openDialog(pauseDialog(title, leaveLabel, soundButtons(save, actions), {
-      resume: () => { actions.click(); this.closeDialog(); },
+    this.openDialog(pauseDialog(title, leaveLabel, quickButtons(save, actions), {
+      resume: () => { actions.click(); this.context.onResume(); this.closeDialog(); },
       retry: () => { actions.click(); this.retry(); },
       leave: () => { actions.click(); this.leave(); },
     }));
