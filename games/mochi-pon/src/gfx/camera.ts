@@ -31,9 +31,20 @@ const GROUND_DEPTH = 1.1;
 /** 低いステージでも、これだけの高さは映す（メートル）。 */
 const MIN_HEADROOM = 7;
 
+/** 横に持ったスマホでの、その高さ。空を減らして、キャラクターを大きく映す。 */
+const LOW_HEADROOM = 5.2;
+
+/** 横長でこれより低ければ、横に持ったスマホとみなす。style.css の区切りとそろえる。 */
+const LOW_SCREEN = 480;
+
 /** 縦長の画面か。 */
 export function isPortrait({ width, height }: Viewport): boolean {
   return height > width;
+}
+
+/** 横に持ったスマホか。 */
+function isLow(viewport: Viewport): boolean {
+  return !isPortrait(viewport) && viewport.height <= LOW_SCREEN;
 }
 
 /** 世界の位置を画面の位置に直す。 */
@@ -51,7 +62,7 @@ export function overview(viewport: Viewport, layout: StageLayout): View {
   const { width, height } = viewport;
   // 縦長の画面では横幅が貴重なので、順番待ちの列は端が切れてもよい
   const left = isPortrait(viewport) ? -2.7 : STAGE_LEFT;
-  const top = Math.max(MIN_HEADROOM, layout.top + 1.2);
+  const top = Math.max(isLow(viewport) ? LOW_HEADROOM : MIN_HEADROOM, layout.top + 1.2);
   const scale = Math.min(width / (layout.right - left), (height - HUD_HEIGHT) / (top + GROUND_DEPTH));
   // 縦に余ったぶんは、ほとんどを空に回す。下には、親指で引っぱれるだけの余地を残す
   const spare = height - HUD_HEIGHT - (top + GROUND_DEPTH) * scale;
@@ -80,7 +91,8 @@ export function follow(viewport: Viewport, layout: StageLayout, target: Vec): Vi
   const whole = overview(viewport, layout);
   const near = whole.scale * lerp(1, maxZoom(viewport), isPortrait(viewport) ? 0.85 : 0.6);
   const aboveGround = toScreen(whole, viewport, { x: 0, y: 0 }).y - HUD_HEIGHT;
-  const scale = clamp(aboveGround / (target.y + 1.5), whole.scale * 0.5, near);
+  const far = whole.scale * (isLow(viewport) ? 0.4 : 0.5);
+  const scale = clamp(aboveGround / (target.y + 1.5), far, near);
   const view = onGround({ x: target.x + (viewport.width / scale) * 0.12, y: 0, scale }, viewport, layout, whole);
   // それでも収まらないほど高いときだけ見上げる
   const ceiling = view.y + (viewport.height / 2 - HUD_HEIGHT) / scale - 1.4;

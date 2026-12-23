@@ -11,6 +11,8 @@ const SCREENS: readonly (readonly [string, Viewport])[] = [
   ['小さいノートPC', { width: 1280, height: 640 }],
   ['iPhone 縦', { width: 390, height: 750 }],
   ['iPhone 横', { width: 844, height: 340 }],
+  ['iPhone 横・アドレス欄つき', { width: 844, height: 306 }],
+  ['小さい Android 横・アドレス欄つき', { width: 640, height: 280 }],
   ['小さい Android 縦', { width: 360, height: 600 }],
   ['iPad 縦', { width: 820, height: 1106 }],
   ['超横長', { width: 3440, height: 900 }],
@@ -77,6 +79,24 @@ describe('高く打ち上げたとき', () => {
     const view = follow(viewport, STAGES[0]!.layout, target);
     expect(toScreen(view, viewport, target).y).toBeGreaterThan(40);
     expect(toScreen(view, viewport, { x: 9, y: 0 }).y).toBeLessThan(viewport.height);
+  });
+});
+
+describe('横に持ったスマホ', () => {
+  it('アドレス欄で低くなっても、低いステージなら全画面のときに近い大きさで映る', () => {
+    const { layout } = STAGES.find((s) => s.id === '2-3')!;
+    const withBar = overview({ width: 844, height: 306 }, layout).scale;
+    const full = overview({ width: 844, height: 390 }, layout).scale;
+    expect(withBar / full).toBeGreaterThan(0.95);
+  });
+
+  it('大きく映すようにしても、高く打ち上げたときは、これまでと同じところまで引いて映す', () => {
+    const { layout } = STAGES.find((s) => s.id === '2-3')!;
+    const viewport = { width: 844, height: 306 };
+    // 高さ 12 メートルでも、もちうさと地面が一緒に見える
+    const view = follow(viewport, layout, { x: 5, y: 12 });
+    expect(toScreen(view, viewport, { x: 5, y: 12 }).y).toBeGreaterThan(40);
+    expect(toScreen(view, viewport, { x: 5, y: 0 }).y).toBeLessThan(viewport.height);
   });
 });
 
