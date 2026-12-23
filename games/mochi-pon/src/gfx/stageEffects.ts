@@ -5,6 +5,8 @@ import type { Vec } from '../core/math';
 import type { Block, Mochi } from '../game/entities';
 import type { GameEvent } from '../game/events';
 import type { MaterialId } from '../game/materials';
+import { ABILITY } from '../game/mochi';
+import type { BouncerLook } from '../game/stages/types';
 import { BALLOON_COLORS } from '../art/props';
 import { INK } from '../art/svg';
 import type { Particles } from './particles';
@@ -18,6 +20,28 @@ const DEBRIS: Readonly<Record<MaterialId, { readonly kind: ParticleKind; readonl
   snow: { kind: 'flake', count: 22, size: 0.34 },
   sand: { kind: 'flake', count: 20, size: 0.2, tint: 0xf0c983 },
   melon: { kind: 'wedge', count: 13, size: 0.5 },
+  straw: { kind: 'stalk', count: 14, size: 0.42 },
+  pumpkin: { kind: 'chip', count: 13, size: 0.5, tint: 0xffb04a },
+  bamboo: { kind: 'splinter', count: 9, size: 0.4, tint: 0xa9e07a },
+  paper: { kind: 'confetti', count: 14, size: 0.4, tint: 0xfff6e0 },
+  coral: { kind: 'chip', count: 11, size: 0.38, tint: 0xffa5a5 },
+  egg: { kind: 'yolk', count: 10, size: 0.5 },
+  cloud: { kind: 'puff', count: 8, size: 0.62 },
+  crystal: { kind: 'shard', count: 11, size: 0.4, tint: 0xd9c2ff },
+};
+
+/** 丸い物が割れたときの、かけ声と色。 */
+const SMASHES: Readonly<Partial<Record<MaterialId, { readonly word: string; readonly color: string; readonly ring: number; readonly juice: number }>>> = {
+  melon: { word: 'スイカわり！', color: '#ff9c9c', ring: 0xff8d8d, juice: 0xff6f6f },
+  pumpkin: { word: 'ぱっかーん！', color: '#ffc97a', ring: 0xffc97a, juice: 0xffb04a },
+  egg: { word: 'ぱかっ！', color: '#ffe08a', ring: 0xffe08a, juice: 0xffc94d },
+};
+
+/** はね返す物の、かけ声と色。 */
+const BOUNCES: Readonly<Record<BouncerLook, { readonly word: string; readonly color: string; readonly tint: number }>> = {
+  drum: { word: 'どん！', color: '#ffe066', tint: 0xffe08a },
+  kinoko: { word: 'ぽよーん！', color: '#ffc9a0', tint: 0xffb08a },
+  kurage: { word: 'ぷるん！', color: '#ffc4e0', tint: 0xffc4e0 },
 };
 
 /** 花火の色。 */
@@ -58,7 +82,7 @@ export class StageEffects {
       case 'broken':
         this.debris(event.block, DEBRIS[event.block.material].count);
         this.dust(event.block.pose, event.block.material === 'sand' ? 9 : 4, 0.55, event.block.material === 'sand' ? 0xffe3a8 : undefined);
-        if (event.block.material === 'melon') this.smash(event.block.pose);
+        if (SMASHES[event.block.material]) this.smash(event.block);
         else this.points(event.block.pose, event.points, false);
         break;
       case 'pop':
@@ -83,8 +107,27 @@ export class StageEffects {
         this.blast(event);
         break;
       case 'drum':
-        this.ring(event.drum.pose, 2.6, 0xffe08a);
-        this.word('どん！', { x: event.drum.pose.x, y: event.drum.pose.y + 1.1 }, 26, '#ffe066', 0.8);
+        this.ring(event.drum.pose, 2.6, BOUNCES[event.drum.look].tint);
+        this.word(BOUNCES[event.drum.look].word, { x: event.drum.pose.x, y: event.drum.pose.y + 1.1 }, 26, BOUNCES[event.drum.look].color, 0.8);
+        break;
+      case 'warp':
+        for (const at of [event.from, event.to]) {
+          this.ring(at, 2.8, 0xd9c8ff);
+          this.burst('spark', at, 9, 0.44, 6, 0xe3d6ff);
+        }
+        this.word('ワープ！', { x: event.to.x, y: event.to.y + 1.5 }, 25, '#d9c8ff', 0.8);
+        break;
+      case 'erupt':
+        this.shake(0.4);
+        this.ring(event.geyser.pose, 3, 0xbdf0ff);
+        this.word('ぷしゅーっ！', { x: event.geyser.pose.x, y: event.geyser.pose.y + 1.2 }, 28, '#bdf0ff', 1);
+        break;
+      case 'zap':
+        this.shake(0.7);
+        this.puff({ x: event.x, y: event.top }, 1.2, 8);
+        this.ring({ x: event.x, y: event.bottom }, 3.2, 0xffe45c);
+        this.burst('spark', { x: event.x, y: event.bottom + 0.2 }, 14, 0.5, 8, 0xfff0a0);
+        this.word('ぴしゃーん！', { x: event.x, y: event.bottom + 1.5 }, 30, '#ffe45c', 1);
         break;
       case 'vanish':
         this.puff(event.mochi.pose, 0.8, 5);
@@ -106,6 +149,19 @@ export class StageEffects {
       // 戻ってくる間は、くるりと輪の跡を引く
       this.particles.emit({ kind: 'streak', x: mochi.pose.x, y: mochi.pose.y, life: 0.34, size: [1.3, 0.3], angle: -Math.atan2(v.y, v.x), alpha: 0.8, tint: 0xffe3b0 });
       if (Math.random() < 0.4) this.particles.emit({ kind: 'star', x: mochi.pose.x + random(-0.3, 0.3), y: mochi.pose.y + random(-0.3, 0.3), vy: random(-0.5, 0.8), gravity: 3, life: 0.6, size: [0.26, 0.1], angle: random(0, 6), spin: random(-6, 6) });
+    } else if (mochi.type === 'mitarashi' && mochi.sinceAbility !== null && !mochi.stomped) {
+      // 遠くから、とろりとした粒が集まってくる
+      for (let i = 0; i < 2; i++) {
+        const a = random(0, Math.PI * 2);
+        const r = ABILITY.pull.radius * random(0.5, 0.95);
+        const life = 0.36;
+        this.particles.emit({ kind: 'flake', x: mochi.pose.x + Math.cos(a) * r, y: mochi.pose.y + Math.sin(a) * r, vx: (-Math.cos(a) * r) / life, vy: (-Math.sin(a) * r) / life, life, size: [0.3, 0.12], tint: 0xf0a53a });
+      }
+      if (Math.random() < 0.3) this.particles.emit({ kind: 'ring', x: mochi.pose.x, y: mochi.pose.y, life: 0.4, size: [ABILITY.pull.radius * 1.9, 0.5], tint: 0xffcf7a, alpha: 0.8 });
+    } else if (mochi.type === 'kashiwa' && mochi.sinceAbility !== null && mochi.sinceHit === null) {
+      if (Math.random() < 0.6) this.particles.emit({ kind: 'streak', x: mochi.pose.x + random(-0.9, 0.2), y: mochi.pose.y + random(0.2, 1), vx: v.x * 0.1, life: 0.4, size: [1.3, 0.5], angle: -Math.atan2(v.y, v.x), alpha: 0.6 });
+    } else if (mochi.type === 'kabo' && mochi.sinceAbility !== null && mochi.sinceHit === null) {
+      if (Math.random() < 0.7) this.particles.emit({ kind: 'smoke', x: mochi.pose.x + random(-0.8, 0.4), y: mochi.pose.y + random(-0.8, 0.8), vx: v.x * 0.08, drag: 1.5, life: 0.6, size: [0.5, 1], alpha: 0.5, tint: 0xffe2b0 });
     } else if (mochi.sinceHit === null) {
       this.wake(mochi, v);
     }
@@ -139,6 +195,21 @@ export class StageEffects {
         // くるみのかけら
         if (Math.random() < 0.18) this.particles.emit({ kind: 'chip', ...drift, gravity: 6, life: 0.6, size: [0.17, 0.12], angle: random(0, 6), spin: random(-7, 7), tint: 0xf0c98c });
         break;
+      case 'kabo':
+        // かぼちゃの種
+        if (Math.random() < 0.2) this.particles.emit({ kind: 'petal', ...drift, gravity: 5, life: 0.6, size: [0.17, 0.12], angle: random(0, 6), spin: random(-6, 6), tint: 0xffe9a8 });
+        break;
+      case 'warabi':
+        // 小さな泡
+        if (Math.random() < 0.3) this.particles.emit({ kind: 'bubble', ...drift, gravity: -1.5, drag: 1, life: 0.8, size: [0.16, 0.3], alpha: 0.9 });
+        break;
+      case 'mitarashi':
+        // とろりと落ちるたれ
+        if (Math.random() < 0.2) this.particles.emit({ kind: 'flake', ...drift, gravity: 8, life: 0.55, size: [0.16, 0.1], tint: 0xe08a24 });
+        break;
+      case 'kashiwa':
+        if (Math.random() < 0.18) this.particles.emit({ kind: 'sprig', ...drift, gravity: 1.4, life: 0.9, size: [0.26, 0.18], angle: random(0, 6), spin: random(-4, 4), tint: 0xb8e09a });
+        break;
     }
   }
 
@@ -164,11 +235,12 @@ export class StageEffects {
     this.word('ぱんっ！', at, 24, '#ffffff', 0.7);
   }
 
-  /** スイカが割れて、赤い実が飛び散る。 */
-  private smash(at: Vec): void {
-    this.ring(at, 2.4, 0xff8d8d);
-    this.burst('flake', at, 14, 0.2, 6.5, 0xff6f6f);
-    this.word('スイカわり！', { x: at.x, y: at.y + 0.9 }, 25, '#ff9c9c', 1.1);
+  /** 丸い物が割れて、中身が飛び散る。 */
+  private smash({ pose, material }: Block): void {
+    const { word, color, ring, juice } = SMASHES[material]!;
+    this.ring(pose, 2.4, ring);
+    this.burst('flake', pose, 14, 0.2, 6.5, juice);
+    this.word(word, { x: pose.x, y: pose.y + 0.9 }, 25, color, 1.1);
   }
 
   /** 残ったもちうさのボーナス。 */
@@ -198,6 +270,24 @@ export class StageEffects {
         this.ring(at, 1.7, 0xffe0a8);
         this.word('くるっ！', { x: at.x, y: at.y + 0.9 }, 24, '#ffe0a8', 0.8);
         break;
+      case 'kabo':
+        this.ring(at, 2.6, 0xffcf7a);
+        this.puff(at, 1.2, 8);
+        this.word('どーん！', { x: at.x, y: at.y + 1.4 }, 30, '#ffc04a', 0.9);
+        break;
+      case 'warabi':
+        this.ring(at, 1.9, 0xb8f5e8);
+        this.burst('bubble', at, 9, 0.36, 4);
+        this.word('ぷるん！', { x: at.x, y: at.y + 1 }, 26, '#b8f5e8', 0.8);
+        break;
+      case 'mitarashi':
+        this.word('ぎゅーっ！', { x: at.x, y: at.y + 1.2 }, 28, '#ffc56b', 0.9);
+        break;
+      case 'kashiwa':
+        this.ring(at, 1.8, 0xd3f5b0);
+        this.burst('sprig', at, 7, 0.34, 4.5);
+        this.word('ふわっ！', { x: at.x, y: at.y + 1.5 }, 25, '#d3f5b0', 0.8);
+        break;
       case 'shiro':
         break;
     }
@@ -205,6 +295,13 @@ export class StageEffects {
 
   private blast({ x, y, radius, cause }: Extract<GameEvent, { type: 'blast' }>): void {
     const at = { x, y };
+    if (cause === 'squeeze') {
+      this.shake(0.35);
+      this.ring(at, radius * 1.8, 0xffcf7a);
+      this.puff(at, 1.1, 8);
+      this.burst('flake', at, 10, 0.2, 5, 0xf0a53a);
+      return;
+    }
     if (cause === 'stomp') {
       this.shake(0.55);
       this.ring(at, radius * 1.6, 0xfff1dc);

@@ -4,17 +4,19 @@ import { celestialArt, cloudArt, sceneryArt } from '../art/backdrop';
 import type { MochiFace, MochiRig, TanukiFace, TanukiRig } from '../art/characters';
 import { PARTICLE_KINDS, particleArt } from '../art/effects';
 import { EMOTE_KINDS, emoteArt } from '../art/emotes';
-import { mochiRig } from '../art/mochi';
+import { gliderArt, mochiRig } from '../art/mochi';
 import { outfitArt } from '../art/outfits';
-import { balloonArt, bellArt, drumArt, fireworkArt, lastAimArt, slingArt } from '../art/props';
+import { balloonArt, bellArt, drumArt, fireworkArt, geyserArt, kinokoArt, kurageArt, lastAimArt, orbitArt, planetArt, slingArt, spoutArt, stemArt, swirlArt, thunderArt, toriiArt } from '../art/props';
+import type { Art } from '../art/svg';
 import { tanukiRig } from '../art/tanuki';
 import { DECOR_VARIANTS, deepGroundArt, groundArt, groundDecorArt, terrainArt } from '../art/terrain';
 import type { DamageLevel } from '../game/damage';
 import type { BlockShape } from '../game/entities';
 import type { MaterialId } from '../game/materials';
 import type { MochiKind } from '../game/mochi';
+import { PLANK_THICK } from '../game/stages/builder';
 import { worldOf } from '../game/stages/index';
-import type { StageDef, StageId, WorldId } from '../game/stages/types';
+import type { BouncerLook, Piece, StageDef, StageId, WorldId } from '../game/stages/types';
 import type { TanukiKind } from '../game/tanuki';
 import type { OutfitId } from '../rewards/outfits';
 import type { TextureStore } from './textures';
@@ -58,10 +60,31 @@ export function balloonKey(hue: number): string {
   return `prop/balloon/${hue}`;
 }
 
-/** 太鼓を支える柱の絵の名前。 */
-export function poleKey(height: number): string {
-  return `pole/${height}`;
+/** 太鼓やきのこを支える柱の絵の名前。くらげは浮いているので、柱がない。 */
+export function poleKey(look: BouncerLook, height: number): string | null {
+  return look === 'kurage' ? null : `pole/${look}/${height}`;
 }
+
+/** ワープの鳥居の絵の名前。 */
+export function toriiKey(pair: number): string {
+  return `prop/torii/${pair}`;
+}
+
+/** 小さな星の絵の名前。 */
+export function planetKey(radius: number, index: number): string {
+  return `prop/planet/${radius}/${index}`;
+}
+
+/** 引力の届く所を示す輪の、絵の名前。 */
+export function orbitKey(reach: number): string {
+  return `prop/orbit/${reach}`;
+}
+
+/** はね返す物の絵。 */
+const BOUNCERS: Readonly<Record<BouncerLook, () => Art>> = { drum: drumArt, kinoko: kinokoArt, kurage: kurageArt };
+
+/** 柱の上の端を、支えている物の少し内側まで差しこむ長さ（メートル）。 */
+const STEM_GAP = 0.3;
 
 /** おめかしの絵の名前。もちうさごとに、かぶり方が少し違う。 */
 export function outfitKey(id: OutfitId, kind: MochiKind): string {
@@ -75,6 +98,7 @@ export function bakeMochi(store: TextureStore, kind: MochiKind, outfit: OutfitId
     store.bake(`mochi/${kind}/earL`, () => rig.ears.left),
     store.bake(`mochi/${kind}/earR`, () => rig.ears.right),
     store.bake(`mochi/${kind}/body`, () => rig.body),
+    ...(kind === 'kashiwa' ? [store.bake('prop/glider', gliderArt)] : []),
     ...(outfit ? [store.bake(`mochi/${kind}/bare`, () => rig.bare), store.bake(outfitKey(outfit, kind), () => outfitArt(outfit, kind))] : []),
     ...(Object.keys(rig.faces) as MochiFace[]).map((face) => store.bake(`mochi/${kind}/${face}`, () => rig.faces[face])),
   ]);
@@ -128,19 +152,45 @@ export function bakeStage(store: TextureStore, stage: StageDef, wardrobe: Wardro
     ...[...new Set(stage.mochi)].map((kind) => bakeMochi(store, kind, wardrobe(kind))),
     ...stage.layout.terrain.map((terrain, i) => store.bake(terrainKey(stage, i), () => terrainArt(terrain, world))),
   ];
-  for (const piece of stage.layout.pieces) {
-    if (piece.type === 'tanuki') tasks.push(bakeTanuki(store, piece.kind));
-    else if (piece.type === 'firework') tasks.push(store.bake('prop/firework', fireworkArt));
-    else if (piece.type === 'bell') tasks.push(store.bake('prop/bell', bellArt));
-    else if (piece.type === 'balloon') tasks.push(store.bake(balloonKey(piece.hue), () => balloonArt(piece.hue)));
-    else if (piece.type === 'drum') {
-      tasks.push(store.bake('prop/drum', drumArt));
-      tasks.push(store.bake(poleKey(piece.y), () => blockArt('wood', { form: 'box', w: 0.42, h: piece.y }, 0)));
-    }
-    else {
-      const shape: BlockShape = piece.type === 'ball' ? { form: 'ball', r: piece.r } : { form: piece.type, w: piece.w, h: piece.h };
-      for (const damage of [0, 1, 2] as const) tasks.push(store.bake(blockKey(piece.material, shape, damage), () => blockArt(piece.material, shape, damage)));
-    }
-  }
+  let planets = 0;
+  for (const piece of stage.layout.pieces) tasks.push(...bakePiece(store, piece, piece.type === 'planet' ? planets++ : 0));
   return Promise.all(tasks);
+}
+
+/** ステージに置く物 1 つぶんの絵を用意する。index は、何個目の小さな星か。 */
+function bakePiece(store: TextureStore, piece: Piece, index: number): Promise<unknown>[] {
+  const block = (material: MaterialId, shape: BlockShape): Promise<unknown>[] => ([0, 1, 2] as const).map((damage) => store.bake(blockKey(material, shape, damage), () => blockArt(material, shape, damage)));
+  switch (piece.type) {
+    case 'box':
+    case 'roof':
+      return block(piece.material, { form: piece.type, w: piece.w, h: piece.h });
+    case 'ball':
+      return block(piece.material, { form: 'ball', r: piece.r });
+    case 'seesaw':
+      return block('wood', { form: 'box', w: piece.w, h: PLANK_THICK });
+    case 'tanuki':
+      return [bakeTanuki(store, piece.kind)];
+    case 'firework':
+      return [store.bake('prop/firework', fireworkArt)];
+    case 'bell':
+      return [store.bake('prop/bell', bellArt)];
+    case 'balloon':
+      return [store.bake(balloonKey(piece.hue), () => balloonArt(piece.hue))];
+    case 'drum': {
+      const pole = poleKey(piece.look, piece.y);
+      const draw = (): Art => (piece.look === 'kinoko' ? stemArt(piece.y - STEM_GAP) : blockArt('wood', { form: 'box', w: 0.42, h: piece.y }, 0));
+      return [store.bake(`prop/${piece.look}`, BOUNCERS[piece.look]), ...(pole ? [store.bake(pole, draw)] : [])];
+    }
+    case 'torii':
+      return [store.bake('prop/swirl', swirlArt), store.bake(toriiKey(piece.pair), () => toriiArt(piece.pair))];
+    case 'geyser':
+      return [store.bake('prop/geyser', geyserArt), store.bake('prop/spout', spoutArt, 0.7)];
+    case 'thunder':
+      return [store.bake('prop/thunder', thunderArt)];
+    case 'planet':
+      return [store.bake(planetKey(piece.r, index), () => planetArt(piece.r, index)), store.bake(orbitKey(piece.reach), () => orbitArt(piece.reach), 0.6)];
+    case 'thread':
+    case 'stream':
+      return [];
+  }
 }

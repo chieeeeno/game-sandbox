@@ -6,13 +6,14 @@ import type { DateKey } from '../core/calendar';
 import type { SaveStore } from '../core/storage';
 import { SPARE_BONUS, STEP } from '../game/balance';
 import type { GameEvent } from '../game/events';
-import { MOCHI } from '../game/mochi';
+import { LATE_ABILITIES, MOCHI } from '../game/mochi';
 import type { MochiKind } from '../game/mochi';
 import type { Shot } from '../game/replay';
 import { Session } from '../game/session';
 import { pullFrom, pullPower } from '../game/sling';
 import { nextStage, worldOf } from '../game/stages/index';
 import type { StageDef, WorldId } from '../game/stages/types';
+import { TANUKI } from '../game/tanuki';
 import type { Renderer } from '../gfx/renderer';
 import { StageView } from '../gfx/stageView';
 import type { TextureStore } from '../gfx/textures';
@@ -27,7 +28,13 @@ import { Controls } from './controls';
 import type { Haptics } from './haptics';
 
 /** 世界ごとの曲。 */
-const WORLD_SONGS: Readonly<Record<WorldId, SongId>> = { 1: 'spring', 2: 'moon', 3: 'snow', 4: 'summer' };
+const WORLD_SONGS: Readonly<Record<WorldId, SongId>> = { 1: 'spring', 2: 'moon', 3: 'snow', 4: 'summer', 5: 'autumn', 6: 'bamboo', 7: 'ocean', 8: 'volcano', 9: 'heaven', 10: 'lunar' };
+
+/** そのステージの曲。ボスのいるステージでは、対決の曲になる。 */
+function songOf(stage: StageDef): SongId {
+  const hasBoss = stage.layout.pieces.some((p) => p.type === 'tanuki' && TANUKI[p.kind].boss);
+  return hasBoss ? 'boss' : WORLD_SONGS[worldOf(stage.id)];
+}
 
 /** 1 回の描画で進めてよい物理計算の回数。重い端末で処理が雪だるま式に増えないようにする。 */
 const MAX_STEPS = 6;
@@ -94,7 +101,7 @@ export class Play {
       onCancel: () => this.session.aim({ x: 0, y: 0 }),
       onTap: () => this.useAbility(),
     }, () => ({ viewport: renderer.viewport, scale: this.view.overviewScale }));
-    audio.playSong(WORLD_SONGS[worldOf(stage.id)]);
+    audio.playSong(songOf(stage));
   }
 
   /** 1 コマ進める。 */
@@ -213,7 +220,10 @@ export class Play {
   private shouldCueTap(): boolean {
     const mochi = this.session.world.mochis[0];
     if (!mochi || this.session.phase !== 'flying' || !mochi.hasAbility || !mochi.released) return false;
-    return MOCHI[mochi.type].ability !== 'none' && mochi.sinceAbility === null && mochi.sinceHit === null && (Play.usedAbilities.get(mochi.type) ?? 0) < 2;
+    const { ability } = MOCHI[mochi.type];
+    // 当たったあとでも使える技は、当たったあとも合図を出しておく。ヤキは放っておいてもはじける
+    const isLate = ability !== 'puff' && LATE_ABILITIES.includes(ability);
+    return ability !== 'none' && mochi.sinceAbility === null && (mochi.sinceHit === null || isLate) && (Play.usedAbilities.get(mochi.type) ?? 0) < 2;
   }
 
   /** 最初のステージで、引っぱり方の手本を見せる。 */

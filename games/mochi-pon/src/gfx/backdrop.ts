@@ -142,6 +142,16 @@ export class Backdrop {
         d.sprite.alpha = Math.max(0, Math.sin(t * 1.3)) * 0.85;
         continue;
       }
+      if (move === 'twinkle') {
+        const shine = Math.max(0, Math.sin(t * 1.5));
+        d.y += (dt * 5) / height;
+        if (d.y * height > groundY) d.y = 0;
+        d.sprite.position.set(d.x * width, d.y * height);
+        d.sprite.setSize(d.size * (0.5 + shine * 0.5));
+        d.sprite.rotation = Math.sin(t * 0.7) * 0.4;
+        d.sprite.alpha = shine;
+        continue;
+      }
       if (move === 'rise') {
         // しゃぼん玉は、ゆっくり上っていく
         d.y -= (dt * (10 + d.size * 0.7)) / height;

@@ -46,6 +46,12 @@ export class Haptics {
       case 'drum':
         this.buzz(28);
         break;
+      case 'zap':
+        this.buzz([50, 30, 30]);
+        break;
+      case 'erupt':
+        this.buzz(40);
+        break;
       case 'victory':
         this.buzz([40, 50, 70]);
         break;

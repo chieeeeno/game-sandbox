@@ -2,12 +2,14 @@
 import { Container, Graphics } from 'pixi.js';
 import type { Sprite } from 'pixi.js';
 import { deepSoil, GROUND_DEPTH, GROUND_TILE } from '../art/terrain';
-import { clamp, lerp, smoothstep } from '../core/math';
+import { clamp, easeOutBack, lerp, smoothstep } from '../core/math';
 import type { Vec } from '../core/math';
 import { createRandom, range } from '../core/random';
+import { airOf } from '../game/air';
+import type { Air } from '../game/air';
 import { SLING, SPARE_BONUS } from '../game/balance';
 import { damageLevel } from '../game/damage';
-import type { Balloon, Bell, Block, Entity, Mochi, Pose, Tanuki } from '../game/entities';
+import type { Balloon, Bell, Block, Entity, Mochi, Pose, Tanuki, Thread } from '../game/entities';
 import type { GameEvent } from '../game/events';
 import { ABILITY, MOCHI } from '../game/mochi';
 import type { MochiKind } from '../game/mochi';
@@ -23,6 +25,7 @@ import type { View, Viewport } from './camera';
 import { MochiView, RESTING, TanukiView } from './characterViews';
 import { Emotes } from './emotes';
 import type { Anchor } from './emotes';
+import { GimmickView } from './gimmickView';
 import { balloonKey, blockKey, PLAIN, poleKey, terrainKey } from './library';
 import type { Wardrobe } from './library';
 import { Particles } from './particles';
@@ -61,6 +64,20 @@ interface Waiting {
   idle: number;
 }
 
+/** はね返す物が、ぽよんとつぶれてから元に戻るまでの時間。 */
+const BOUNCE_TIME = 0.7;
+
+/** 積み木や小道具の表示。 */
+interface Item {
+  readonly sprite: Sprite;
+  /** 絵のもとの大きさ。 */
+  readonly unit: number;
+  /** 傷み具合。 */
+  level: number;
+  /** 最後にはずんでからの時間。 */
+  sinceBounce: number;
+}
+
 /** 1 ステージの表示。 */
 export class StageView {
   readonly root = new Container();
@@ -79,11 +96,14 @@ export class StageView {
   private readonly popups = new Popups();
   private readonly emotes: Emotes;
   private readonly effects: StageEffects;
+  private readonly gimmicks: GimmickView;
+  /** 狙いの点線の計算に使う、空の様子。 */
+  private readonly air: Air;
   private readonly aimDots: Sprite[] = [];
   private readonly trail: Sprite[] = [];
   /** 前に放した所の印。同じ所まで引けば、同じように飛ぶ。 */
   private readonly lastAim: { readonly sprite: Sprite; at: Vec | null };
-  private readonly blocks = new Map<Entity, { sprite: Sprite; level: number }>();
+  private readonly blocks = new Map<Entity, Item>();
   private readonly tanukis = new Map<Tanuki, TanukiView>();
   private readonly mochis = new Map<Mochi, MochiView>();
   private readonly queue: Waiting[] = [];
@@ -118,6 +138,8 @@ export class StageView {
     this.backdrop = new Backdrop(store, worldOf(stage.id));
     this.sling = new SlingView(store);
     this.particles = new Particles(store);
+    this.gimmicks = new GimmickView(store, stage.layout, this.particles);
+    this.air = airOf(stage.layout, stage.rule);
     this.emotes = new Emotes(store);
     this.effects = new StageEffects(this.particles, this.popups, (s) => { if (!this.calm) this.camera.shake(s); }, () => clamp(Math.min(this.viewport.width, this.viewport.height * 1.4) / 900, 0.62, 1.15));
 
@@ -129,7 +151,7 @@ export class StageView {
     }
     this.lastAim = { sprite: store.sprite('aim/last'), at: null };
     this.lastAim.sprite.visible = false;
-    this.world.addChild(this.solid, this.sling.back, this.ropes, this.actors, this.sling.front, this.lastAim.sprite, this.buildDecor(stage), this.trailLayer, ...this.aimDots, this.particles.root, this.emotes.root);
+    this.world.addChild(this.solid, this.gimmicks.back, this.sling.back, this.ropes, this.actors, this.gimmicks.front, this.sling.front, this.lastAim.sprite, this.buildDecor(stage), this.trailLayer, ...this.aimDots, this.particles.root, this.emotes.root);
     this.root.addChild(this.backdrop.back, this.world, this.backdrop.front, this.popups.root);
 
     for (const entity of session.world.entities) this.addEntity(entity);
@@ -160,6 +182,7 @@ export class StageView {
   /** 起きたことを表示に反映する。 */
   handle(event: GameEvent): void {
     this.effects.handle(event);
+    this.gimmicks.handle(event);
     switch (event.type) {
       case 'launch': {
         this.sling.release(event.power);
@@ -177,6 +200,15 @@ export class StageView {
       case 'hurt':
         this.tanukis.get(event.tanuki)?.show('hurt', 1.4);
         break;
+      case 'ability':
+        // ぷるんとつぶれてから、はね上がる
+        if (event.ability === 'hop') this.mochis.get(event.mochi)?.bump(1, Math.PI / 2);
+        break;
+      case 'drum': {
+        const item = this.blocks.get(event.drum);
+        if (item) item.sinceBounce = 0;
+        break;
+      }
       case 'vanish':
         // 1 匹も倒せずに消えたら、残ったたぬきが笑う
         if (!this.hitSomeone) this.mock();
@@ -217,6 +249,7 @@ export class StageView {
     this.updateAim();
     this.updateCelebration(dt);
     this.updateBoredom(dt);
+    this.gimmicks.update(dt);
     this.particles.update(dt);
 
     const fast = this.session.phase === 'flying';
@@ -258,8 +291,11 @@ export class StageView {
     });
     for (const piece of stage.layout.pieces) {
       if (piece.type !== 'drum') continue;
-      const pole = this.store.sprite(poleKey(piece.y));
-      pole.position.set(piece.x, -piece.y / 2);
+      const key = poleKey(piece.look, piece.y);
+      if (!key) continue;
+      const pole = this.store.sprite(key);
+      // きのこの柄は、根元が原点
+      pole.position.set(piece.x, piece.look === 'kinoko' ? 0 : -piece.y / 2);
       this.solid.addChild(pole);
     }
   }
@@ -267,7 +303,8 @@ export class StageView {
   /** 手前の草や花。積み木の足元を少し隠すと、地面に置いてあるように見える。 */
   private buildDecor(stage: StageDef): Container {
     const world = worldOf(stage.id);
-    const random = createRandom(stage.id.charCodeAt(0) * 13 + stage.id.charCodeAt(2));
+    const [, number] = stage.id.split('-').map(Number);
+    const random = createRandom((48 + world) * 13 + 48 + number!);
     const layer = new Container();
     let special = 0;
     for (let x = -9; x < stage.layout.right + 9; x += range(random, 0.9, 2.3)) {
@@ -293,11 +330,24 @@ export class StageView {
       const view = new MochiView(this.store, entity.type, entity.radius, this.wardrobe(entity.type));
       this.mochis.set(entity, view);
       this.actors.addChild(view.root);
-    } else {
-      const key = entity.kind === 'block' ? blockKey(entity.material, entity.shape, 0) : entity.kind === 'balloon' ? balloonKey(entity.hue) : `prop/${entity.kind}`;
-      const sprite = this.store.sprite(key);
-      this.blocks.set(entity, { sprite, level: 0 });
+    } else if (entity.kind !== 'thread') {
+      const sprite = this.store.sprite(this.keyOf(entity));
+      this.blocks.set(entity, { sprite, unit: sprite.scale.x, level: 0, sinceBounce: BOUNCE_TIME });
       this.actors.addChild(sprite);
+    }
+  }
+
+  /** 積み木や小道具の、絵の名前。 */
+  private keyOf(entity: Exclude<Entity, Tanuki | Mochi | Thread>): string {
+    switch (entity.kind) {
+      case 'block':
+        return blockKey(entity.material, entity.shape, 0);
+      case 'balloon':
+        return balloonKey(entity.hue);
+      case 'drum':
+        return `prop/${entity.look}`;
+      default:
+        return `prop/${entity.kind}`;
     }
   }
 
@@ -326,7 +376,7 @@ export class StageView {
   private syncEntities(dt: number, alpha: number): void {
     const { entities } = this.session.world;
     for (const entity of entities) {
-      const known = entity.kind === 'tanuki' ? this.tanukis.has(entity) : entity.kind === 'mochi' ? this.mochis.has(entity) : this.blocks.has(entity);
+      const known = entity.kind === 'thread' || (entity.kind === 'tanuki' ? this.tanukis.has(entity) : entity.kind === 'mochi' ? this.mochis.has(entity) : this.blocks.has(entity));
       if (!known) this.addEntity(entity);
     }
     for (const [entity, item] of this.blocks) {
@@ -340,6 +390,8 @@ export class StageView {
       place(item.sprite, entity, alpha);
       // 風船は、その場でゆらゆらする
       if (entity.kind === 'balloon') item.sprite.rotation = Math.sin(this.time * 1.6 + entity.id) * 0.07;
+      if (entity.kind === 'drum') this.updateBouncer(item, entity.look === 'kurage' ? Math.sin(this.time * 1.7 + entity.id) * 0.03 : 0, dt);
+      if (entity.kind === 'thunder') item.sprite.position.y += Math.sin(this.time * 1.5 + entity.id) * 0.07;
     }
     this.updateDrifters(dt);
     for (const [tanuki, view] of this.tanukis) {
@@ -356,6 +408,7 @@ export class StageView {
       }
       view.update(dt, view.root.rotation, tanuki.hp / tanuki.maxHp, danger);
       view.root.rotation = 0;
+      if (tanuki.floating) view.root.position.y += Math.sin(this.time * 1.8 + tanuki.id) * 0.09;
     }
     for (const [mochi, view] of this.mochis) {
       if (!mochi.alive) {
@@ -366,6 +419,14 @@ export class StageView {
       this.updateMochi(mochi, view, dt, alpha);
     }
     this.drawRopes(alpha);
+  }
+
+  /** はね返す物の、ぽよんとしたのび縮み。breath は、ふだんの息づかい。 */
+  private updateBouncer(item: Item, breath: number, dt: number): void {
+    item.sinceBounce = Math.min(BOUNCE_TIME, item.sinceBounce + dt);
+    const t = item.sinceBounce / BOUNCE_TIME;
+    const squash = Math.cos(t * 20) * (1 - t) ** 2 * 0.24 * (t < 1 ? 1 : 0) + breath;
+    item.sprite.scale.set(item.unit * (1 + squash), item.unit * (1 - squash));
   }
 
   /** つるす物がなくなった風船を、空へ放す。 */
@@ -391,7 +452,7 @@ export class StageView {
     }
   }
 
-  private updateDamage(block: Block, item: { sprite: Sprite; level: number }): void {
+  private updateDamage(block: Block, item: Item): void {
     const level = damageLevel(block.hp, block.maxHp);
     if (level === item.level) return;
     item.level = level;
@@ -402,12 +463,16 @@ export class StageView {
     const v = mochi.body.getLinearVelocity();
     place(view.root, mochi, alpha);
     const flying = mochi.sinceHit === null;
+    const sinceAbility = mochi.sinceAbility ?? 0;
     // 飛んでいる間は、進む向きへ少しだけ体を傾ける
     const tilt = flying ? clamp(Math.atan2(-v.y, Math.abs(v.x)) * 0.5, -0.7, 0.7) : view.root.rotation;
     const using = mochi.sinceAbility !== null && flying;
     view.root.rotation = 0;
     if (mochi.type === 'yaki' && mochi.sinceAbility !== null) view.swell = 1 + smoothstep(mochi.sinceAbility / ABILITY.puff.swellTime) * 0.95 + Math.sin(this.time * 60) * 0.03;
-    view.update(dt, { velocity: { x: v.x, y: -v.y }, angle: tilt, face: using || (mochi.type === 'yaki' && mochi.sinceAbility !== null) ? 'power' : flying ? 'fly' : 'idle' });
+    if (mochi.type === 'kabo') view.swell = lerp(1, mochi.radius / this.radiusOf('kabo'), easeOutBack(sinceAbility / ABILITY.grow.time, 2.6));
+    if (mochi.type === 'kashiwa') view.hold(using && sinceAbility < ABILITY.glide.time ? 'prop/glider' : null);
+    const lasting = mochi.sinceAbility !== null && (mochi.type === 'yaki' || (mochi.type === 'mitarashi' && !mochi.stomped));
+    view.update(dt, { velocity: { x: v.x, y: -v.y }, angle: mochi.type === 'kashiwa' && using ? tilt * 0.3 : tilt, face: using || lasting ? 'power' : flying ? 'fly' : 'idle' });
     this.effects.trail(mochi);
     if (flying) this.dropTrail(mochi, dt);
   }
@@ -440,6 +505,11 @@ export class StageView {
 
   private drawRopes(alpha: number): void {
     this.ropes.clear();
+    for (const entity of this.session.world.entities) {
+      if (entity.kind !== 'thread') continue;
+      const knot = anchorOf(entity, alpha);
+      for (const [width, color] of [[0.1, '#5b3a2e'], [0.05, '#fff3dc']] as const) this.ropes.moveTo(entity.pose.x, -entity.pose.y).lineTo(knot.x, -knot.y).stroke({ width, color, cap: 'round' });
+    }
     for (const [entity, item] of this.blocks) {
       if (entity.kind === 'balloon') {
         const [knot, end] = stringEnds(entity, alpha, item.sprite.rotation);
@@ -497,7 +567,7 @@ export class StageView {
     const show = canAim && canLaunch(pull);
     this.updateLastAim(show, { x: SLING.x + pull.x, y: SLING.y + pull.y });
     // 引き始めは短く、しっかり引くと遠くまで見える
-    const path = show ? predictPath(pull, AIM_DOTS * AIM_DOT_STEPS + 12, this.session.stage.rule?.gravity) : [];
+    const path = show ? predictPath(pull, AIM_DOTS * AIM_DOT_STEPS + 12, this.air) : [];
     const start = path.findIndex((p) => (p.x - SLING.x) * -pull.x + (p.y - SLING.y) * -pull.y > 0);
     this.aimDots.forEach((dot, i) => {
       const p = path[start + 2 + i * AIM_DOT_STEPS];
@@ -628,15 +698,18 @@ function place(target: Container, { pose, prev }: { pose: Pose; prev: Pose }, al
   target.rotation = -lerp(prev.angle, pose.angle, alpha);
 }
 
-/** 風船のひもの両端。上は風船の口、下はつるしている物の結び目。 */
-function stringEnds({ load, knot, pose }: Balloon, alpha: number, sway: number): [Vec, Vec] {
+/** つるしている物の、ひもの結び目の位置。 */
+function anchorOf({ load, knot }: Balloon | Thread, alpha: number): Vec {
   const angle = lerp(load.prev.angle, load.pose.angle, alpha);
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  return { x: lerp(load.prev.x, load.pose.x, alpha) + knot.x * c - knot.y * s, y: lerp(load.prev.y, load.pose.y, alpha) + knot.x * s + knot.y * c };
+}
+
+/** 風船のひもの両端。上は風船の口、下はつるしている物の結び目。 */
+function stringEnds(balloon: Balloon, alpha: number, sway: number): [Vec, Vec] {
+  const { pose } = balloon;
   const mouth = BALLOON_RADIUS + 0.04;
-  return [
-    { x: pose.x - Math.sin(sway) * mouth, y: pose.y - Math.cos(sway) * mouth },
-    { x: lerp(load.prev.x, load.pose.x, alpha) + knot.x * c - knot.y * s, y: lerp(load.prev.y, load.pose.y, alpha) + knot.x * s + knot.y * c },
-  ];
+  return [{ x: pose.x - Math.sin(sway) * mouth, y: pose.y - Math.cos(sway) * mouth }, anchorOf(balloon, alpha)];
 }
 
 /** 鐘のひもの両端。 */

@@ -81,6 +81,8 @@ export class MochiView {
   swell = 1;
 
   private readonly body = new Squishy();
+  /** 手に持っている物。 */
+  private held: { readonly key: string; readonly sprite: Sprite } | null = null;
   private readonly face: Sprite;
   private readonly earLeft: Sprite;
   private readonly earRight: Sprite;
@@ -112,6 +114,14 @@ export class MochiView {
     // マフラーは前足の奥、帽子やめがねは顔の手前
     if (outfit) this.body.inner.addChildAt(store.sprite(outfitKey(outfit, kind)), slot === 'neck' ? 3 : 4);
     this.applyScale();
+  }
+
+  /** 手に物を持つ。体より奥に描く。null で手放す。 */
+  hold(key: string | null): void {
+    if (this.held?.key === (key ?? undefined)) return;
+    this.held?.sprite.destroy();
+    this.held = key === null ? null : { key, sprite: this.store.sprite(key) };
+    if (this.held) this.body.inner.addChildAt(this.held.sprite, 0);
   }
 
   /** しばらくの間だけ、決まった表情にする。 */

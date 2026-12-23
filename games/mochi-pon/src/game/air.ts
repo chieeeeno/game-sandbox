@@ -15,7 +15,7 @@ export const TORII_REACH = 1.2;
 const TORII_MARGIN = 0.05;
 
 /** 流れの、押し流す強さ。大きいほど、すぐに流れと同じ速さになる。 */
-const STREAM_GRIP: Readonly<Record<StreamLook, number>> = { wind: 1.6, bubble: 4 };
+const STREAM_GRIP: Readonly<Record<StreamLook, number>> = { wind: 2.4, bubble: 4 };
 
 /** 小さな星の表面での、引きよせる強さ（メートル毎秒毎秒）。 */
 const PLANET_PULL = 24;

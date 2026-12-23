@@ -1,7 +1,8 @@
 /** 効果音。 */
-import type { Surface } from '../game/events';
+import type { BlastCause, Surface } from '../game/events';
 import type { MaterialId } from '../game/materials';
 import type { Ability } from '../game/mochi';
+import type { BouncerLook } from '../game/stages/types';
 import type { Synth } from './synth';
 
 const vary = (value: number, amount = 0.08): number => value * (1 + (Math.random() * 2 - 1) * amount);
@@ -38,6 +39,26 @@ export function ability(s: Synth, kind: Ability): void {
       s.tone({ from: 420, to: 1150, time: 0.17, gain: 0.24 });
       s.tone({ from: 1150, to: 480, time: 0.24, gain: 0.22, delay: 0.16 });
       s.noise({ filter: 'bandpass', from: 900, to: 2600, q: 1.6, time: 0.4, gain: 0.3, attack: 0.05 });
+      break;
+    case 'grow':
+      // ぼわん、と低くふくらむ
+      s.tone({ type: 'triangle', from: 240, to: 110, time: 0.4, gain: 0.42, attack: 0.02, vibrato: [15, 22] });
+      s.tone({ from: 90, to: 58, time: 0.5, gain: 0.5 });
+      break;
+    case 'hop':
+      // ぷるるん
+      s.tone({ from: 300, to: 980, time: 0.24, gain: 0.32, vibrato: [24, 70] });
+      s.tone({ from: 600, to: 1500, time: 0.16, gain: 0.12, delay: 0.05 });
+      break;
+    case 'pull':
+      // ぎゅーっと吸いこむ
+      s.noise({ filter: 'bandpass', from: 420, to: 2600, q: 2, time: 0.62, gain: 0.5, attack: 0.25 });
+      s.tone({ type: 'sawtooth', from: 85, to: 230, time: 0.62, gain: 0.12, attack: 0.2, vibrato: [13, 16] });
+      break;
+    case 'glide':
+      // ふわっと風をはらむ
+      s.noise({ filter: 'bandpass', from: 520, to: 1500, q: 0.9, time: 0.8, gain: 0.4, attack: 0.16 });
+      [784, 1047, 1319].forEach((f, i) => s.tone({ from: f, time: 0.32, gain: 0.1, delay: i * 0.06 }));
       break;
     case 'none':
       break;
@@ -83,6 +104,36 @@ export function impact(s: Synth, surface: Surface, strength: number): void {
     case 'firework':
       s.noise({ filter: 'lowpass', from: 700, to: 250, time: 0.12, gain });
       break;
+    case 'straw':
+      s.noise({ filter: 'bandpass', from: vary(2700), to: 1300, q: 0.7, time: 0.09, gain: gain * 0.6 });
+      break;
+    case 'pumpkin':
+      s.tone({ from: vary(170), to: 105, time: 0.15, gain: gain * 1.2 });
+      s.tone({ type: 'triangle', from: vary(340), to: 230, time: 0.05, gain: gain * 0.4 });
+      break;
+    case 'bamboo':
+      // かこん、と澄んだ音
+      s.tone({ type: 'triangle', from: vary(690), to: 610, time: 0.11, gain });
+      s.tone({ from: vary(1380), time: 0.06, gain: gain * 0.4 });
+      break;
+    case 'paper':
+      s.noise({ filter: 'highpass', from: 2600, time: 0.05, gain: gain * 0.6 });
+      break;
+    case 'coral':
+      s.tone({ from: vary(980), to: 740, time: 0.09, gain: gain * 0.6 });
+      s.noise({ filter: 'bandpass', from: vary(1900), q: 1.8, time: 0.05, gain: gain * 0.5 });
+      break;
+    case 'egg':
+      s.tone({ from: vary(1250), to: 900, time: 0.07, gain: gain * 0.6 });
+      s.tone({ from: vary(240), to: 160, time: 0.1, gain: gain * 0.8 });
+      break;
+    case 'cloud':
+      s.noise({ filter: 'lowpass', from: 420, to: 180, time: 0.14, gain: gain * 0.6, attack: 0.02 });
+      break;
+    case 'crystal':
+      s.tone({ from: vary(1760), time: 0.34, gain: gain * 0.34 });
+      s.tone({ from: vary(2640), time: 0.22, gain: gain * 0.2 });
+      break;
     case 'drum':
       break;
   }
@@ -101,25 +152,71 @@ export function drum(s: Synth, strength: number): void {
   s.noise({ filter: 'lowpass', from: 1300, to: 220, time: 0.1, gain: 0.24 });
 }
 
+/** はね返す物の音。太鼓はどん、きのこはぽよーん、くらげはぷるん。 */
+export function bounce(s: Synth, look: BouncerLook, strength: number): void {
+  if (look === 'drum') {
+    drum(s, strength);
+    return;
+  }
+  const [low, high] = look === 'kinoko' ? [210, 640] : [380, 900];
+  s.tone({ from: low, to: high, time: 0.34, gain: 0.26 + strength * 0.2, vibrato: [16, high * 0.07] });
+  s.tone({ from: low * 2, to: high * 1.5, time: 0.2, gain: 0.1, delay: 0.03 });
+}
+
+/** 鳥居をくぐる音。しゅわん。 */
+export function warp(s: Synth): void {
+  s.tone({ from: 380, to: 1700, time: 0.22, gain: 0.24, vibrato: [30, 60] });
+  s.tone({ from: 1700, to: 620, time: 0.3, gain: 0.18, delay: 0.16, vibrato: [24, 40] });
+  s.noise({ filter: 'bandpass', from: 1200, to: 4200, q: 1.4, time: 0.42, gain: 0.22, attack: 0.08 });
+}
+
+/** 温泉が噴き出す音。ぷしゅーっ。 */
+export function erupt(s: Synth): void {
+  s.noise({ filter: 'bandpass', from: 700, to: 2600, q: 0.6, time: 1.4, gain: 0.6, attack: 0.06 });
+  s.noise({ filter: 'lowpass', from: 420, to: 160, time: 1.1, gain: 0.4, attack: 0.05 });
+  s.tone({ from: 95, to: 48, time: 0.6, gain: 0.38 });
+}
+
+/** 雷が落ちる音。ぴしゃーん、ごろごろ。 */
+export function zap(s: Synth): void {
+  s.noise({ filter: 'highpass', from: 2200, time: 0.16, gain: 0.7 });
+  s.tone({ type: 'sawtooth', from: 1500, to: 70, time: 0.26, gain: 0.2 });
+  s.noise({ filter: 'lowpass', from: 900, to: 90, time: 1, gain: 0.5, delay: 0.06 });
+  s.tone({ from: 70, to: 34, time: 0.8, gain: 0.42, delay: 0.05 });
+}
+
 /** ひびが入る音。 */
 export function crack(s: Synth, material: MaterialId): void {
-  s.noise({ filter: 'highpass', from: material === 'ice' ? 4200 : 1500, time: 0.05, gain: 0.12 });
+  s.noise({ filter: 'highpass', from: material === 'ice' || material === 'crystal' ? 4200 : 1500, time: 0.05, gain: 0.12 });
 }
 
 /** 壊れる音。 */
 export function broken(s: Synth, material: MaterialId): void {
-  if (material === 'ice') {
+  if (material === 'ice' || material === 'crystal') {
     for (let i = 0; i < 6; i++) s.tone({ from: vary(2600, 0.35), time: 0.1 + Math.random() * 0.18, gain: 0.07, delay: Math.random() * 0.13 });
     s.noise({ filter: 'highpass', from: 3600, time: 0.2, gain: 0.16 });
   } else if (material === 'stone') {
     s.noise({ filter: 'lowpass', from: 1000, to: 180, time: 0.34, gain: 0.36 });
     s.tone({ from: 110, to: 48, time: 0.26, gain: 0.3 });
-  } else if (material === 'snow') {
-    s.noise({ filter: 'lowpass', from: 1400, to: 300, time: 0.3, gain: 0.3 });
+  } else if (material === 'snow' || material === 'cloud') {
+    s.noise({ filter: 'lowpass', from: 1400, to: 300, time: 0.3, gain: material === 'cloud' ? 0.18 : 0.3 });
+  } else if (material === 'paper') {
+    // びりっと破れる
+    s.noise({ filter: 'highpass', from: 1800, to: 5200, time: 0.13, gain: 0.34 });
+  } else if (material === 'straw') {
+    for (let i = 0; i < 3; i++) s.noise({ filter: 'bandpass', from: vary(2600, 0.3), to: 1200, q: 0.8, time: 0.09, gain: 0.22, delay: i * 0.05 });
+  } else if (material === 'bamboo') {
+    // ぱきっと割れる
+    s.noise({ filter: 'bandpass', from: 2300, q: 1.4, time: 0.06, gain: 0.4 });
+    s.tone({ type: 'triangle', from: 760, to: 420, time: 0.12, gain: 0.3 });
+    s.tone({ type: 'triangle', from: 560, to: 380, time: 0.1, gain: 0.2, delay: 0.06 });
+  } else if (material === 'coral') {
+    for (let i = 0; i < 4; i++) s.tone({ from: vary(1150, 0.3), to: 620, time: 0.08, gain: 0.12, delay: i * 0.03 });
+    s.noise({ filter: 'bandpass', from: 1700, q: 1, time: 0.16, gain: 0.26 });
   } else if (material === 'sand') {
     // ざざーっと崩れる
     s.noise({ filter: 'bandpass', from: 2600, to: 700, q: 0.7, time: 0.36, gain: 0.34, attack: 0.02 });
-  } else if (material === 'melon') {
+  } else if (material === 'melon' || material === 'pumpkin' || material === 'egg') {
     s.noise({ filter: 'lowpass', from: 2200, to: 300, time: 0.16, gain: 0.4 });
     s.tone({ from: 190, to: 70, time: 0.2, gain: 0.4 });
     for (let i = 0; i < 4; i++) s.tone({ from: vary(520, 0.3), to: 260, time: 0.07, gain: 0.13, delay: 0.05 + i * 0.045 });
@@ -163,7 +260,13 @@ export function pop(s: Synth): void {
 }
 
 /** 爆発の音。 */
-export function blast(s: Synth, cause: 'firework' | 'puff' | 'stomp'): void {
+export function blast(s: Synth, cause: BlastCause): void {
+  if (cause === 'squeeze') {
+    // ぎゅっと固まって、ぽむっとはじける
+    s.tone({ from: 420, to: 90, time: 0.2, gain: 0.42 });
+    s.noise({ filter: 'lowpass', from: 1300, to: 220, time: 0.22, gain: 0.32 });
+    return;
+  }
   s.tone({ from: cause === 'puff' ? 210 : 130, to: 36, time: 0.5, gain: 0.5 });
   s.noise({ filter: 'lowpass', from: cause === 'stomp' ? 700 : 2400, to: 140, time: 0.55, gain: 0.42 });
   if (cause === 'firework') {

@@ -5,20 +5,20 @@ import { SaveStore } from '../core/storage';
 import { STEP } from '../game/balance';
 import type { Shot } from '../game/replay';
 import { pullFrom } from '../game/sling';
-import { findStage, STAGES } from '../game/stages/index';
+import { findStage, STAGES, WORLDS } from '../game/stages/index';
 import solutions from '../game/stages/solutions.json';
 import type { StageId, WorldId } from '../game/stages/types';
 import { bakeMochi, bakeParticles, bakeStage, bakeTanuki, bakeWorld } from '../gfx/library';
 import type { Renderer } from '../gfx/renderer';
 import type { TextureStore } from '../gfx/textures';
 import { TanukiView } from '../gfx/characterViews';
-import { CAST, TitleView } from '../gfx/titleView';
+import { CAST, NEWCOMERS, TitleView } from '../gfx/titleView';
 import { FakeStore, stubCanvas } from '../testing/fakes';
 import { Haptics } from './haptics';
 import { Play } from './play';
 
 const viewport = { width: 844, height: 390 };
-const actions = { openTitle: vi.fn(), start: vi.fn(), openMap: vi.fn(), openBook: vi.fn(), openDress: vi.fn(), openDaily: vi.fn(), openSettings: vi.fn(), playDaily: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(), toggle: vi.fn(() => true), canVibrate: false, widen: null };
+const actions = { openTitle: vi.fn(), start: vi.fn(), openMap: vi.fn(), openWorlds: vi.fn(), openBook: vi.fn(), openDress: vi.fn(), openDaily: vi.fn(), openSettings: vi.fn(), playDaily: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(), toggle: vi.fn(() => true), canVibrate: false, widen: null };
 const vibrate = vi.fn();
 const audio = { handle: vi.fn(), play: vi.fn(), playSong: vi.fn(), bonus: vi.fn() };
 
@@ -69,9 +69,15 @@ describe.each(STAGES.map((s) => [s.id]))('ステージ %s を画面つきで通�
       const shot = shots.shift()!;
       play.session.aim(pullFrom(shot.angle, shot.power));
       play.session.launch();
-      let air = 0;
+      // 当たった瞬間に時間が少し止まるので、画面のコマ数ではなく、ゲームの中の時間で数える
+      const { world } = play.session;
+      const since = world.time;
+      let waiting = shot.ability !== null;
       run(play, 20, () => {
-        if (shot.ability !== null && air++ === Math.round(shot.ability / STEP)) play.session.useAbility();
+        if (waiting && Math.round((world.time - since) / STEP) >= Math.round(shot.ability! / STEP)) {
+          waiting = false;
+          play.session.useAbility();
+        }
         return play.session.canAim || play.session.phase === 'cleared';
       });
     }
@@ -108,6 +114,29 @@ describe('遊んでいるとき', () => {
     run(play, 0.05);
     expect(play.session.world.mochis[0]?.sinceAbility).not.toBeNull();
     expect(cue()).toBe(false);
+  });
+
+  it('当たったあとでも使える技は、落ちてからも合図が出たままになる', () => {
+    const { play, ui } = start('7-2');
+    const cue = (): boolean => ui.querySelector('.tap-cue')!.classList.contains('is-on');
+    run(play, 2);
+    play.session.aim(pullFrom(0.2, 0.35));
+    play.session.launch();
+    run(play, 4, () => play.session.world.mochis[0]?.sinceHit !== null);
+    run(play, 0.1);
+    expect(cue()).toBe(true);
+    play.session.useAbility();
+    run(play, 0.05);
+    expect(cue()).toBe(false);
+  });
+
+  it('ボスのいるステージでは、対決の曲になる', () => {
+    const songOf = (id: StageId): unknown => {
+      audio.playSong.mockClear();
+      start(id).play.dispose();
+      return audio.playSong.mock.calls[0]?.[0];
+    };
+    expect([songOf('5-1'), songOf('10-4'), songOf('10-5'), songOf('3-5')]).toEqual(['autumn', 'lunar', 'boss', 'boss']);
   });
 
   it('一時停止している間は、何も進まない', () => {
@@ -281,10 +310,10 @@ describe('遊んでいるとき', () => {
 });
 
 describe('題名とステージ選択の背景', () => {
-  it.each<[WorldId, boolean]>([[1, true], [1, false], [2, false], [3, false], [4, false]])('世界 %i（出演者 %s）が、用意した絵だけで描ける', (world, cast) => {
+  it.each<[WorldId, boolean]>([[1, true], ...WORLDS.map(({ id }): [WorldId, boolean] => [id, false])])('世界 %i（出演者 %s）が、用意した絵だけで描ける', (world, cast) => {
     const store = new FakeStore() as unknown as TextureStore;
-    void Promise.all([bakeWorld(store, world), bakeParticles(store), ...(cast ? [...CAST.map((k) => bakeMochi(store, k)), bakeTanuki(store, 'mame')] : [])]);
-    const view = new TitleView(store, world, cast);
+    void Promise.all([bakeWorld(store, world), bakeParticles(store), ...(cast ? [...[...CAST, ...NEWCOMERS].map((k) => bakeMochi(store, k)), bakeTanuki(store, 'mame')] : [])]);
+    const view = new TitleView(store, world, cast, undefined, cast ? NEWCOMERS : []);
     for (let i = 0; i < 600; i++) view.update(i < 300 ? viewport : { width: 390, height: 750 }, STEP);
     view.destroy();
   });

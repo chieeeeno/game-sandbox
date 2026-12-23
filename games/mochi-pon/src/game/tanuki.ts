@@ -57,6 +57,8 @@ export interface TanukiSpec {
   readonly bounce?: number;
   /** 宙に浮いているか。何かが当たると、びっくりして落ちる。 */
   readonly floats?: boolean;
+  /** ボスか。いるステージでは、曲が変わる。 */
+  readonly boss?: boolean;
 }
 
 /** まめだぬきの一覧。 */
@@ -65,21 +67,21 @@ export const TANUKI: Readonly<Record<TanukiKind, TanukiSpec>> = {
   mame: { name: 'まめぽん', radius: 0.55, hp: 3, armor: 1.1, points: 5000 },
   kasa: { name: 'かさぽん', radius: 0.62, hp: 6, armor: 1.4, points: 7000 },
   kabuto: { name: 'かぶとぽん', radius: 0.65, hp: 12, armor: 2.2, points: 9000 },
-  oyabun: { name: 'おやぶん', radius: 1.05, hp: 30, armor: 3, points: 20000 },
+  oyabun: { name: 'おやぶん', radius: 1.05, hp: 30, armor: 3, points: 20000, boss: true },
   ukiwa: { name: 'うきわぽん', radius: 0.64, hp: 7, armor: 2, points: 7000, bounce: 0.5 },
-  okami: { name: 'おかみさん', radius: 1.05, hp: 34, armor: 3, points: 25000 },
+  okami: { name: 'おかみさん', radius: 1.05, hp: 34, armor: 3, points: 25000, boss: true },
   mino: { name: 'みのむしぽん', radius: 0.5, hp: 3, armor: 1.1, points: 5000 },
   kinoko: { name: 'きのこぽん', radius: 0.62, hp: 6, armor: 1.5, points: 7000, bounce: 0.35 },
   obake: { name: 'おばけぽん', radius: 0.55, hp: 3, armor: 0.9, points: 6000, floats: true },
-  karakasa: { name: 'からかさ おばけ', radius: 1, hp: 28, armor: 2.6, points: 20000 },
-  sakana: { name: 'さかなぽん', radius: 0.58, hp: 4.5, armor: 1.2, points: 6000 },
-  otohime: { name: 'おとひめさま', radius: 1.05, hp: 34, armor: 3, points: 25000 },
+  karakasa: { name: 'からかさ おばけ', radius: 1, hp: 28, armor: 2.6, points: 20000, boss: true },
+  sakana: { name: 'さかなぽん', radius: 0.58, hp: 3.8, armor: 1.2, points: 6000 },
+  otohime: { name: 'おとひめさま', radius: 1.05, hp: 34, armor: 3, points: 25000, boss: true },
   oke: { name: 'おけぽん', radius: 0.66, hp: 11, armor: 2.2, points: 8000 },
-  oni: { name: 'あかおに', radius: 1.1, hp: 40, armor: 3.2, points: 25000 },
+  oni: { name: 'あかおに', radius: 1.1, hp: 40, armor: 3.2, points: 25000, boss: true },
   raijin: { name: 'かみなりぽん', radius: 0.6, hp: 5, armor: 1.3, points: 7000, floats: true },
-  tengu: { name: 'てんぐ', radius: 1.05, hp: 36, armor: 3, points: 25000 },
+  tengu: { name: 'てんぐ', radius: 1.05, hp: 32, armor: 3, points: 25000, boss: true },
   uchu: { name: 'うちゅうぽん', radius: 0.62, hp: 8, armor: 1.8, points: 8000, floats: true },
-  daio: { name: 'だいおう', radius: 1.3, hp: 60, armor: 3.5, points: 50000 },
+  daio: { name: 'だいおう', radius: 1.3, hp: 60, armor: 3.5, points: 50000, boss: true },
 };
 
 /** 1 平方メートルあたりの重さ。 */

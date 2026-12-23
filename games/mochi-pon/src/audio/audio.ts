@@ -155,7 +155,16 @@ export class GameAudio {
         this.play((s) => sounds.blast(s, event.cause));
         break;
       case 'drum':
-        this.play((s) => sounds.drum(s, event.strength));
+        this.play((s) => sounds.bounce(s, event.drum.look, event.strength));
+        break;
+      case 'warp':
+        this.play(sounds.warp);
+        break;
+      case 'erupt':
+        this.play(sounds.erupt);
+        break;
+      case 'zap':
+        this.play(sounds.zap);
         break;
       case 'vanish':
         this.play(sounds.vanish);

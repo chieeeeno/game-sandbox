@@ -13,11 +13,17 @@ import { PLAIN } from './library';
 import type { Wardrobe } from './library';
 import type { TextureStore } from './textures';
 
-/** 並び順。 */
+/** 前に並ぶ順番。 */
 export const CAST: readonly MochiKind[] = ['yomogi', 'sakura', 'shiro', 'kurumi', 'yaki', 'anko'];
+
+/** あとから仲間になる子たち。出会うと、後ろの列に加わる。 */
+export const NEWCOMERS: readonly MochiKind[] = ['kabo', 'warabi', 'mitarashi', 'kashiwa'];
 
 /** 並ぶ位置（メートル）。横に持ったスマホでは、まんなかのボタンをよけて左右に分かれる。 */
 const LINEUP = { together: [-3.05, -1.85, -0.62, 0.6, 1.8, 3.02], apart: [-5.5, -4.25, -3.05, 3, 4.25, 5.6] } as const;
+
+/** 後ろの列の、並ぶ位置と間隔。前の列の間から顔を出すように、少し高い所に立つ。 */
+const BACK_ROW = { gap: 1.22, height: 0.82, apart: [-4.9, 4.9, -3.65, 3.65] } as const;
 
 /** これより低い画面では、ボタンの下に並ぶ場所がない。 */
 const SHORT_SCREEN = 480;
@@ -26,6 +32,8 @@ interface Dancer {
   readonly view: MochiView;
   readonly kind: MochiKind;
   x: number;
+  /** 立っている高さ。 */
+  readonly floor: number;
   time: number;
   landed: boolean;
 }
@@ -36,11 +44,15 @@ export class TitleView {
   private readonly backdrop: Backdrop;
   private readonly world = new Container();
   private readonly dancers: Dancer[];
+  private readonly backRow: Dancer[];
   private readonly peeker: TanukiView | null;
   private time = 0;
 
-  /** @param withCast もちうさたちを並べるか。ステージ選択では景色だけにする */
-  constructor(store: TextureStore, worldId: WorldId, withCast: boolean, wardrobe: Wardrobe = PLAIN) {
+  /**
+   * @param withCast もちうさたちを並べるか。ステージ選択では景色だけにする
+   * @param friends 後ろの列に加わる、あとから仲間になった子たち
+   */
+  constructor(store: TextureStore, worldId: WorldId, withCast: boolean, wardrobe: Wardrobe = PLAIN, friends: readonly MochiKind[] = []) {
     this.backdrop = new Backdrop(store, worldId);
     for (let x = -40; x < 40; x += GROUND_TILE) {
       for (const [key, y] of [[`deep/${worldId}`, GROUND_DEPTH], [`ground/${worldId}`, 0]] as const) {
@@ -51,11 +63,13 @@ export class TitleView {
     }
     this.peeker = withCast ? new TanukiView(store, 'mame') : null;
     if (this.peeker) this.world.addChildAt(this.peeker.root, 0);
-    this.dancers = withCast ? CAST.map((kind, i) => {
+    const line = (kinds: readonly MochiKind[], floor: number, delay: number): Dancer[] => (withCast ? kinds : []).map((kind, i) => {
       const view = new MochiView(store, kind, MOCHI[kind].radius, wardrobe(kind));
       this.world.addChild(view.root);
-      return { view, kind, x: 0, time: -i * 0.22, landed: true };
-    }) : [];
+      return { view, kind, x: 0, floor, time: delay - i * 0.22, landed: true };
+    });
+    this.backRow = line(friends, BACK_ROW.height, -1.1);
+    this.dancers = line(CAST, 0, 0);
     this.root.addChild(this.backdrop.back, this.world, this.backdrop.front);
   }
 
@@ -72,9 +86,14 @@ export class TitleView {
     this.world.position.set(viewport.width / 2 - drift * scale, groundY);
     this.backdrop.update(view, view, viewport, dt);
 
-    const lineup = viewport.height < SHORT_SCREEN ? LINEUP.apart : LINEUP.together;
+    const isShort = viewport.height < SHORT_SCREEN;
+    const lineup = isShort ? LINEUP.apart : LINEUP.together;
     this.dancers.forEach((dancer, i) => {
       dancer.x = lineup[i] ?? 0;
+      this.dance(dancer, dt);
+    });
+    this.backRow.forEach((dancer, i, { length }) => {
+      dancer.x = isShort ? (BACK_ROW.apart[i] ?? 0) : (i - (length - 1) / 2) * BACK_ROW.gap;
       this.dance(dancer, dt);
     });
     if (this.peeker) {
@@ -88,7 +107,7 @@ export class TitleView {
 
   /** 触れた所にいるもちうさを、ぷにっとつぶす。 */
   poke(x: number, y: number): boolean {
-    for (const { view, kind } of this.dancers) {
+    for (const { view, kind } of [...this.dancers, ...this.backRow]) {
       const p = view.root.getGlobalPosition();
       if (Math.hypot(p.x - x, p.y - y) > MOCHI[kind].radius * this.world.scale.x * 1.25) continue;
       view.bump(1, Math.PI / 2);
@@ -117,7 +136,7 @@ export class TitleView {
       dancer.view.bump(0.5, Math.PI / 2);
     }
     const radius = MOCHI[dancer.kind].radius;
-    dancer.view.root.position.set(dancer.x, -radius * 0.9 - height);
+    dancer.view.root.position.set(dancer.x, -radius * 0.9 - height - dancer.floor);
     dancer.view.update(dt, { ...RESTING, face: jumping ? 'happy' : 'idle' });
   }
 }
