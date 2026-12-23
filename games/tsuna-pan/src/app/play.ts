@@ -3,13 +3,13 @@ import type { GameAudio } from '../audio/audio';
 import * as sounds from '../audio/sounds';
 import type { DateKey } from '../core/calendar';
 import type { SaveStore } from '../core/storage';
-import type { Vec } from '../core/math';
 import { CUT_IN, STEP } from '../game/balance';
 import { at } from '../game/board';
+import type { Piece } from '../game/board';
 import type { BoostId } from '../game/boosts';
 import { BREADS } from '../game/breads';
 import type { GameEvent } from '../game/events';
-import { clusters, longestPath } from '../game/links';
+import { canLink, clusters, longestPath } from '../game/links';
 import { Session } from '../game/session';
 import type { SessionOptions } from '../game/session';
 import { BoardView } from '../gfx/boardView';
@@ -26,6 +26,9 @@ import type { Haptics } from './haptics';
 
 /** 1 回の描画で進めてよい物理計算の回数。重い端末で処理が雪だるま式に増えないようにする。 */
 const MAX_STEPS = 6;
+
+/** 手本に使う道の、パンどうしの近さ。となりにぴったりくっついているくらい。 */
+const CLOSE = 1.25;
 
 /** 遊ぶのに必要な物。 */
 export interface PlayContext {
@@ -58,7 +61,7 @@ export class Play {
   private ended = false;
   /** 初めて遊ぶ人への手引き。 */
   private readonly isLesson: boolean;
-  private lessonPath: readonly Vec[] = [];
+  private lessonPath: readonly Piece[] = [];
   private lessonTime = 0;
   private readonly told = new Set<string>();
 
@@ -219,21 +222,26 @@ export class Play {
       this.lessonPath = [];
       return;
     }
-    if (this.lessonPath.length === 0) {
-      if (!this.session.board.isCalm) return;
-      // 上の方は手引きのふきだしに隠れるので、下の方のパンで手本を見せる
-      const { board } = this.session;
+    const { board } = this.session;
+    // 覚えておくのは場所ではなくパン。山が少し崩れても、いつも今いる所をなぞる
+    const isGood = this.lessonPath.length >= 3 && this.lessonPath.every((piece, i) => board.pieces.includes(piece) && (i === 0 || canLink(this.lessonPath[i - 1]!, piece)));
+    if (!isGood) {
+      this.lessonTime = 0;
+      this.hud.setFinger(null);
+      if (!board.isCalm) return;
+      // 上の方は手引きのふきだしに隠れるので、下の方のパンで手本を見せる。
+      // ぎりぎりの距離だと、少し揺れただけで道が切れて、指が急に飛んでしまう
       const low = board.pieces.filter((piece) => at(piece).y < board.shape.height * 0.62);
-      const group = clusters(low).find((g) => g.length >= 3) ?? clusters(board.pieces)[0] ?? [];
-      this.lessonPath = longestPath(group, false, 200).slice(0, 4).map(at);
-      if (this.lessonPath.length < 3) return;
+      const group = clusters(low, false, CLOSE).find((g) => g.length >= 3) ?? clusters(board.pieces, false, CLOSE)[0] ?? [];
+      this.lessonPath = longestPath(group, false, 200, CLOSE).slice(0, 4);
+      return;
     }
     this.lessonTime += dt;
     const cycle = (this.lessonTime % 2.2) / 2.2;
     const t = Math.min(1, cycle / 0.7) * (this.lessonPath.length - 1);
     const i = Math.min(this.lessonPath.length - 2, Math.floor(t));
-    const [a, b] = [this.lessonPath[i]!, this.lessonPath[i + 1]!];
-    const p = this.view.toScreen({ x: a.x + (b.x - a.x) * (t - i), y: a.y + (b.y - a.y) * (t - i) });
+    const [from, to] = [at(this.lessonPath[i]!), at(this.lessonPath[i + 1]!)];
+    const p = this.view.toScreen({ x: from.x + (to.x - from.x) * (t - i), y: from.y + (to.y - from.y) * (t - i) });
     this.hud.setFinger(cycle > 0.88 ? null : { x: p.x - 20, y: p.y - 6 });
   }
 

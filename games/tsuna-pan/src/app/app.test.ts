@@ -72,6 +72,31 @@ describe('App', () => {
     expect(ui.querySelector('.finger')?.classList.contains('is-on')).toBe(false);
   });
 
+  it('手本の指は、つなげるパンの上を順番に通る。山が崩れても、今いる所をなぞる', async () => {
+    boot();
+    const play = (await app.play([], 12))!;
+    run(play, READY_TIME + 2);
+    // 途中でパンを動かしてみる
+    play.session.board.shake();
+    run(play, 3);
+    const lesson = (): unknown => (play as unknown as { lessonPath: unknown }).lessonPath;
+    const path = lesson();
+    const finger = ui.querySelector<HTMLElement>('.finger')!;
+    const spots: { x: number; y: number }[] = [];
+    for (let t = 0; t < 4.4; t += STEP) {
+      play.update(STEP);
+      const [x, y] = finger.style.translate.split(' ').map(Number.parseFloat);
+      if (finger.classList.contains('is-on')) spots.push(play.view.toBoard({ x: x! + 20, y: y! + 6 }));
+    }
+    expect(lesson()).toBe(path);
+    // 通った所を順に押さえていくと、本当に 3 つ以上つながる
+    const start = spots.findIndex((p, i) => i > 0 && Math.hypot(p.x - spots[i - 1]!.x, p.y - spots[i - 1]!.y) > 1);
+    const lap = spots.slice(Math.max(0, start));
+    play.session.press(lap[0]!);
+    for (const p of lap.slice(1, 100)) play.session.move(p);
+    expect(play.session.linked).toBeGreaterThanOrEqual(3);
+  });
+
   it('2 回目からはパンを選んでから始まる。おたすけのコインは、始めたときに払う', async () => {
     seed();
     boot();

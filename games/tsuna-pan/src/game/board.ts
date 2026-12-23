@@ -101,7 +101,9 @@ export class Board {
     const falling = this.pieces.filter((p) => !p.landed).map((piece) => ({ piece, speed: piece.body.getLinearVelocity().y }));
     for (const piece of this.pieces) piece.prev = at(piece);
     if (this.swirl.left > 0) this.stir();
-    this.physics.step(STEP, 6, 3);
+    // 1 コマを 2 回に分けて計算する。1 回だと高い山の重さを支えきれず、
+    // 積もったあとも何秒もじわじわ沈み続けて、狙いにくい
+    for (let i = 0; i < 2; i++) this.physics.step(STEP / 2, 8, 4);
     const landings: Landing[] = [];
     for (const { piece, speed } of falling) {
       const lost = piece.body.getLinearVelocity().y - speed;

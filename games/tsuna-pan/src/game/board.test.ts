@@ -34,6 +34,16 @@ describe.each(IDS)('%s のかご', (shape) => {
     }
   });
 
+  it('積もったら、すぐに止まる。いつまでも沈み続けない', () => {
+    const board = new Board(shape, createRandom(8));
+    for (let i = 0; i < PIECES; i++) board.drop((['tsuna', 'moka', 'piyo'] as const)[i % 3]!);
+    for (let i = 0; i < 210; i++) board.step();
+    const before = board.pieces.map(at);
+    for (let i = 0; i < 90; i++) board.step();
+    const moved = board.pieces.filter((p, i) => distance(at(p), before[i]!) > 0.1).length;
+    expect(moved).toBeLessThanOrEqual(2);
+  });
+
   it('山の高さは、かごの高さとだいたい同じになる', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       const heights = filled(shape, seed).pieces.map((p) => at(p).y);
