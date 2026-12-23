@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { MEDAL_COUNT } from '../art/medals';
+import { BOTS, playThrough } from '../game/bot';
 import { STARTERS } from '../game/breads';
 import { MAX_LEVEL } from '../game/skills';
 import { growthOf, needAt } from './levels';
 import { advance, ordersOf } from './orders';
 import type { PlayResult } from './orders';
+import { rankOf, rankProgress, rankReward, RANKS } from './ranks';
 import { canUse, seasonOf, THEME_IDS, themeOn, THEMES } from './themes';
 
 describe('レベル', () => {
@@ -69,5 +72,36 @@ describe('もようがえ', () => {
     // 季節の間でも、いつもの模様を選べる
     expect(themeOn('asa', [], '2026-12-10')).toBe('asa');
     expect([canUse('hoshi', [], '2026-12-10'), canUse('hoshi', ['hoshi'], '2026-12-10')]).toEqual([false, true]);
+  });
+});
+
+describe('ランク', () => {
+  it('上のランクほど、高い点が要り、もらえるコインも多い。メダルも同じ数だけある', () => {
+    RANKS.slice(1).forEach((rank, i) => {
+      expect(rank.score).toBeGreaterThan(RANKS[i]!.score);
+      expect(rank.reward).toBeGreaterThan(RANKS[i]!.reward);
+    });
+    expect(RANKS[0]).toMatchObject({ score: 0, reward: 0 });
+    expect(MEDAL_COUNT).toBe(RANKS.length);
+  });
+
+  it('ちょうどの点で上がり、次までの近さが分かる', () => {
+    const [, second, third] = RANKS;
+    expect([rankOf(0), rankOf(second!.score - 1), rankOf(second!.score), rankOf(1e9)]).toEqual([0, 0, 1, RANKS.length - 1]);
+    expect(rankProgress(second!.score)).toEqual({ next: third, rate: 0, left: third!.score - second!.score });
+    expect(rankProgress((second!.score + third!.score) / 2).rate).toBeCloseTo(0.5);
+    expect(rankProgress(1e9)).toEqual({ next: null, rate: 1, left: 0 });
+  });
+
+  it('飛びこえたランクのコインも、まとめてもらえる', () => {
+    expect(rankReward(0, RANKS[3]!.score)).toBe(RANKS[1]!.reward + RANKS[2]!.reward + RANKS[3]!.reward);
+    expect(rankReward(RANKS[3]!.score, RANKS[3]!.score + 5)).toBe(0);
+  });
+
+  it('初めての人は下の方、慣れた人は上の方のランクになる', () => {
+    const rank = (style: keyof typeof BOTS): number => rankOf(playThrough({ lead: 'tsuna', others: STARTERS.filter((k) => k !== 'tsuna'), seed: 6 }, BOTS[style]).score);
+    expect(rank('beginner')).toBeGreaterThanOrEqual(1);
+    expect(rank('beginner')).toBeLessThanOrEqual(4);
+    expect(rank('skilled')).toBeGreaterThanOrEqual(6);
   });
 });

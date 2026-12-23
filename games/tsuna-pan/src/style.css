@@ -252,6 +252,10 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 }
 
 .title-tagline b { font-size: 1.25em; }
+.title-tagline.has-medal { display: flex; align-items: center; gap: 7px; padding: 2px 20px 4px 8px; line-height: 1.25; text-align: left; }
+.title-tagline .medal { width: 46px; height: 46px; margin-block: -4px; object-fit: contain; }
+.title-tagline span { display: block; }
+.title-tagline small { display: block; color: #b0653a; font-size: 0.74em; }
 .title-menu { margin-top: clamp(12px, 4vh, 40px); }
 
 /* 縦長の画面では「あそぶ」の下、横長の画面では右端に並ぶ */
@@ -531,7 +535,11 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 .panel-buttons.row .pill { flex: 1; min-width: 0; padding: 4px 6px 8px; font-size: clamp(14px, 4.200vw, 18px); }
 .pause-panel .quick-buttons { justify-content: center; }
 
-/* 結果 */
+/* 結果。長くなっても画面の中に収め、まんなかだけをスクロールさせる */
+.overlay.is-fit { grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+.overlay.is-fit .panel { display: flex; flex-direction: column; max-height: calc(100% - 34px); }
+.result-body { flex: 0 1 auto; min-height: 0; margin: 0 -8px; padding: 0 8px 2px; overflow-y: auto; touch-action: pan-y; }
+.result-panel .panel-buttons { flex: none; }
 .result-panel .panel-buttons .round { align-self: center; --round-size: 50px; }
 .result-panel .ribbon { font-size: min(27px, calc((min(100vw, 430px) - 132px) / var(--chars))); }
 .result-top { display: flex; align-items: center; justify-content: center; gap: 8px; }
@@ -543,6 +551,17 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 
 .badge { padding: 2px 11px 4px; border: 3px solid var(--ink); border-radius: 16px; background: #ffd13d; font-size: 12px; opacity: 0; rotate: -4deg; }
 .badge.is-on { opacity: 1; animation: star-in 0.4s cubic-bezier(0.3, 1.7, 0.5, 1); }
+.result-rank { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 4px 12px 6px 6px; border: 3px solid var(--ink); border-radius: 18px; background: #fff; text-align: left; opacity: 0.35; transition: opacity 0.3s; }
+.result-rank .medal { width: 52px; height: 52px; object-fit: contain; }
+.result-rank > div { flex: 1; min-width: 0; }
+.result-rank b { display: block; font-size: 16px; line-height: 1.2; }
+.result-rank .meter { height: 12px; margin: 2px 0 1px; }
+.result-rank .meter i { max-width: 0; transition: max-width 0.7s ease-out; }
+.result-rank small { display: block; color: #a07a62; font-size: 11px; white-space: nowrap; }
+.result-rank .medal-next { width: 34px; height: 34px; margin-left: -2px; object-fit: contain; filter: grayscale(0.55); opacity: 0.6; }
+.result-rank.is-on { opacity: 1; }
+.result-rank.is-on .medal { animation: star-in 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.result-rank.is-on .meter i { max-width: 100%; }
 .result-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
 .result-stats > span { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4px 2px 6px; border-radius: 14px; background: #ffeccc; color: #a07a62; font-size: 11px; }
 .result-stats b { color: var(--ink); font-size: 20px; line-height: 1.2; }
@@ -885,6 +904,8 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
   .result-face { width: 82px; height: 82px; }
   .result-lines { min-width: 150px; }
   .result-score { font-size: 29px; }
+  .result-stats > span { font-size: 9px; }
+  .result-rank .medal-next { display: none; }
 }
 
 /* 背の低いスマホ */
@@ -959,15 +980,18 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
   .panel-buttons .pill { min-height: 46px; }
   .pause-panel .panel-buttons { flex-direction: row; }
   .pause-panel .panel-buttons .pill { flex: 1; padding: 2px 8px 7px; font-size: 16px; }
-  .result-panel { display: grid; grid-template-columns: 1.2fr 1fr; align-items: center; column-gap: 12px; }
-  .result-panel .news, .result-panel .panel-buttons { grid-column: 1 / -1; }
+  .result-panel { width: min(100%, 680px); }
+  .result-body { display: grid; grid-template-columns: 1.08fr 1fr; column-gap: 14px; }
+  .result-rank { margin-top: 6px; padding-block: 1px 3px; }
+  .result-rank .medal { width: 42px; height: 42px; }
+  .result-rank b { font-size: 14px; }
   .result-face { width: 70px; height: 70px; }
   .result-score { font-size: 29px; }
   .result-stats { grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 0; }
   .result-stats > span { flex-direction: row; gap: 5px; padding: 3px 2px; }
   .result-stats b { font-size: 16px; }
-  .news { grid-template-columns: 1fr 1fr; margin-top: 6px; }
-  .news li { font-size: 11px; }
+  .news { margin-top: 6px; }
+  .news li { padding-block: 0 1px; font-size: 11px; }
   .news img, .news .icon { width: 26px; height: 26px; }
   .orders { gap: 5px; }
   .orders li { padding: 1px 10px 3px 12px; }
@@ -1040,7 +1064,8 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
   .panel-buttons .pill { min-height: 42px; }
   .orders-panel .panel-note { display: none; }
   .ribbon { top: -25px; }
-  .theme-panel { grid-template-columns: 190px 1fr; }
+  .result-panel { padding-top: 32px; }
+  .theme-panel { grid-template-columns: 190px 1fr; padding-top: 32px; }
   .theme-panel .bread-text { display: none; }
   .guide-lead { margin-bottom: 4px; }
   .guide-lead img { width: 34px; height: 38px; }

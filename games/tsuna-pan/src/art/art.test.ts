@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SHAPES } from '../game/board';
 import { BREAD_KINDS } from '../game/breads';
 import { GUEST_IDS } from '../game/guests';
+import { RANKS } from '../meta/ranks';
 import { THEME_IDS } from '../meta/themes';
 import { logoSvg } from '../ui/logo';
 import { bombArt } from './bombs';
@@ -12,6 +13,7 @@ import { GUEST_MOODS, guestArt, guestImage } from './guests';
 import { icon } from './icons';
 import { breadImage, chefArt, chefImage, themeImage } from './portrait';
 import { LOOKS } from './looks';
+import { medalArt, medalImage } from './medals';
 import { awningArt, charmArt, clothArt, lampArt, raysArt, rimArt, shelfArt, themeArt, windowArt } from './scene';
 import { toDataUrl, toSvg } from './svg';
 import type { Art } from './svg';
@@ -92,6 +94,11 @@ describe('ボムとお店', () => {
     expectDrawable(themeArt(id), id);
     expect(themeImage(id)).toBe(themeImage(id));
     if (look.weather) expect(PARTICLE_KINDS).toContain(look.weather);
+  });
+
+  it('ランクのメダルは、どれも描けて、見た目が違う', () => {
+    RANKS.forEach((rank, i) => expectDrawable(medalArt(i), rank.name));
+    expect(new Set(RANKS.map((_, i) => medalImage(i))).size).toBe(RANKS.length);
   });
 
   it('SVG を画像の URL にしても、中身は変わらない', () => {

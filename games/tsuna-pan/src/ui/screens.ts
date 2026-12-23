@@ -1,6 +1,7 @@
 /** 題名・遊ぶ準備・パンずかんの画面。 */
 import { icon } from '../art/icons';
 import type { IconName } from '../art/icons';
+import { medalImage } from '../art/medals';
 import { breadImage, chefImage, themeImage } from '../art/portrait';
 import type { DateKey } from '../core/calendar';
 import type { SaveStore } from '../core/storage';
@@ -11,6 +12,7 @@ import type { BreadKind } from '../game/breads';
 import { describe, MAX_LEVEL } from '../game/skills';
 import { VOICES } from '../game/voices';
 import { growthOf } from '../meta/levels';
+import { rankOf, RANKS } from '../meta/ranks';
 import { choiceOn, seasonOf, THEME_IDS, THEMES } from '../meta/themes';
 import type { ThemeChoice, ThemeId } from '../meta/themes';
 import { formatScore, h } from './dom';
@@ -32,7 +34,9 @@ export function titleScreen(save: SaveStore, actions: ScreenActions, today: Date
   const isOrderLeft = save.ordersOn(today).some(({ order, progress }) => progress < order.goal);
   return h('section', { class: 'screen title-screen' },
     h('div', { class: 'title-logo' }, h('div', { html: logoSvg() }), picture(chefImage(), 'title-chef')),
-    h('p', { class: 'title-tagline' }, best.score > 0 ? h('span', {}, 'ベスト ', h('b', {}, formatScore(best.score)), 'てん') : 'おなじ パンを なぞって つなげよう！'),
+    best.score > 0
+      ? h('p', { class: 'title-tagline has-medal' }, picture(medalImage(rankOf(best.score)), 'medal'), h('span', {}, h('small', {}, RANKS[rankOf(best.score)]!.name), h('span', {}, 'ベスト ', h('b', {}, formatScore(best.score)), 'てん')))
+      : h('p', { class: 'title-tagline' }, 'おなじ パンを なぞって つなげよう！'),
     h('div', { class: 'title-menu' }, textButton('play', 'あそぶ', 'pink big', go(actions.start))),
     h('nav', { class: 'title-tiles' },
       tile('order', 'ちゅうもん', 'yellow', plays > 0 && isOrderLeft ? '！' : null, go(actions.openOrders)),

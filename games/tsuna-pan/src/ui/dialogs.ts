@@ -2,6 +2,7 @@
 import { icon } from '../art/icons';
 import { breadImage, chefImage } from '../art/portrait';
 import { bombArt } from '../art/bombs';
+import { medalImage } from '../art/medals';
 import { toDataUrl } from '../art/svg';
 import type { DateKey } from '../core/calendar';
 import type { SaveStore, Summary, ToggleKey } from '../core/storage';
@@ -10,6 +11,7 @@ import { BREADS } from '../game/breads';
 import type { BreadKind } from '../game/breads';
 import type { Stats } from '../game/session';
 import { VOICES } from '../game/voices';
+import { rankOf, rankProgress, RANKS } from '../meta/ranks';
 import { formatScore, h } from './dom';
 import { dialog, iconButton, meter, picture, textButton } from './parts';
 import type { ScreenActions } from './parts';
@@ -45,6 +47,16 @@ export interface ResultActions {
   readonly onLevelUp: () => void;
 }
 
+/** 今回の得点の称号と、次の称号までの近さ。 */
+function rankRow(score: number): HTMLElement {
+  const rank = rankOf(score);
+  const { next, rate, left } = rankProgress(score);
+  return h('div', { class: 'result-rank' },
+    picture(medalImage(rank), 'medal'),
+    h('div', {}, h('b', {}, RANKS[rank]!.name), meter(rate), h('small', {}, next ? `つぎの ランクまで あと ${formatScore(left)}` : 'いちばん うえの ランクだよ！')),
+    next && picture(medalImage(rank + 1), 'medal-next'));
+}
+
 /** 結果の小窓。 */
 export function resultDialog({ lead, score, best, coins, stats, summary }: ResultInfo, actions: ResultActions): HTMLElement {
   const number = h('b', { class: 'result-score' }, '0');
@@ -52,27 +64,36 @@ export function resultDialog({ lead, score, best, coins, stats, summary }: Resul
   const purse = h('span', { class: 'result-coins', html: icon('coin') });
   const coinText = h('b', {}, '+0');
   purse.append(coinText);
-  const { levelUps, orders } = summary;
+  const { levelUps, rankUp, orders } = summary;
+  const ranks = rankRow(score);
   const news = [
+    rankUp !== null && h('li', { class: 'rank-up' }, picture(medalImage(rankOf(score))), h('span', {}, 'ランクアップ！'), h('b', {}, `+${rankUp}`)),
     levelUps.length > 0 && h('li', { class: 'level-ups' }, h('span', {}, 'レベルアップ！'), ...levelUps.map(({ kind, level }) => h('span', { class: 'level-up', label: `${BREADS[kind].name} レベル ${level}` }, picture(breadImage(kind, 'happy')), h('b', {}, String(level))))),
     ...orders.map((order) => h('li', {}, h('i', { html: icon('order') }), h('span', {}, `${order.text} できた！`), h('b', {}, `+${order.reward}`))),
   ].filter((item) => item !== false);
   const root = dialog('result-panel', VOICES[lead][summary.isBest ? 'best' : 'done'],
-    h('div', { class: 'result-top' },
-      picture(breadImage(lead, summary.isBest ? 'star' : 'happy'), 'result-face'),
-      h('div', { class: 'result-lines' }, h('small', {}, 'スコア'), number, summary.isBest ? badge : h('small', { class: 'result-best' }, `ベスト ${formatScore(best)}`))),
-    h('div', { class: 'result-stats' },
-      h('span', {}, 'さいちょう', h('b', {}, `${stats.chain}`)),
-      h('span', {}, 'コンボ', h('b', {}, `${stats.combo}`)),
-      h('span', {}, 'フィーバー', h('b', {}, `${stats.fevers}`)),
-      purse),
-    news.length > 0 && h('ul', { class: 'news' }, ...news),
+    // 知らせが多い日でも、下のボタンはいつも見えるように、ここだけをスクロールさせる
+    h('div', { class: 'result-body' },
+      h('div', {},
+        h('div', { class: 'result-top' },
+          picture(breadImage(lead, summary.isBest ? 'star' : 'happy'), 'result-face'),
+          h('div', { class: 'result-lines' }, h('small', {}, 'スコア'), number, summary.isBest ? badge : h('small', { class: 'result-best' }, `ベスト ${formatScore(best)}`))),
+        ranks),
+      h('div', {},
+        h('div', { class: 'result-stats' },
+          h('span', {}, 'さいちょう', h('b', {}, `${stats.chain}`)),
+          h('span', {}, 'コンボ', h('b', {}, `${stats.combo}`)),
+          h('span', {}, 'おきゃくさん', h('b', {}, `${stats.guests}`)),
+          purse),
+        news.length > 0 && h('ul', { class: 'news' }, ...news))),
     h('div', { class: 'panel-buttons row' },
       textButton('home', 'タイトル', 'blue', actions.leave),
       actions.share && iconButton('share', 'ともだちに おしえる', 'green', actions.share),
       textButton('retry', 'もういちど', 'pink', actions.retry)));
+  root.classList.add('is-fit');
   countUp(number, score, 900, (value) => formatScore(value), () => {
     badge.classList.add('is-on');
+    ranks.classList.add('is-on');
     if (!root.isConnected) return;
     const total = coins + summary.reward;
     if (total > 0) actions.onCoin();

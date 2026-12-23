@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BREAD_KINDS, BREADS, STARTERS } from '../game/breads';
 import type { Stats } from '../game/session';
 import { needAt } from '../meta/levels';
+import { rankReward, RANKS } from '../meta/ranks';
 import { sanitizeSave, SaveStore, STORAGE_KEY } from './storage';
 import type { StorageLike } from './storage';
 
@@ -100,13 +101,21 @@ describe('遊んだあと', () => {
     expect(store.data.best.score).toBe(12_340);
   });
 
+  it('最高点でランクが上がったときだけ、コインがもらえる', () => {
+    const store = new SaveStore(null);
+    const play = (score: number): number | null => store.finish({ score, coins: 0, stats: stats() }, '2026-12-23').rankUp;
+    expect(play(RANKS[2]!.score)).toBe(RANKS[1]!.reward + RANKS[2]!.reward);
+    expect([play(RANKS[2]!.score + 100), play(500)]).toEqual([null, null]);
+    expect(play(RANKS[3]!.score)).toBe(RANKS[3]!.reward);
+  });
+
   it('注文をこなすと 1 回だけごほうびがもらえ、次の日は新しい注文になる', () => {
     const store = new SaveStore(null);
     const day = '2026-12-23';
     const great = { score: 900_000, coins: 0, stats: stats({ chain: 20, combo: 99, fevers: 9, skills: 9, bombs: 9, popped: Object.fromEntries(BREAD_KINDS.map((kind) => [kind, 200])) }) };
     let reward = 0;
     for (let i = 0; i < 5; i++) reward += store.finish(great, day).reward;
-    const total = store.ordersOn(day).reduce((sum, { order }) => sum + order.reward, 0);
+    const total = rankReward(0, great.score) + store.ordersOn(day).reduce((sum, { order }) => sum + order.reward, 0);
     expect(reward).toBe(total);
     expect(store.data.coins).toBe(total);
     expect(store.ordersOn(day).every(({ order, progress }) => progress === order.goal)).toBe(true);

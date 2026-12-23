@@ -48,6 +48,7 @@ describe('題名', () => {
     save.finish({ score: 12_345, coins: 60, stats: { chain: 4, combo: 3, fevers: 0, skills: 0, bombs: 0, guests: 0, popped: {} } }, TODAY);
     const again = titleScreen(save, make(save), TODAY);
     expect(again.textContent).toContain('12,345');
+    expect(again.querySelector('.title-tagline')?.textContent).toContain('みならい');
     expect(again.querySelector('.chip')?.textContent).toContain(String(save.data.coins));
   });
 
@@ -346,7 +347,7 @@ describe('遊んでいる間の表示', () => {
 
 describe('結果', () => {
   const stats: Stats = { chain: 9, combo: 30, fevers: 3, skills: 2, bombs: 1, guests: 2, popped: {} };
-  const summary: Summary = { isBest: true, levelUps: [{ kind: 'moka', level: 3 }], orders: [{ text: '3かい あそぶ', goal: 3, reward: 60, adds: true, read: () => 1 }], reward: 60 };
+  const summary: Summary = { isBest: true, rankUp: 80, levelUps: [{ kind: 'moka', level: 3 }], orders: [{ text: '3かい あそぶ', goal: 3, reward: 60, adds: true, read: () => 1 }], reward: 60 };
   const buttons = { retry: vi.fn(), leave: vi.fn(), share: null, onCoin: vi.fn(), onLevelUp: vi.fn() };
   beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); });
   afterEach(() => vi.useRealTimers());
@@ -360,11 +361,16 @@ describe('結果', () => {
     expect(dialog.querySelector('.badge')?.classList.contains('is-on')).toBe(true);
     expect(dialog.querySelector('.level-up')?.getAttribute('aria-label')).toBe('モカ レベル 3');
     expect(dialog.querySelector('.news')?.textContent).toContain('3かい あそぶ');
+    expect(dialog.querySelector('.rank-up')?.textContent).toBe('ランクアップ！+80');
+    expect(dialog.querySelector('.result-rank')?.textContent).toContain('オーブン がかり');
+    expect(dialog.querySelector('.result-rank')?.textContent).toContain('あと 31,240');
+    // ボタンは、スクロールする所の外に置く
+    expect(dialog.querySelector('.result-body .pill')).toBeNull();
     expect([buttons.onCoin, buttons.onLevelUp].map((f) => f.mock.calls.length)).toEqual([1, 1]);
   });
 
   it('更新しなかったときは、ベストを見せる。知らせがなければ欄を出さない', () => {
-    const dialog = resultDialog({ lead: 'miru', score: 100, best: 5000, coins: 0, stats, summary: { isBest: false, levelUps: [], orders: [], reward: 0 } }, buttons);
+    const dialog = resultDialog({ lead: 'miru', score: 100, best: 5000, coins: 0, stats, summary: { isBest: false, rankUp: null, levelUps: [], orders: [], reward: 0 } }, buttons);
     document.body.replaceChildren(dialog);
     expect(dialog.textContent).toContain('ベスト 5,000');
     expect(dialog.querySelector('.news')).toBeNull();

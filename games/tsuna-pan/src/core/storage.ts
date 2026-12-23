@@ -9,6 +9,7 @@ import type { BreadKind } from '../game/breads';
 import { growthOf } from '../meta/levels';
 import { advance, ordersOf } from '../meta/orders';
 import type { Order, PlayResult } from '../meta/orders';
+import { rankOf, rankReward } from '../meta/ranks';
 import { canUse, THEMES, themeOn } from '../meta/themes';
 import type { ThemeChoice, ThemeId } from '../meta/themes';
 import type { DateKey } from './calendar';
@@ -64,9 +65,11 @@ export interface Summary {
   /** 最高得点を更新したか。 */
   readonly isBest: boolean;
   readonly levelUps: readonly LevelUp[];
+  /** ランクが上がったときの、もらえるコイン。上がらなければ null。 */
+  readonly rankUp: number | null;
   /** 今回こなした注文。 */
   readonly orders: readonly Order[];
-  /** 注文でもらったコイン。 */
+  /** 注文やランクアップでもらった、コインの合計。 */
   readonly reward: number;
 }
 
@@ -216,6 +219,7 @@ export class SaveStore {
     const { data } = this;
     const { score, stats, coins } = result;
     const isBest = score > data.best.score;
+    const rankUp = rankOf(Math.max(score, data.best.score)) > rankOf(data.best.score) ? rankReward(data.best.score, score) : null;
     data.best = { score: Math.max(data.best.score, score), chain: Math.max(data.best.chain, stats.chain), combo: Math.max(data.best.combo, stats.combo) };
     data.plays++;
     data.guests += stats.guests;
@@ -231,11 +235,11 @@ export class SaveStore {
     const today = this.ordersOn(date);
     const progress = today.map(({ order, progress: before }) => advance(order, before, result));
     const orders = today.filter(({ order, progress: before }, i) => before < order.goal && progress[i]! >= order.goal).map(({ order }) => order);
-    const reward = orders.reduce((sum, order) => sum + order.reward, 0);
+    const reward = (rankUp ?? 0) + orders.reduce((sum, order) => sum + order.reward, 0);
     data.orders = { date, progress };
     data.coins += coins + reward;
     this.save();
-    return { isBest, levelUps, orders, reward };
+    return { isBest, levelUps, rankUp, orders, reward };
   }
 
   /** 進み具合を、最初の状態に戻す。音などの設定は残す。 */
