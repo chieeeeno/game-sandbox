@@ -21,6 +21,7 @@ import { helpDialog, ordersDialog, settingsDialog, stampsDialog } from '../ui/di
 import { h } from '../ui/dom';
 import { homeScreenDialog } from '../ui/guide';
 import { readInsets } from '../ui/insets';
+import { applySize } from '../ui/sizing';
 import { speech } from '../ui/parts';
 import type { ScreenActions } from '../ui/parts';
 import { bookScreen, prepScreen, themeScreen, titleScreen } from '../ui/screens';
@@ -98,6 +99,7 @@ export class App {
     // 向きを変えても、いちばん大きく映したときに、ちょうどぼやけない細かさ
     const scale = Math.max(layoutOf({ width, height }).scale, layoutOf({ width: height, height: width }).scale);
     this.store = new TextureStore(clamp(scale * 1.2 * renderer.resolution, 90, 200));
+    applySize(renderer.viewport);
     this.listen();
     requestAnimationFrame((now) => this.frame(now));
   }
@@ -317,6 +319,7 @@ export class App {
     new ResizeObserver(([entry]) => {
       if (!entry) return;
       this.renderer.resize(entry.contentRect.width, entry.contentRect.height);
+      applySize(this.renderer.viewport);
       if (this.scene?.kind === 'play') this.scene.play.resize(this.renderer.viewport);
     }).observe(this.canvas.parentElement!);
 
