@@ -62,3 +62,9 @@ export function blades(color: string, ink: string, heights: readonly number[]): 
     return `<path d="M${x - 6} 4Q${x + (x < 0 ? -9 : 9) * 0.6} ${-h * 0.5} ${x + (x < 0 ? -10 : 10)} ${-h}Q${x + 4} ${-h * 0.45} ${x + 6} 4Z" fill="${color}" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>`;
   }).join('');
 }
+
+/** もみじの葉。原点は葉のまんなか。 */
+export function maple(size: number, color: string, ink = '#9c3322'): string {
+  const lobes = 'M0 46L-5 20L-26 30L-22 14L-48 8L-34 -4L-46 -26L-22 -20L-16 -34L-8 -24L0 -54L8 -24L16 -34L22 -20L46 -26L34 -4L48 8L22 14L26 30L5 20Z';
+  return `<g transform="scale(${size})"><path d="${lobes}" fill="${color}" stroke="${ink}" stroke-width="${round(4.4 / Math.sqrt(size))}" stroke-linejoin="round"/><path d="M0 20V-34M0 6L-28 -10M0 6L28 -10M0 14L-22 14M0 14L22 14" fill="none" stroke="${ink}" stroke-width="${round(2.6 / Math.sqrt(size))}" stroke-linecap="round" opacity="0.7"/></g>`;
+}

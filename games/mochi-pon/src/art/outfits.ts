@@ -25,6 +25,7 @@ export type OutfitSlot =
 /** おめかしごとの、身につける所。 */
 export const OUTFIT_SLOTS: Readonly<Record<OutfitId, OutfitSlot>> = {
   ribbon: 'side', santa: 'hat', straw: 'hat', glasses: 'face', flower: 'hat', scarf: 'neck', ninja: 'hat', wizard: 'hat', kitsune: 'hat', headphone: 'hat', leaf: 'hat', crown: 'hat',
+  acorn: 'hat', ghost: 'hat', shell: 'side', towel: 'hat', thunder: 'hat', space: 'hat', moon: 'hat',
 };
 
 /** もちうさごとの、頭のてっぺんの高さ・目の間隔と高さ・首の高さ。 */
@@ -35,6 +36,10 @@ const FIT: Readonly<Record<MochiKind, { readonly top: number; readonly eyes: rea
   yaki: { top: -93, eyes: [37, -1], neck: 38 },
   anko: { top: -97, eyes: [29, 10], neck: 48 },
   kurumi: { top: -93, eyes: [37, 6], neck: 43 },
+  kabo: { top: -88, eyes: [37, 4], neck: 44 },
+  warabi: { top: -93, eyes: [37, 9], neck: 46 },
+  mitarashi: { top: -93, eyes: [35, 10], neck: 47 },
+  kashiwa: { top: -92, eyes: [37, 1], neck: 38 },
 };
 
 /** 輪郭線。 */
@@ -59,6 +64,13 @@ export function outfitArt(id: OutfitId, kind: MochiKind): Art {
     headphone: () => onHead(headphone()),
     leaf: () => onHead(leaf(2, -8, -7, 1.25)),
     crown: () => onHead(crown()),
+    acorn: () => onHead(acorn()),
+    ghost: () => onHead(ghost()),
+    shell: () => onHead(shell()),
+    towel: () => onHead(towel()),
+    thunder: () => onHead(thunder()),
+    space: () => space(),
+    moon: () => onHead(moon()),
   }[id]();
   return { body, box: { x: -140, y: -232, w: 280, h: 346 }, unit: 100 / MOCHI[kind].radius };
 }
@@ -141,4 +153,51 @@ function crown(): string {
   const id = uid('c');
   const gem = (x: number, y: number, r: number, color: string): string => `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}" ${line(4.5)}/><circle cx="${x - r * 0.3}" cy="${y - r * 0.35}" r="${r * 0.28}" fill="#fff"/>`;
   return `<defs>${radial(id, [[0, '#fff3b0'], [0.5, '#ffd34d'], [1, '#eba51f']], 'cx="0.4" cy="0.2" r="0.95"')}</defs><path d="M-58 14L-72 -58L-34 -28L0 -80L34 -28L72 -58L58 14Q0 -4 -58 14Z" fill="url(#${id})" ${line(7.5)}/><path d="M-60 14Q0 -5 60 14L57 -4Q0 -22 -57 -4Z" fill="#f4b531" ${line(5.500)}/>${gem(0, -84, 10, '#ff7f9c')}${gem(-73, -62, 9, '#7fd0f0')}${gem(73, -62, 9, '#7fd0f0')}${gem(0, -34, 11, '#f0525f')}${gem(-31, -12, 5.5, '#97d96a')}${gem(31, -12, 5.5, '#97d96a')}${shine('M-50 -28L-46 -12', 6)}`;
+}
+
+/** 網目もようの、どんぐりの帽子。 */
+function acorn(): string {
+  const id = uid('a');
+  const cap = 'M-90 20C-96 -38 -52 -66 0 -66C52 -66 96 -38 90 20Q0 44 -90 20Z';
+  const net = [-72, -44, -16, 12, 40, 68].map((x) => `<path d="M${x} -70L${x - 40} 40M${x} -70L${x + 40} 40"/>`).join('');
+  return `<defs>${linear(id, [[0, '#c08a54'], [1, '#8a5a33']])}<clipPath id="${id}c"><path d="${cap}"/></clipPath></defs><path d="M-4 -62C-8 -80 -2 -92 10 -98" fill="none" ${line(17)}/><path d="M-4 -62C-8 -80 -2 -92 10 -98" fill="none" stroke="#a9743f" stroke-width="8" stroke-linecap="round"/><path d="${cap}" fill="url(#${id})"/><g clip-path="url(#${id}c)" fill="none" stroke="#6b4122" stroke-width="4.500" opacity="0.75">${net}</g><path d="${cap}" fill="none" ${line(7.5)}/><path d="M-88 12Q0 38 88 12L90 22Q0 48 -90 22Z" fill="#e0b27a" ${line(6)}/>${shine('M-66 -22Q-50 -46 -22 -54', 7)}`;
+}
+
+/** 三角の布をつけた、おばけの頭巾。人魂がふわりと浮いている。 */
+function ghost(): string {
+  const wisp = (x: number, y: number, s: number): string => `<g transform="translate(${x} ${y}) scale(${s} ${Math.abs(s)})"><path d="M-14 18C-30 2 -18 -18 -6 -24C-8 -12 4 -12 4 -30C20 -20 28 4 14 18C6 26 -6 26 -14 18Z" fill="#9fe8f5" stroke="#3f7fa8" stroke-width="5.500" stroke-linejoin="round"/><path d="M-6 14C-12 6 -6 0 0 -6C4 2 10 6 6 14C2 18 -2 18 -6 14Z" fill="#fff"/></g>`;
+  return `${wisp(-112, -34, 0.9)}${wisp(114, -52, -0.78)}<path d="M-92 44Q-62 -4 0 -6T92 44" fill="none" ${line(15)}/><path d="M-92 44Q-62 -4 0 -6T92 44" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M-36 16L0 -58L36 16Q0 0 -36 16Z" fill="#fff" ${line(7)}/><path d="M-10 -4q10 10 18 -2t-8 -15t-10 10" fill="none" stroke="#6d8fd0" stroke-width="5" stroke-linecap="round"/><path d="M84 36C100 46 108 62 104 78C96 70 88 68 80 72C84 60 82 48 84 36Z" fill="#fff" ${line(5.5)}/>`;
+}
+
+/** 貝がらと真珠の髪かざり。 */
+function shell(): string {
+  const id = uid('p');
+  const pearl = (x: number, y: number, r: number): string => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#${id})" ${line(4.5)}/><circle cx="${x - r * 0.3}" cy="${y - r * 0.35}" r="${r * 0.3}" fill="#fff"/>`;
+  return `<defs>${radial(id, [[0, '#ffffff'], [0.6, '#f4ecff'], [1, '#c9b8e0']])}</defs><g transform="translate(56 16) rotate(18)"><path d="M-6 -30Q-14 -58 -34 -66M-6 -30Q-2 -62 8 -76M-20 -48L-38 -46M2 -52L18 -56" fill="none" stroke="${INK}" stroke-width="13" stroke-linecap="round"/><path d="M-6 -30Q-14 -58 -34 -66M-6 -30Q-2 -62 8 -76M-20 -48L-38 -46M2 -52L18 -56" fill="none" stroke="#ff8f9f" stroke-width="6" stroke-linecap="round"/><path d="M-40 14C-52 -18 -26 -40 0 -40C26 -40 52 -18 40 14Q0 34 -40 14Z" fill="#ffc9dd" ${line(6.5)}/><path d="M0 22V-36M-19 19L-27 -28M19 19L27 -28" fill="none" stroke="#d985a8" stroke-width="5" stroke-linecap="round"/>${pearl(-30, 26, 11)}${pearl(0, 32, 14)}${pearl(30, 26, 11)}</g>`;
+}
+
+/** 頭にのせた、湯のしるしの手ぬぐい。 */
+function towel(): string {
+  return `<g transform="rotate(-5)"><path d="M-66 8Q-72 -30 -56 -36Q0 -48 58 -36Q72 -30 66 8Q0 24 -66 8Z" fill="#fff" ${line(7.5)}/><path d="M-67 -6Q0 12 67 -6" fill="none" stroke="#7fc4e8" stroke-width="7"/><path d="M-62 -22Q0 -8 62 -22" fill="none" stroke="#c9e8f7" stroke-width="4"/><g transform="translate(0 -14)" fill="none" stroke="#e8505b" stroke-width="5" stroke-linecap="round"><path d="M-15 0C-20 14 20 14 15 0"/><path d="M-7 0q-5 -5 0 -10t0 -9M7 0q-5 -5 0 -10t0 -9"/></g></g><g fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity="0.92"><path d="M-22 -62q-10 -9 0 -18t0 -18"/><path d="M16 -66q-9 -8 0 -16t0 -16"/></g>`;
+}
+
+/** くるくるの金髪に、いなずまをさした、かみなりさまのカツラ。 */
+function thunder(): string {
+  const locks = [[-84, 34, 22], [-80, -2, 26], [-52, -32, 30], [-10, -46, 33], [34, -40, 31], [70, -14, 27], [86, 26, 22]] as const;
+  const horn = (x: number, a: number): string => `<g transform="translate(${x} -58) rotate(${a})"><path d="M-12 12Q-10 -22 2 -36Q12 -18 12 12Z" fill="#fff3d6" ${line(5.5)}/></g>`;
+  return `${horn(-34, -18)}${horn(44, 18)}<g fill="${INK}">${locks.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r + 4}"/>`).join('')}</g><g fill="#ffe066">${locks.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r - 3}"/>`).join('')}<path d="M-70 -4Q0 -40 70 -4Q0 6 -70 -4Z"/></g><g fill="none" stroke="#e9ab2c" stroke-width="5.500" stroke-linecap="round">${locks.map(([x, y]) => `<path d="M${x - 9} ${y - 3}q8 -11 17 0t-9 10"/>`).join('')}</g><path d="M12 -98L-16 -56H4L-8 -24L34 -66H14L28 -98Z" fill="#fff7c2" ${line(6)}/>`;
+}
+
+/** まるいガラスの、宇宙ヘルメット。原点は体の中心。 */
+function space(): string {
+  const id = uid('g');
+  return `<defs>${radial(id, [[0, '#fff', 0.02], [0.74, '#bfeaff', 0.13], [1, '#8fcdf2', 0.48]])}</defs><path d="M0 -124V-154" ${line(11)}/><path d="M0 -124V-154" stroke="#e3e9f6" stroke-width="4.500" stroke-linecap="round"/><path d="M0 -190L7 -175L23 -172L11 -161L14 -145L0 -153L-14 -145L-11 -161L-23 -172L-7 -175Z" fill="#ffe066" ${line(5.5)}/><circle cy="-8" r="118" fill="url(#${id})"/><circle cy="-8" r="118" fill="none" stroke="${INK}" stroke-width="13"/><circle cy="-8" r="118" fill="none" stroke="#f2f6ff" stroke-width="5"/><path d="M-94 -30Q-84 -78 -42 -100" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity="0.9"/><circle cx="-98" cy="-4" r="6.500" fill="#fff" opacity="0.9"/><path d="M-76 78Q0 122 76 78L70 98Q0 128 -70 98Z" fill="#ff9a4d" ${line(6)}/>`;
+}
+
+/** 三日月と星をかざった、月の冠。 */
+function moon(): string {
+  const id = uid('m');
+  const star = (x: number, y: number, s: number): string => `<path d="M0 -13L4 -4.200 13 -3.600 6 2.600 8.200 12 0 6.500 -8.200 12 -6 2.600 -13 -3.600 -4 -4.200Z" transform="translate(${x} ${y}) scale(${s})" fill="#fff6c4" ${line(4)}/>`;
+  const drop = (x: number, y: number, color: string): string => `<path d="M${x} ${y}v9" stroke="${INK}" stroke-width="4"/><circle cx="${x}" cy="${y + 15}" r="7" fill="${color}" ${line(4)}/>`;
+  return `<defs>${linear(id, [[0, '#fff3b0'], [0.55, '#ffd34d'], [1, '#e8a02a']])}</defs><path d="M-88 38C-74 -2 -40 -16 0 -16C40 -16 74 -2 88 38" fill="none" ${line(22)}/><path d="M-88 38C-74 -2 -40 -16 0 -16C40 -16 74 -2 88 38" fill="none" stroke="#ffd34d" stroke-width="10" stroke-linecap="round"/><path d="M-76 22C-62 -2 -36 -10 -8 -13" fill="none" stroke="#fff6c4" stroke-width="4" stroke-linecap="round"/>${drop(-60, 12, '#c9b0ff')}${drop(60, 12, '#c9b0ff')}${drop(-32, -2, '#a8def8')}${drop(32, -2, '#a8def8')}<path d="M22 -96A46 46 0 1 0 22 -14A34 34 0 1 1 22 -96Z" transform="rotate(-14 0 -54)" fill="url(#${id})" ${line(7)}/>${star(16, -56, 1.25)}${star(-66, -34, 0.95)}${star(68, -34, 0.95)}${shine('M-38 -70Q-32 -84 -20 -92', 6)}`;
 }

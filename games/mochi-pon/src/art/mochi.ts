@@ -26,6 +26,8 @@ interface Dough {
 interface Design {
   readonly dough: Dough;
   readonly silhouette: string;
+  /** 体の後ろに見える物。 */
+  readonly behind?: string;
   /** 体の内側だけに描く模様。 */
   readonly pattern: string;
   /** 体の上に重ねる小物。 */
@@ -234,7 +236,132 @@ function kurumi(): Design {
   };
 }
 
-const DESIGNS: Readonly<Record<MochiKind, () => Design>> = { shiro, sakura, yomogi, yaki, anko, kurumi };
+/** かぼちゃのように、てっぺんがくぼんだ形。 */
+const GOURD = 'M0 -83C16 -97 52 -92 72 -73C97 -52 106 -18 103 17C100 56 88 83 56 91C36 97 -36 97 -56 91C-88 83 -100 56 -103 17C-106 -18 -97 -52 -72 -73C-52 -92 -16 -97 0 -83Z';
+
+function kabo(): Design {
+  const dough: Dough = { light: '#ffe3a3', base: '#ffbd4f', shade: '#e38a26', inner: '#ffe0a0', line: '#74401a' };
+  // 体のふくらみに沿った、かぼちゃの溝
+  const ribs = '<g fill="none" stroke="#e8952f" stroke-width="7" stroke-linecap="round" opacity="0.75"><path d="M-24 -86C-58 -46 -58 50 -30 94M24 -86C58 -46 58 50 30 94"/><path d="M-60 -78C-98 -36 -98 44 -66 88M60 -78C98 -36 98 44 66 88"/></g><path d="M0 -80C-22 -40 -22 48 0 94C22 48 22 -40 0 -80Z" fill="#ffd27a" opacity="0.6"/>';
+  // へたと、くるりと巻いたつる
+  const stem = '<g stroke-linejoin="round" stroke-linecap="round"><path d="M14 -92C34 -104 30 -124 44 -124C58 -124 56 -106 46 -108" fill="none" stroke="#3f7030" stroke-width="6"/><path d="M-20 -80Q-12 -92 -14 -108Q-4 -118 12 -112Q10 -94 22 -80Q0 -70 -20 -80Z" fill="#83b84a" stroke="#3f6b2b" stroke-width="6.500"/><path d="M-5 -106Q-3 -92 -7 -82" fill="none" stroke="#b9e07c" stroke-width="5"/><path d="M-14 -96C-28 -120 -56 -118 -62 -104C-58 -90 -32 -82 -14 -92Z" fill="#8fd05e" stroke="#3f7030" stroke-width="6"/><path d="M-52 -104Q-36 -106 -20 -96" fill="none" stroke="#3f7030" stroke-width="3.500"/></g>';
+  const base = cheeks(64, 26, '#ff7a52', 1.12) + nose(14, '#e86f45');
+  const eye = { iris: '#a8571c' };
+  // 食いしんぼうなので、いつもほっぺにお菓子のかけらがついている
+  const crumb = '<path d="M50 40l8 -3 5 6 -6 5 -8 -3z" fill="#fff3cf" stroke="#b9823e" stroke-width="3" stroke-linejoin="round"/>';
+  const grin = `${mouth(22, 'cheer')}<path d="M4 18l4 8 5 -8z" fill="#fff"/>`;
+  return {
+    dough, silhouette: GOURD, pattern: ribs, wear: '', head: stem, ear: { x: 52, y: -70, tilt: 21 },
+    faces: {
+      idle: `${base}${eyes(37, 4, eye)}${grin}${crumb}${paws('rest', dough)}`,
+      blink: `${base}${lineEyes(37, 7, 'closed')}${grin}${crumb}${paws('rest', dough)}`,
+      strain: `${base}${lineEyes(37, 5, 'strain')}${mouth(25, 'grit')}${paws('clench', dough)}`,
+      fly: `${base}${eyes(37, 2, { ...eye, rx: 13, ry: 16.5 })}${mouth(23, 'cheer')}${paws('up', dough)}`,
+      // どーんと、力をためて大きくなる
+      power: `${cheeks(66, 24, '#ff5a36', 1.4)}${nose(13, '#e86f45')}${eyes(37, 4, { ...eye, ry: 13 })}${brows(37, -15, 9, 8.5)}${mouth(23, 'cheer')}${paws('up', dough)}`,
+      ouch: `${base}${lineEyes(37, 4, 'tight')}${mouth(25, 'wavy')}${paws('up', dough)}`,
+      happy: `${base}${lineEyes(37, 4, 'happy')}${mouth(23, 'cheer')}${crumb}${paws('up', dough)}`,
+    },
+  };
+}
+
+function warabi(): Design {
+  const dough: Dough = { light: '#f3fffb', base: '#c4f0e6', shade: '#79cdbf', inner: '#ffc3cf', line: '#2c6661' };
+  // 透きとおった体の中の、小さな泡
+  const bubbles = '<g fill="#fff" opacity="0.75"><circle cx="-58" cy="52" r="7"/><circle cx="-40" cy="68" r="4.500"/><circle cx="60" cy="58" r="8"/><circle cx="44" cy="74" r="4"/><circle cx="72" cy="30" r="4.500"/><circle cx="-72" cy="24" r="4"/></g><path d="M-78 40Q-52 82 -8 84" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity="0.6"/>';
+  // たっぷりかかった、きなこ
+  const powder = 'M-93 -28C-84 -66 -48 -92 0 -92C48 -92 84 -66 93 -28C88 -14 78 -24 70 -20C62 -10 54 -26 42 -26C32 -14 22 -34 8 -32C-6 -22 -16 -36 -28 -30C-40 -18 -48 -28 -58 -22C-68 -12 -84 -14 -93 -28Z';
+  const id = uid('w');
+  const grains = speckle(17, 46, (x, y, _angle, pick) => (y > -36 ? '' : `<circle cx="${x}" cy="${y}" r="${round(2 + pick * 2)}" fill="${pick < 0.5 ? '#c78f45' : '#fff0c4'}"/>`));
+  const wear = `<defs>${linear(id, [[0, '#f0cf8b'], [1, '#d8a657']])}<clipPath id="${id}c"><path d="${powder}"/></clipPath></defs><path d="${powder}" fill="url(#${id})"/><g clip-path="url(#${id}c)">${grains}</g><path d="${powder}" fill="none" stroke="#7d5526" stroke-width="6" stroke-linejoin="round"/><path d="M-68 -50Q-50 -72 -22 -80" fill="none" stroke="#fff3d2" stroke-width="8" stroke-linecap="round"/>`;
+  // 黒文字の楊枝にさした、小さな花
+  const pickStick = '<g stroke-linecap="round" stroke-linejoin="round"><path d="M22 -74L46 -128" stroke="#5c3a24" stroke-width="11"/><path d="M22 -74L46 -128" stroke="#c98d55" stroke-width="5"/><g transform="translate(47 -130)">' + [0, 72, 144, 216, 288].map((a) => `<ellipse cy="-9" rx="7.500" ry="9.500" fill="#ffd9e6" stroke="#c96f92" stroke-width="3.500" transform="rotate(${a})"/>`).join('') + '<circle r="5" fill="#ffd45e"/></g></g>';
+  const base = cheeks(62, 30, '#ff86a6') + nose(18, '#ef8399');
+  // とろんとした、眠そうなまぶた
+  const lids = (y: number): string => `<path d="M-52 ${y - 4}Q-37 ${y - 13} -22 ${y - 4}L-22 ${y - 17}Q-37 ${y - 24} -52 ${y - 17}ZM52 ${y - 4}Q37 ${y - 13} 22 ${y - 4}L22 ${y - 17}Q37 ${y - 24} 52 ${y - 17}Z" fill="#d5f5ed"/><path d="M-52 ${y - 4}Q-37 ${y - 13} -22 ${y - 4}M52 ${y - 4}Q37 ${y - 13} 22 ${y - 4}" fill="none" stroke="#43291f" stroke-width="5.500" stroke-linecap="round"/>`;
+  const eye = { iris: '#3f9c8f' };
+  return {
+    dough, silhouette: ROUND, pattern: bubbles, wear, head: pickStick, ear: { x: 46, y: -69, tilt: 27 },
+    faces: {
+      idle: `${base}${eyes(37, 9, eye)}${lids(9)}${mouth(27, 'cat')}${paws('rest', dough)}`,
+      blink: `${base}${lineEyes(37, 12, 'closed')}${mouth(27, 'cat')}${paws('rest', dough)}`,
+      strain: `${base}${lineEyes(37, 10, 'strain')}${mouth(29, 'grit')}${paws('clench', dough)}`,
+      fly: `${base}${eyes(37, 7, { ...eye, rx: 13, ry: 15 })}${lids(5)}${mouth(27, 'open')}${paws('up', dough)}`,
+      power: `${base}${eyes(37, 7, { ...eye, rx: 13.5, ry: 16.5 })}${mouth(27, 'cheer')}${paws('up', dough)}`,
+      ouch: `${base}${lineEyes(37, 9, 'tight')}${mouth(29, 'wavy')}${paws('up', dough)}`,
+      happy: `${base}${lineEyes(37, 9, 'happy')}${mouth(27, 'cheer')}${paws('up', dough)}`,
+    },
+  };
+}
+
+function mitarashi(): Design {
+  const dough: Dough = { light: '#fff0c9', base: '#f7cf86', shade: '#cf8b34', inner: '#ffb98f', line: '#5e3413' };
+  const id = uid('t');
+  // 頭からとろーりとかかった、みたらしのたれ
+  const glaze = 'M-99 2C-97 -56 -57 -92 0 -92C57 -92 97 -56 99 2C101 26 92 40 84 30C78 20 80 4 72 -2C62 -6 62 10 54 10C46 8 48 -8 38 -16C24 -24 14 -10 2 -14C-12 -22 -22 -26 -34 -18C-46 -8 -40 14 -50 18C-62 20 -58 -2 -68 -4C-80 -2 -74 26 -82 40C-92 50 -101 28 -99 2Z';
+  const marks = '<g stroke="#a9682a" stroke-width="8" stroke-linecap="round" opacity="0.55"><path d="M-70 62L-48 72M-62 82L-42 88M70 62L48 72M62 82L42 88"/></g>';
+  const wear = `<defs>${linear(id, [[0, '#f0a53a'], [0.55, '#d67d1e'], [1, '#a95510']])}</defs><path d="${glaze}" fill="url(#${id})" stroke="${dough.line}" stroke-width="6.500" stroke-linejoin="round"/><path d="M-76 -34Q-60 -66 -28 -78" fill="none" stroke="#ffe9b3" stroke-width="11" stroke-linecap="round"/><circle cx="-83" cy="-12" r="6" fill="#ffe9b3"/><path d="M52 -70Q72 -56 80 -34" fill="none" stroke="#f8c066" stroke-width="6" stroke-linecap="round" opacity="0.8"/>`;
+  // 頭の上に、小さなお団子を 1 つ、くしでさしている
+  const nut = uid('n');
+  const skewer = `<defs>${radial(nut, [[0, '#ffd88a'], [0.55, '#e9992e'], [1, '#b3600f']], 'cx="0.36" cy="0.3" r="0.8"')}</defs><g transform="translate(4 -92) rotate(7)"><path d="M0 8V-60" stroke="${dough.line}" stroke-width="12" stroke-linecap="round"/><path d="M0 8V-60" stroke="#f0d09a" stroke-width="5" stroke-linecap="round"/><circle cy="-22" r="23" fill="url(#${nut})" stroke="${dough.line}" stroke-width="6.500"/><path d="M-12 -32q5 -8 13 -8" fill="none" stroke="#fff3cf" stroke-width="5.500" stroke-linecap="round"/></g>`;
+  const base = cheeks(62, 32, '#ff7d5a') + nose(20, '#dd6f43');
+  const eye = { iris: '#a65a17' };
+  // くしをくわえた、旅人のつもり
+  const cool = `<path d="M10 33L52 20" stroke="#5e3413" stroke-width="8.500" stroke-linecap="round"/><path d="M10 33L52 20" stroke="#f0d09a" stroke-width="3.500" stroke-linecap="round"/><path d="M-13 30Q0 39 14 31" fill="none" stroke="#43291f" stroke-width="5.500" stroke-linecap="round"/>`;
+  return {
+    dough, silhouette: ROUND, pattern: marks, wear, head: skewer, ear: { x: 47, y: -67, tilt: 15, color: '#e8973a' },
+    faces: {
+      idle: `${base}${eyes(35, 10, eye)}${brows(35, -13, 5, 7.5)}${cool}${paws('rest', dough)}`,
+      blink: `${base}${lineEyes(35, 13, 'closed')}${brows(35, -11, 4, 7.5)}${cool}${paws('rest', dough)}`,
+      strain: `${base}${lineEyes(35, 11, 'strain')}${brows(35, -10, 8, 7.5)}${mouth(32, 'grit')}${paws('clench', dough)}`,
+      fly: `${base}${eyes(35, 9, { ...eye, rx: 13, ry: 16 })}${brows(35, -15, 5, 7.5)}${mouth(30, 'cheer')}${paws('up', dough)}`,
+      power: `${base}${eyes(35, 11, { ...eye, ry: 12 })}${brows(35, -7, 9, 8.5)}${mouth(31, 'open')}${paws('forward', dough)}`,
+      ouch: `${base}${lineEyes(35, 10, 'tight')}${mouth(32, 'wavy')}${paws('up', dough)}`,
+      happy: `${base}${lineEyes(35, 10, 'happy')}${brows(35, -13, 3, 7.5)}${mouth(30, 'cheer')}${paws('up', dough)}`,
+    },
+  };
+}
+
+/** 柏の葉。ふちが波のように丸くうねっている。 */
+const OAK = 'M0 -128C20 -128 26 -112 42 -114C62 -116 68 -96 84 -92C104 -86 102 -62 114 -46C126 -28 114 -10 118 8C122 30 106 42 104 60C100 82 80 84 66 92C44 106 -44 106 -66 92C-80 84 -100 82 -104 60C-106 42 -122 30 -118 8C-114 -10 -126 -28 -114 -46C-102 -62 -104 -86 -84 -92C-68 -96 -62 -116 -42 -114C-26 -112 -20 -128 0 -128Z';
+
+function kashiwa(): Design {
+  const dough: Dough = { light: '#ffffff', base: '#fdfbef', shade: '#d6dcb4', inner: '#ffc0b8', line: '#3d4a2b' };
+  const id = uid('k');
+  const veins = '<g fill="none" stroke="#3f7a3a" stroke-width="5" stroke-linecap="round" opacity="0.8"><path d="M-96 -52Q-104 -10 -92 40M96 -52Q104 -10 92 40"/></g>';
+  const behind = `<defs>${linear(id, [[0, '#8cc764'], [1, '#4d8f42']])}</defs><path d="${OAK}" fill="url(#${id})" stroke="${dough.line}" stroke-width="7.500" stroke-linejoin="round"/>${veins}`;
+  // 葉の下半分を、前へ折り返している
+  const fold = 'M-106 30C-96 46 -84 36 -76 50C-64 44 -58 60 -44 58C-32 52 -22 66 -8 62C4 58 14 68 26 61C38 56 48 62 58 53C70 54 76 40 88 44C98 42 100 30 107 28C110 66 88 101 0 102C-88 101 -110 66 -106 30Z';
+  const wear = `<path d="${fold}" fill="url(#${id})" stroke="${dough.line}" stroke-width="7" stroke-linejoin="round"/><g fill="none" stroke="#3f7a3a" stroke-width="4" stroke-linecap="round" opacity="0.85"><path d="M-90 62Q0 92 90 60"/><path d="M-56 76L-48 64M-24 82L-18 70M18 82L14 70M52 76L46 64"/></g><path d="M-92 44Q-80 48 -72 58" fill="none" stroke="#cdeca0" stroke-width="5" stroke-linecap="round"/>`;
+  // 新聞紙で折ったかぶと
+  const helmet = `<g transform="translate(0 -84)" stroke="${dough.line}" stroke-width="6" stroke-linejoin="round"><path d="M-74 6L0 -58L74 6L50 12Q0 -4 -50 12Z" fill="#7fb8ee"/><path d="M-50 12L-68 -34L-20 -10Z" fill="#ffd95e"/><path d="M50 12L68 -34L20 -10Z" fill="#ffd95e"/><path d="M-26 -36L0 -58L26 -36L0 -14Z" fill="#b9dcff"/><path d="M-62 8Q0 -14 62 8L58 20Q0 0 -58 20Z" fill="#fff"/></g><g stroke="#7fb8ee" stroke-width="4" stroke-linecap="round"><path d="M-36 -78h16M-10 -81h20M22 -78h14"/></g>`;
+  const base = cheeks(62, 24, '#ff8a86') + nose(12, '#ee7f7a');
+  const eye = { iris: '#5f8a3f' };
+  return {
+    dough, silhouette: ROUND, behind, pattern: '', wear, head: helmet, ear: { x: 50, y: -76, tilt: 24 },
+    faces: {
+      idle: `${base}${eyes(37, 1, eye)}${brows(37, -21, 4, 7)}${mouth(20, 'smile')}`,
+      blink: `${base}${lineEyes(37, 4, 'closed')}${brows(37, -19, 3, 7)}${mouth(20, 'smile')}`,
+      strain: `${base}${lineEyes(37, 2, 'strain')}${brows(37, -18, 8, 7.5)}${mouth(22, 'grit')}${paw(-22, 50, 38, dough)}${paw(22, 50, -38, dough)}`,
+      fly: `${base}${eyes(37, -1, { ...eye, rx: 13, ry: 16.5 })}${brows(37, -25, 4, 7)}${mouth(20, 'cheer')}${paws('up', dough)}`,
+      // 葉っぱの両はしを、しっかりつかむ
+      power: `${base}${eyes(37, 0, eye)}${brows(37, -20, 7, 8)}${mouth(20, 'cheer')}${paw(-74, -44, -24, dough)}${paw(74, -44, 24, dough)}`,
+      ouch: `${base}${lineEyes(37, 1, 'tight')}${mouth(22, 'wavy')}${paws('up', dough)}`,
+      happy: `${base}${lineEyes(37, 1, 'happy')}${brows(37, -21, 3, 7)}${mouth(20, 'cheer')}${paws('up', dough)}`,
+    },
+  };
+}
+
+/** カシワが両手でつかんですべる、大きな葉っぱ。原点はカシワの体の中心。 */
+export function gliderArt(): Art {
+  const id = uid('g');
+  const leaf = 'M-196 -118C-206 -140 -176 -148 -160 -142C-150 -164 -118 -166 -104 -154C-88 -178 -50 -178 -34 -164C-14 -182 18 -182 36 -164C54 -178 90 -176 104 -154C120 -166 150 -162 160 -142C178 -148 206 -138 196 -118C150 -128 110 -116 84 -104Q0 -132 -84 -104C-110 -116 -150 -128 -196 -118Z';
+  const body = `<defs>${linear(id, [[0, '#a4dc74'], [1, '#549a48']])}</defs><g stroke="#5e3f27" stroke-linecap="round"><path d="M-72 -46L-92 -112M72 -46L92 -112" stroke-width="9"/><path d="M-72 -46L-92 -112M72 -46L92 -112" stroke="#d9b483" stroke-width="4"/></g><path d="${leaf}" fill="url(#${id})" stroke="#3d4a2b" stroke-width="8" stroke-linejoin="round"/>
+<g fill="none" stroke="#3f7a3a" stroke-width="5" stroke-linecap="round"><path d="M-180 -128Q0 -164 180 -128"/><path d="M-116 -140L-108 -152M-60 -146L-48 -164M0 -147V-168M60 -146L48 -164M116 -140L108 -152"/><path d="M-60 -146L-66 -116M60 -146L66 -116M0 -147V-122"/></g><path d="M-150 -138Q-90 -160 -44 -158" fill="none" stroke="#dbf5b8" stroke-width="6" stroke-linecap="round" opacity="0.9"/>`;
+  return { body, box: { x: -206, y: -184, w: 412, h: 150 }, unit: 100 / MOCHI.kashiwa.radius };
+}
+
+const DESIGNS: Readonly<Record<MochiKind, () => Design>> = { shiro, sakura, yomogi, yaki, anko, kurumi, kabo, warabi, mitarashi, kashiwa };
 
 /** 1 種類ぶんの部品をまとめて描く。 */
 export function mochiRig(kind: MochiKind): MochiRig {
@@ -252,10 +379,10 @@ export function mochiRig(kind: MochiKind): MochiRig {
 }
 
 /** 体。下の方に影、左上につやを入れて、ぷっくりさせる。 */
-function bodyArt({ dough, silhouette, pattern, wear }: Design): string {
+function bodyArt({ dough, silhouette, behind = '', pattern, wear }: Design): string {
   const id = uid('b');
   const foot = (x: number): string => `<ellipse cx="${x}" cy="88" rx="23" ry="12.5" fill="${dough.light}" stroke="${dough.line}" stroke-width="6.5"/>`;
-  return `<defs>${radial(`${id}g`, [[0, dough.light], [0.5, dough.base], [1, dough.shade]], 'cx="0.4" cy="0.3" r="0.82"')}<clipPath id="${id}c"><path d="${silhouette}"/></clipPath></defs>
+  return `<defs>${radial(`${id}g`, [[0, dough.light], [0.5, dough.base], [1, dough.shade]], 'cx="0.4" cy="0.3" r="0.82"')}<clipPath id="${id}c"><path d="${silhouette}"/></clipPath></defs>${behind}
 <path d="${silhouette}" fill="${dough.line}" stroke="${dough.line}" stroke-width="${LINE}" stroke-linejoin="round" transform="translate(0 2.5)"/>
 <path d="${silhouette}" fill="url(#${id}g)"/>
 <g clip-path="url(#${id}c)">${pattern}<path d="M-110 30Q-60 88 10 84Q80 78 108 4V120H-110Z" fill="${dough.shade}" opacity="0.5"/></g>

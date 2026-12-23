@@ -21,6 +21,8 @@ export interface Soil {
   /** 石垣。 */
   readonly rock: readonly string[];
   readonly rockInk: string;
+  /** 石垣や棚の描き方。省略すると、石を積んだ石垣と木の棚。 */
+  readonly build?: 'cloud' | 'moon';
 }
 
 /** 舞っている物。 */
@@ -38,7 +40,9 @@ export interface Weather {
     /** ゆっくり上っていく。 */
     | 'rise'
     /** 地面の近くを漂い、ついたり消えたりする。 */
-    | 'hover';
+    | 'hover'
+    /** 空のあちこちで、きらきらとまたたく。 */
+    | 'twinkle';
   /** 色。1 つずつ順に使う。省略すると、絵の色のまま。 */
   readonly tints?: readonly number[];
   /** 光を重ねるように明るくする。 */

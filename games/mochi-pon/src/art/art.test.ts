@@ -4,17 +4,18 @@ import { MATERIALS } from '../game/materials';
 import type { MaterialId } from '../game/materials';
 import { MOCHI } from '../game/mochi';
 import type { MochiKind } from '../game/mochi';
-import { STAGES, worldOf } from '../game/stages/index';
+import { STAGES, worldOf, WORLDS } from '../game/stages/index';
 import { TANUKI } from '../game/tanuki';
 import type { TanukiKind } from '../game/tanuki';
 import { celestialArt, cloudArt, sceneryArt } from './backdrop';
 import { blockArt } from './blocks';
 import { PARTICLE_KINDS, particleArt } from './effects';
 import { icon } from './icons';
-import { mochiRig } from './mochi';
+import { gliderArt, mochiRig } from './mochi';
 import { mochiPortrait, tanukiPortrait } from './portrait';
+import { postcardArt } from './postcard';
 import { EMOTE_KINDS, emoteArt } from './emotes';
-import { BALLOON_COLORS, balloonArt, bellArt, dangoPileArt, drumArt, fireworkArt, lastAimArt, slingArt } from './props';
+import { BALLOON_COLORS, balloonArt, bellArt, dangoPileArt, drumArt, fireworkArt, geyserArt, kinokoArt, kurageArt, lastAimArt, orbitArt, planetArt, slingArt, spoutArt, stemArt, swirlArt, thunderArt, toriiArt } from './props';
 import { toDataUrl, toSvg } from './svg';
 import type { Art } from './svg';
 import { tanukiRig } from './tanuki';
@@ -27,12 +28,15 @@ function expectDrawable(art: Art, name: string): void {
   const document = new DOMParser().parseFromString(svg, 'image/svg+xml');
   expect(document.querySelector('parsererror'), name).toBeNull();
   // 開いたタグと閉じたタグの数が合っているか。合わないとブラウザは何も描かない
-  const opened = svg.match(/<[a-zA-Z][^>]*[^/]>/g)?.length ?? 0;
+  const opened = svg.match(/<[a-zA-Z](?:[^>]*[^/>])?>/g)?.length ?? 0;
   const closed = svg.match(/<\/[a-zA-Z]+>/g)?.length ?? 0;
   expect(opened, name).toBe(closed);
   // 同じ名前のグラデーションがあると、色が入れ替わってしまう
   const ids = [...svg.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
   expect(new Set(ids).size, name).toBe(ids.length);
+  // 部品ごとに別の画像になるので、使う色や形は、同じ絵の中に用意してあること
+  const used = [...svg.matchAll(/(?:url\(#|href="#)([^)"]+)/g)].map((m) => m[1]);
+  expect(used.filter((id) => !ids.includes(id)), name).toEqual([]);
 }
 
 describe('キャラクター', () => {
@@ -75,13 +79,15 @@ describe('積み木と小道具', () => {
 
   it('小道具と粒が描ける', () => {
     for (const art of [fireworkArt(), bellArt(), drumArt(), slingArt('front'), slingArt('back'), dangoPileArt(), lastAimArt(), ...BALLOON_COLORS.map((_, hue) => balloonArt(hue))]) expectDrawable(art, 'prop');
+    for (const art of [kinokoArt(), stemArt(1.2), kurageArt(), toriiArt(0), toriiArt(1), swirlArt(), geyserArt(), spoutArt(), thunderArt(), planetArt(1, 0), planetArt(0.7, 5), orbitArt(4), gliderArt()]) expectDrawable(art, 'gimmick');
     for (const kind of EMOTE_KINDS) expectDrawable(emoteArt(kind), kind);
     for (const kind of PARTICLE_KINDS) expectDrawable(particleArt(kind), kind);
   });
 });
 
 describe('景色', () => {
-  it.each([1, 2, 3, 4] as const)('世界 %i の背景と地面が描ける', (world) => {
+  it.each(WORLDS.map((w) => w.id))('世界 %i の背景と地面が描ける', (world) => {
+    expectDrawable(postcardArt(world), 'postcard');
     for (const depth of ['far', 'middle', 'near'] as const) expectDrawable(sceneryArt(world, depth), depth);
     for (const i of [0, 1, 2, 3]) expectDrawable(groundDecorArt(world, i), `decor${i}`);
     for (const art of [celestialArt(world), cloudArt(world, 1), groundArt(world), deepGroundArt(world)]) expectDrawable(art, 'scenery');

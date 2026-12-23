@@ -6,6 +6,7 @@ import { linear, round, roundedPath, uid } from './svg';
 import type { Art } from './svg';
 import { WORLD_LOOKS } from './worlds/index';
 import type { Soil } from './worlds/look';
+import { maple } from './worlds/parts';
 
 const UNIT = 100;
 
@@ -85,10 +86,14 @@ export function terrainArt(terrain: Terrain, world: WorldId): Art {
   const colors = WORLD_LOOKS[world].soil;
   const random = createRandom(Math.round(left * 31 + top * 17 + world));
   const id = uid('t');
+  const isFlat = terrain.look === 'wall' || terrain.look === 'shelf';
+  if (isFlat && colors.build === 'cloud') return cloudBank(w, h, colors, random);
+  if (terrain.look === 'branch') return branch(w, h, random);
   const outline = terrain.look === 'shelf' ? roundedPath(points, 10) : roundedPath(points, 6);
-  const inside = terrain.look === 'wall' ? masonry(w, h, colors, random) : terrain.look === 'slope' ? earth(w, h, colors, random) : planks(w, h);
-  const cap = terrain.look === 'slope' ? slopeCap(points, colors) : flatCap(w, h, colors);
-  const ink = terrain.look === 'shelf' ? '#8a552e' : terrain.look === 'wall' ? colors.rockInk : colors.capInk;
+  const isRock = terrain.look === 'wall' || (terrain.look === 'shelf' && colors.build === 'moon');
+  const inside = isRock ? (colors.build === 'moon' ? moonRock : masonry)(w, h, colors, random) : terrain.look === 'slope' ? earth(w, h, colors, random) : planks(w, h);
+  const cap = terrain.look === 'slope' ? slopeCap(points, colors) : terrain.look === 'stand' ? '' : flatCap(w, h, colors);
+  const ink = isRock ? colors.rockInk : terrain.look === 'slope' ? colors.capInk : '#8a552e';
   const body = `<defs><clipPath id="${id}c"><path d="${outline}"/></clipPath></defs><g clip-path="url(#${id}c)">${inside}</g>
 <path d="${outline}" fill="none" stroke="${ink}" stroke-width="6" stroke-linejoin="round"/>${cap}`;
   return { body, box: { x: -w / 2 - 14, y: -h / 2 - 16, w: w + 28, h: h + 24 }, unit: UNIT };
@@ -125,6 +130,52 @@ function planks(w: number, h: number): string {
   const count = Math.max(2, Math.round(w / 90));
   const lines = Array.from({ length: count - 1 }, (_, i) => `M${round(-w / 2 + (w * (i + 1)) / count)} ${-h / 2}V${h / 2}`).join('');
   return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#d69a5e"/><rect x="${-w / 2}" y="${h / 2 - 14}" width="${w}" height="14" fill="#b87642"/><path d="${lines}" stroke="#a5683a" stroke-width="5"/>`;
+}
+
+/** クレーターのある、月の岩。 */
+function moonRock(w: number, h: number, { rock, rockInk }: Soil, random: Random): string {
+  const id = uid('e');
+  const craters = Array.from({ length: Math.max(2, Math.round((w * h) / 7000)) }, () => {
+    const r = range(random, 9, 24);
+    const [x, y] = [round(range(random, -w / 2 + 10, w / 2 - 10)), round(range(random, -h / 2 + 22, h / 2 - 8))];
+    return `<ellipse cx="${x}" cy="${y}" rx="${round(r)}" ry="${round(r * 0.72)}" fill="${rockInk}" opacity="0.3"/><path d="M${round(x - r * 0.8)} ${round(y + r * 0.3)}Q${x} ${round(y + r * 0.95)} ${round(x + r * 0.8)} ${round(y + r * 0.3)}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity="0.6"/>`;
+  }).join('');
+  return `<defs>${linear(id, [[0, rock[2]!], [0.5, rock[0]!], [1, rock[1]!]])}</defs><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="url(#${id})"/>${craters}`;
+}
+
+/** もくもくした雲のかたまり。上の面だけは、乗れるように平らにしておく。 */
+function cloudBank(w: number, h: number, { rock, rockInk, cap, capLight }: Soil, random: Random): Art {
+  const puffs: [number, number, number][] = [];
+  const edge = (x0: number, y0: number, x1: number, y1: number): void => {
+    const length = Math.hypot(x1 - x0, y1 - y0);
+    const count = Math.max(1, Math.round(length / 40));
+    for (let i = 0; i <= count; i++) puffs.push([round(x0 + ((x1 - x0) * i) / count), round(y0 + ((y1 - y0) * i) / count), round(range(random, 17, 25))]);
+  };
+  const [l, r, t, b] = [-w / 2 + 16, w / 2 - 16, -h / 2 + 22, h / 2 - 14];
+  edge(l, t, l, b);
+  edge(r, t, r, b);
+  edge(l, b, r, b);
+  edge(l, t, r, t);
+  const layer = (grow: number, fill: string): string => `<g fill="${fill}">${puffs.map(([x, y, pr]) => `<circle cx="${x}" cy="${y}" r="${round(pr + grow)}"/>`).join('')}<rect x="${l}" y="${t}" width="${round(r - l)}" height="${round(b - t)}"/></g>`;
+  const curl = (x: number, y: number): string => `<path d="M${round(x - 18)} ${round(y + 8)}c-3 -18 22 -22 26 -7c2 11 -14 13 -14 3"/>`;
+  const curls = Array.from({ length: Math.max(1, Math.round((w * h) / 11000)) }, () => curl(range(random, l + 14, r - 14), range(random, t + 18, Math.max(t + 19, b - 6)))).join('');
+  const id = uid('t');
+  const body = `<defs><clipPath id="${id}"><rect x="${-w / 2 - 24}" y="${-h / 2}" width="${w + 48}" height="${h + 40}"/></clipPath></defs><g clip-path="url(#${id})">${layer(5, rockInk)}${layer(0, rock[1]!)}<g transform="translate(-3 -7)">${layer(-4, rock[0]!)}</g></g><g fill="none" stroke="${rock[1]}" stroke-width="6" stroke-linecap="round">${curls}</g>
+<path d="M${-w / 2 + 8} ${-h / 2 + 2}H${w / 2 - 8}" stroke="${rockInk}" stroke-width="11" stroke-linecap="round"/><path d="M${-w / 2 + 8} ${-h / 2 + 3}H${w / 2 - 8}" stroke="${cap}" stroke-width="6" stroke-linecap="round"/><path d="M${-w / 2 + 20} ${-h / 2 + 2}H${round(w * 0.1)}" stroke="${capLight}" stroke-width="3" stroke-linecap="round"/>`;
+  return { body, box: { x: -w / 2 - 14, y: -h / 2 - 8, w: w + 28, h: h + 24 }, unit: UNIT };
+}
+
+/** 葉のついた、太い木の枝。 */
+function branch(w: number, h: number, random: Random): Art {
+  const id = uid('w');
+  const bark = `M${-w / 2 + 3} ${-h / 2 + 8}Q${-w * 0.2} ${-h / 2 + 1} 0 ${-h / 2 + 4}T${w / 2 - 3} ${-h / 2 + 5}Q${w / 2 + 4} 0 ${w / 2 - 5} ${h / 2 - 7}Q${w * 0.2} ${h / 2 - 1} 0 ${h / 2 - 5}T${-w / 2 + 5} ${h / 2 - 8}Q${-w / 2 - 5} 0 ${-w / 2 + 3} ${-h / 2 + 8}Z`;
+  const grain = Array.from({ length: Math.round(w / 46) }, () => {
+    const x = range(random, -w / 2 + 14, w / 2 - 40);
+    return `<path d="M${round(x)} ${round(range(random, -h * 0.26, h * 0.3))}q${round(range(random, 10, 22))} ${round(range(random, -5, 5))} ${round(range(random, 24, 44))} 0"/>`;
+  }).join('');
+  const leaves = (x: number): string => [[-20, 6, -34], [2, 13, 4], [22, 4, 36]].map(([dx, dy, a], i) => `<g transform="translate(${round(x + dx!)} ${round(h / 2 + dy!)}) rotate(${a})">${maple(0.34, ['#f2643d', '#f8a13f', '#e84a3a'][i]!)}</g>`).join('');
+  const body = `<defs>${linear(id, [[0, '#c08c5e'], [1, '#7c5233']])}</defs>${leaves(-w / 2 + 22)}${leaves(w / 2 - 24)}<path d="${bark}" fill="url(#${id})" stroke="#4f3120" stroke-width="6" stroke-linejoin="round"/><g fill="none" stroke="#6b4429" stroke-width="4" stroke-linecap="round">${grain}</g><path d="M${round(-w / 2 + 16)} ${round(-h / 2 + 12)}H${round(w * 0.1)}" stroke="#e6b98a" stroke-width="5" stroke-linecap="round" opacity="0.8"/><ellipse cx="${round(w * 0.24)}" cy="2" rx="12" ry="9" fill="#5c3a24"/><ellipse cx="${round(w * 0.24)}" cy="2" rx="6" ry="4.500" fill="#8f6240"/>`;
+  return { body, box: { x: -w / 2 - 14, y: -h / 2 - 8, w: w + 28, h: h + 50 }, unit: UNIT };
 }
 
 /** 上に乗った草や雪。 */

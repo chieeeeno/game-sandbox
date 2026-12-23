@@ -4,7 +4,7 @@ import type { Art } from './svg';
 
 /** 粒の種類。 */
 export type ParticleKind =
-  | 'puff' | 'smoke' | 'star' | 'spark' | 'leaf' | 'splinter' | 'shard' | 'chip' | 'petal' | 'sprig' | 'ring' | 'flake' | 'glow' | 'dot' | 'streak' | 'confetti' | 'heart' | 'bubble' | 'wedge';
+  | 'puff' | 'smoke' | 'star' | 'spark' | 'leaf' | 'splinter' | 'shard' | 'chip' | 'petal' | 'sprig' | 'ring' | 'flake' | 'glow' | 'dot' | 'streak' | 'confetti' | 'heart' | 'bubble' | 'wedge' | 'maple' | 'drop' | 'stalk' | 'yolk';
 
 const box = { x: -55, y: -55, w: 110, h: 110 };
 const plain = (body: string): Art => ({ body, box, unit: 100 });
@@ -55,6 +55,18 @@ export function particleArt(kind: ParticleKind): Art {
     case 'wedge':
       // スイカのかけら
       return plain('<path d="M-42 -22L42 -30Q34 34 -6 40Q-34 24 -42 -22Z" fill="#ff6f6f" stroke="#2c5f35" stroke-width="7" stroke-linejoin="round"/><path d="M38 -14Q28 26 -4 34Q-26 20 -34 -4" fill="none" stroke="#c9f0a8" stroke-width="7" stroke-linecap="round"/><g fill="#43291f"><circle cx="-14" cy="-8" r="4"/><circle cx="8" cy="-10" r="4"/><circle cx="-2" cy="10" r="4"/></g>');
+    case 'maple':
+      // 色をつけて使うので、白く描く
+      return plain('<path d="M0 44L-5 19L-25 29L-21 13L-46 8L-33 -4L-44 -25L-21 -19L-15 -33L-8 -23L0 -50L8 -23L15 -33L21 -19L44 -25L33 -4L46 8L21 13L25 29L5 19Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M0 36V-30M0 6L-26 -9M0 6L26 -9" fill="none" stroke="#000" stroke-opacity="0.2" stroke-width="4" stroke-linecap="round"/>');
+    case 'drop':
+      // お湯のしずく
+      return plain('<path d="M0 -44Q34 4 18 28Q0 46 -18 28Q-34 4 0 -44Z" fill="#d9f7ff" stroke="#6fc4e0" stroke-width="7" stroke-linejoin="round"/><path d="M-10 14q-2 10 8 14" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>');
+    case 'stalk':
+      // わらくず
+      return plain('<path d="M-46 8Q0 -14 46 -6" fill="none" stroke="#9a6f22" stroke-width="17" stroke-linecap="round"/><path d="M-46 8Q0 -14 46 -6" fill="none" stroke="#f8dc7c" stroke-width="8" stroke-linecap="round"/>');
+    case 'yolk':
+      // 温泉たまごのかけら。白身から黄身がのぞく
+      return plain('<path d="M-40 -8C-44 -34 -14 -44 6 -38C34 -36 46 -12 38 10C34 34 6 42 -14 34C-36 32 -46 12 -40 -8Z" fill="#fffaf0" stroke="#a07a55" stroke-width="7" stroke-linejoin="round"/><circle cx="2" cy="0" r="18" fill="#ffb52e"/><path d="M-6 -8q4 -5 10 -4" fill="none" stroke="#fff3c0" stroke-width="5" stroke-linecap="round"/>');
     case 'confetti':
       return plain('<rect x="-30" y="-17" width="60" height="34" rx="6" fill="#fff"/>');
     case 'heart':
@@ -63,4 +75,4 @@ export function particleArt(kind: ParticleKind): Art {
 }
 
 /** すべての種類。 */
-export const PARTICLE_KINDS: readonly ParticleKind[] = ['puff', 'smoke', 'star', 'spark', 'leaf', 'splinter', 'shard', 'chip', 'petal', 'sprig', 'ring', 'flake', 'glow', 'dot', 'streak', 'confetti', 'heart', 'bubble', 'wedge'];
+export const PARTICLE_KINDS: readonly ParticleKind[] = ['puff', 'smoke', 'star', 'spark', 'leaf', 'splinter', 'shard', 'chip', 'petal', 'sprig', 'ring', 'flake', 'glow', 'dot', 'streak', 'confetti', 'heart', 'bubble', 'wedge', 'maple', 'drop', 'stalk', 'yolk'];
