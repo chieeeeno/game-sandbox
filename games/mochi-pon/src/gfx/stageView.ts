@@ -38,6 +38,9 @@ import type { TextureStore } from './textures';
 const AIM_DOTS = 12;
 const AIM_DOT_STEPS = 3;
 
+/** 風や鳥居や小さな星で曲がるステージでの、点線の数。曲がったあとの行き先まで見えるようにする。 */
+const LONG_AIM_DOTS = 24;
+
 /** ステージが始まって、たぬきを紹介している時間。 */
 const INTRO_TIME = 1.5;
 
@@ -144,7 +147,8 @@ export class StageView {
     this.effects = new StageEffects(this.particles, this.popups, (s) => { if (!this.calm) this.camera.shake(s); }, () => clamp(Math.min(this.viewport.width, this.viewport.height * 1.4) / 900, 0.62, 1.15));
 
     this.buildGround(stage);
-    for (let i = 0; i < AIM_DOTS; i++) {
+    const isBending = this.air.gates.length + this.air.streams.length + this.air.planets.length > 0;
+    for (let i = 0; i < (isBending ? LONG_AIM_DOTS : AIM_DOTS); i++) {
       const dot = store.sprite('particle/dot');
       dot.visible = false;
       this.aimDots.push(dot);
@@ -567,13 +571,14 @@ export class StageView {
     const show = canAim && canLaunch(pull);
     this.updateLastAim(show, { x: SLING.x + pull.x, y: SLING.y + pull.y });
     // 引き始めは短く、しっかり引くと遠くまで見える
-    const path = show ? predictPath(pull, AIM_DOTS * AIM_DOT_STEPS + 12, this.air) : [];
+    const { length } = this.aimDots;
+    const path = show ? predictPath(pull, length * AIM_DOT_STEPS + 12, this.air) : [];
     const start = path.findIndex((p) => (p.x - SLING.x) * -pull.x + (p.y - SLING.y) * -pull.y > 0);
     this.aimDots.forEach((dot, i) => {
       const p = path[start + 2 + i * AIM_DOT_STEPS];
       dot.visible = show && p !== undefined;
       if (!p) return;
-      const t = i / AIM_DOTS;
+      const t = i / length;
       dot.position.set(p.x, -p.y);
       dot.scale.set(this.store.get('particle/dot').metersPerPixel * lerp(0.3, 0.13, t));
       dot.alpha = 1 - t * 0.75;

@@ -130,6 +130,20 @@ describe('遊んでいるとき', () => {
     expect(cue()).toBe(false);
   });
 
+  it('鳥居のあるステージでは、狙いの点線が出口の先まで続く', () => {
+    const farthest = (id: StageId): number => {
+      const { play } = start(id);
+      run(play, 2);
+      play.session.aim(pullFrom(0.1, 1));
+      run(play, 0.1);
+      const { aimDots } = play.view as unknown as { aimDots: { visible: boolean; position: { x: number } }[] };
+      return Math.max(...aimDots.filter((dot) => dot.visible).map((dot) => dot.position.x));
+    };
+    const exit = findStage('6-2').layout.pieces.flatMap((p) => (p.type === 'torii' ? [p.x] : [])).at(-1)!;
+    expect(farthest('6-2')).toBeGreaterThan(exit + 1);
+    expect(farthest('6-1')).toBeLessThan(12);
+  });
+
   it('ボスのいるステージでは、対決の曲になる', () => {
     const songOf = (id: StageId): unknown => {
       audio.playSong.mockClear();
