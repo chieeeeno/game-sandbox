@@ -428,7 +428,7 @@ body {
   pointer-events: none;
 }
 
-.map-foot .pill { min-height: 52px; font-size: 18px; }
+.map-foot .pill { min-height: 52px; padding-inline: 14px 20px; font-size: clamp(14px, 4.4vw, 18px); }
 
 /* ---- 世界の一覧 ---- */
 .worlds-screen {
@@ -529,7 +529,7 @@ body {
 .world-card.is-locked .world-number { --p1: #ded6cc; --p2: #bdb2a6; }
 .world-lock { position: absolute; top: 31%; left: 50%; translate: -50% 0; }
 .world-lock .icon { width: 40px; height: 40px; }
-.world-card .tile-badge { top: auto; right: auto; bottom: -11px; left: 50%; translate: -50% 0; white-space: nowrap; }
+.world-card .tile-badge { top: auto; right: auto; bottom: 38px; left: 50%; translate: -50% 0; white-space: nowrap; }
 
 /* ---- 図鑑 ---- */
 .book-screen {
@@ -574,7 +574,7 @@ body {
 }
 
 .card img { width: 104px; height: 118px; object-fit: contain; }
-.card h3 { margin: 2px 0 0; font-size: 19px; font-weight: 400; }
+.card h3 { margin: 2px 0 0; font-size: 19px; font-weight: 400; word-break: keep-all; }
 .card small { color: #c1764a; font-size: 12px; }
 .card p { margin: 6px 0 0; font-size: 12px; line-height: 1.55; }
 .card.is-unknown img { filter: brightness(0) opacity(0.28); }
@@ -631,7 +631,7 @@ body {
 .dress-name b { font-weight: 400; }
 .dress-name small { color: #c1764a; font-size: 11px; }
 
-.dress-tabs { display: flex; justify-content: center; gap: 6px; }
+.dress-tabs { display: grid; grid-template-columns: repeat(5, auto); gap: 6px; }
 
 .dress-tab {
   width: 52px;
@@ -1295,6 +1295,8 @@ body {
   .world-name { min-height: 48px; font-size: 20px; }
   .world-stars { font-size: 16px; }
   .world-stars .icon { width: 25px; height: 25px; }
+  .world-lock .icon { width: 60px; height: 60px; }
+  .world-card .tile-badge { bottom: 54px; font-size: 16px; }
   .hud-left, .scoreboard, .hint, .tap-cue { zoom: 1.2; }
   .chain { top: calc(var(--top) + 96px); }
   .spot { scale: 1.3; }
@@ -1309,8 +1311,11 @@ body {
   .spot { left: var(--tx); top: var(--ty); }
   .map-board { width: min(100%, 560px); }
   .sign { padding: 7px 20px 10px; font-size: clamp(15px, 4.7vw, 26px); }
-  .chip { height: 42px; padding: 0 11px 2px 5px; font-size: clamp(14px, 4vw, 18px); }
-  .chip .icon { width: 26px; height: 26px; }
+  .chip { height: 42px; padding: 0 9px 2px 4px; gap: 3px; font-size: clamp(12px, 3.5vw, 18px); }
+  .chip .icon { width: 24px; height: 24px; }
+  /* 世界の名前は長いので、星の数と並んでも収まる大きさにする */
+  .map-screen .sign,
+  .worlds-screen .sign { padding: 7px 15px 10px; font-size: clamp(12px, 3.75vw, 26px); }
 }
 
 @media (orientation: portrait) {
@@ -1342,14 +1347,18 @@ body {
   :root { --round-size: 46px; }
   .sign { padding: 6px 12px 9px; font-size: 14px; }
   .sign small { font-size: 9px; }
-  .chip { height: 38px; padding: 0 8px 1px 3px; font-size: 13px; }
-  .chip .icon { width: 22px; height: 22px; }
+  .map-screen .sign { padding: 6px 11px 9px; }
+  .map-screen .sign,
+  .map-screen .chip { border-width: 3px; }
+  .chip { height: 38px; padding: 0 7px 1px 3px; font-size: 12px; }
+  .chip .icon { width: 20px; height: 20px; }
+  .map-foot .pill .icon { display: none; }
+  .map-foot .pill { padding-inline: 18px; }
   .panel { padding-inline: 14px; }
   .big-star { width: 82px; height: 82px; }
   .ribbon { min-width: 58%; padding-inline: 14px; font-size: 21px; }
   .tile { width: 94px; }
   .tile-name { font-size: 12px; }
-  .dress-tabs { gap: 3px; }
   .dress-tab { width: 45px; height: 45px; }
   .gift { gap: 6px; padding-inline: 6px; font-size: 14px; }
   .gift small { font-size: 10px; }
@@ -1405,10 +1414,11 @@ body {
   .tile-name { font-size: 11px; }
   .tile-badge { top: -6px; right: 8px; padding: 2px 6px 3px; font-size: 10px; }
   .dress-screen, .daily-screen { gap: 2px; }
-  .podium { width: 170px; height: 128px; }
-  .dress-model { height: 114px; }
+  .podium { width: 170px; height: 112px; }
+  .dress-model { height: 100px; }
+  .dress-tabs { gap: 4px 6px; }
   .dress-name { margin: 0 0 4px; font-size: 14px; }
-  .dress-tab { width: 42px; height: 42px; }
+  .dress-tab { width: 40px; height: 40px; }
   .worlds-screen { gap: 2px; }
   .worlds { gap: 12px 10px; padding: 10px 6px 12px; }
   .world-card { padding: 3px 3px 0; border-width: 3px; border-radius: 16px; }
@@ -1418,7 +1428,7 @@ body {
   .world-stars { top: 6px; right: 6px; padding: 0 6px 1px 2px; border-width: 2px; font-size: 10px; }
   .world-stars .icon { width: 15px; height: 15px; }
   .world-lock .icon { width: 30px; height: 30px; }
-  .world-card .tile-badge { bottom: -9px; font-size: 9px; }
+  .world-card .tile-badge { bottom: 25px; font-size: 9px; }
   .map-foot .pill { min-height: 42px; font-size: 15px; }
   .daily-body { align-items: stretch; gap: 10px; padding: 2px 4px 8px; }
   .paper { padding: 6px 12px 10px; }

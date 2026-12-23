@@ -22,8 +22,11 @@ export const NEWCOMERS: readonly MochiKind[] = ['kabo', 'warabi', 'mitarashi', '
 /** 並ぶ位置（メートル）。横に持ったスマホでは、まんなかのボタンをよけて左右に分かれる。 */
 const LINEUP = { together: [-3.05, -1.85, -0.62, 0.6, 1.8, 3.02], apart: [-5.5, -4.25, -3.05, 3, 4.25, 5.6] } as const;
 
-/** 後ろの列の、並ぶ位置と間隔。前の列の間から顔を出すように、少し高い所に立つ。 */
-const BACK_ROW = { gap: 1.22, height: 0.82, apart: [-4.9, 4.9, -3.65, 3.65] } as const;
+/**
+ * あとから仲間になった子の並び方。縦長の画面では、前の列の間から顔を出すように、少し高い所に立つ。
+ * 横長の画面では前の列の両はしに加わり、背の低い画面ではボタンをよけて左右の後ろに立つ。
+ */
+const BACK_ROW = { gap: 1.22, height: 0.6, sides: [-4.3, 4.35, -5.5, 5.6], apart: [-4.9, 4.9, -3.65, 3.65], apartHeight: 0.78 } as const;
 
 /** これより低い画面では、ボタンの下に並ぶ場所がない。 */
 const SHORT_SCREEN = 480;
@@ -33,7 +36,7 @@ interface Dancer {
   readonly kind: MochiKind;
   x: number;
   /** 立っている高さ。 */
-  readonly floor: number;
+  floor: number;
   time: number;
   landed: boolean;
 }
@@ -63,13 +66,13 @@ export class TitleView {
     }
     this.peeker = withCast ? new TanukiView(store, 'mame') : null;
     if (this.peeker) this.world.addChildAt(this.peeker.root, 0);
-    const line = (kinds: readonly MochiKind[], floor: number, delay: number): Dancer[] => (withCast ? kinds : []).map((kind, i) => {
+    const line = (kinds: readonly MochiKind[], delay: number): Dancer[] => (withCast ? kinds : []).map((kind, i) => {
       const view = new MochiView(store, kind, MOCHI[kind].radius, wardrobe(kind));
       this.world.addChild(view.root);
-      return { view, kind, x: 0, floor, time: delay - i * 0.22, landed: true };
+      return { view, kind, x: 0, floor: 0, time: delay - i * 0.22, landed: true };
     });
-    this.backRow = line(friends, BACK_ROW.height, -1.1);
-    this.dancers = line(CAST, 0, 0);
+    this.backRow = line(friends, -1.1);
+    this.dancers = line(CAST, 0);
     this.root.addChild(this.backdrop.back, this.world, this.backdrop.front);
   }
 
@@ -78,7 +81,9 @@ export class TitleView {
     this.time += dt;
     const portrait = isPortrait(viewport);
     const scale = portrait ? viewport.width / 7.7 : Math.min(viewport.width / 13, viewport.height / 7.6);
-    const groundY = viewport.height * (this.dancers.length > 0 ? (portrait ? 0.86 : 0.84) : 0.93);
+    // 2 列に並ぶときは、上のボタンに重ならないように、少し下げる
+    const crowded = this.backRow.length > 0;
+    const groundY = viewport.height * (this.dancers.length > 0 ? (portrait ? (crowded ? 0.895 : 0.86) : 0.84) : 0.93);
     // 景色だけのときは、ゆっくり横へ流す
     const drift = this.dancers.length > 0 ? 0 : Math.sin(this.time * 0.05) * 3;
     const view: View = { x: drift, y: (groundY - viewport.height / 2) / scale, scale };
@@ -93,14 +98,15 @@ export class TitleView {
       this.dance(dancer, dt);
     });
     this.backRow.forEach((dancer, i, { length }) => {
-      dancer.x = isShort ? (BACK_ROW.apart[i] ?? 0) : (i - (length - 1) / 2) * BACK_ROW.gap;
+      dancer.x = isShort ? BACK_ROW.apart[i]! : portrait ? (i - (length - 1) / 2) * BACK_ROW.gap : BACK_ROW.sides[i]!;
+      dancer.floor = isShort ? BACK_ROW.apartHeight : portrait ? BACK_ROW.height : 0;
       this.dance(dancer, dt);
     });
     if (this.peeker) {
       // ときどき地面の下から顔を出す
       const cycle = (this.time % 7) / 7;
       const up = Math.max(0, Math.sin(Math.min(1, Math.max(0, (cycle - 0.45) * 2.6)) * Math.PI));
-      this.peeker.root.position.set(portrait ? -2 : viewport.height < SHORT_SCREEN ? 7.1 : 4.8, TANUKI.mame.radius * (1.7 - up * 2.3));
+      this.peeker.root.position.set(portrait ? -2 : isShort ? 7.1 : crowded ? 3.7 : 4.8, TANUKI.mame.radius * (1.7 - up * 2.3));
       this.peeker.update(dt, 0, 1, false);
     }
   }
