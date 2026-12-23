@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { BREAD_KINDS, BREADS, STARTERS } from '../game/breads';
+import type { Stats } from '../game/session';
+import { needAt } from '../meta/levels';
+import { sanitizeSave, SaveStore, STORAGE_KEY } from './storage';
+import type { StorageLike } from './storage';
+
+function memory(initial?: string): StorageLike {
+  let text = initial ?? null;
+  return { getItem: () => text, setItem: (_key, value) => void (text = value) };
+}
+
+const stats = (more: Partial<Stats> = {}): Stats => ({ chain: 5, combo: 10, fevers: 1, skills: 1, bombs: 1, popped: {}, ...more });
+const FRESH = sanitizeSave(null);
+
+describe('読み込みの検査', () => {
+  it('初めは、5 種類のパンを持っている', () => {
+    expect(new SaveStore(null).owned).toEqual(STARTERS);
+    expect(STARTERS).toHaveLength(5);
+    expect(FRESH).toMatchObject({ coins: 0, lead: 'tsuna', taught: false, plays: 0, fullscreen: false });
+  });
+
+  it.each([null, 42, 'x', [], { breads: 'x' }, { best: 7, orders: null }, { lead: 'いない', coins: -5 }])('おかしな内容 %j は既定値に戻す', (raw) => {
+    expect(sanitizeSave(raw)).toEqual(FRESH);
+  });
+
+  it('一部だけ壊れていても、残りは生かす', () => {
+    const save = sanitizeSave({ coins: 120.8, music: false, lead: 'berry', breads: { berry: 33.3, tsuna: Number.NaN, だれか: 5 }, best: { score: 5000, chain: 'x' }, orders: { date: 'きのう', progress: [3, 'x'] } });
+    expect(save).toMatchObject({ coins: 120, music: false, lead: 'berry', best: { score: 5000, chain: 0, combo: 0 }, orders: { date: '', progress: [3, 0, 0] } });
+    expect(save.breads).toEqual({ tsuna: 0, moka: 0, piyo: 0, miru: 0, kame: 0, berry: 33 });
+  });
+
+  it('持っていないパンは、自分のパンにできない', () => {
+    expect(sanitizeSave({ lead: 'korone' }).lead).toBe('tsuna');
+    const store = new SaveStore(null);
+    store.choose('korone');
+    expect(store.data.lead).toBe('tsuna');
+    store.choose('moka');
+    expect(store.data.lead).toBe('moka');
+  });
+});
+
+describe('レシピを買う', () => {
+  it('コインが足りれば買えて、すぐに自分のパンになる。同じものは 2 回買えない', () => {
+    const store = new SaveStore(null);
+    expect([store.canBuy, store.buy('berry')]).toEqual([false, false]);
+    store.data.coins = BREADS.berry.price + 10;
+    expect(store.canBuy).toBe(true);
+    expect(store.buy('berry')).toBe(true);
+    expect([store.data.coins, store.owns('berry'), store.data.lead]).toEqual([10, true, 'berry']);
+    expect(store.buy('berry')).toBe(false);
+  });
+
+  it('全部買うのに要るコインは、遊んでいれば届く額', () => {
+    const total = BREAD_KINDS.reduce((sum, kind) => sum + BREADS[kind].price, 0);
+    expect(total).toBeGreaterThan(3000);
+    expect(total).toBeLessThan(12_000);
+  });
+
+  it('足りないときは使えない', () => {
+    const store = new SaveStore(null);
+    store.data.coins = 50;
+    expect([store.spend(60), store.data.coins, store.spend(50), store.data.coins]).toEqual([false, 50, true, 0]);
+  });
+});
+
+describe('遊んだあと', () => {
+  it('最高記録とコインが残り、消したパンが育つ', () => {
+    const storage = memory();
+    const store = new SaveStore(storage);
+    const summary = store.finish({ score: 12_340, coins: 25, stats: stats({ chain: 8, popped: { tsuna: needAt(1), moka: 3, korone: 9 } }) }, '2026-12-23');
+    expect(summary.isBest).toBe(true);
+    expect(summary.levelUps).toEqual([{ kind: 'tsuna', level: 2 }]);
+    const { data } = new SaveStore(storage);
+    expect(data).toMatchObject({ plays: 1, best: { score: 12_340, chain: 8, combo: 10 } });
+    expect(data.breads).toMatchObject({ tsuna: needAt(1), moka: 3 });
+    // 持っていないパンは育たない
+    expect(data.breads.korone).toBeUndefined();
+    expect(store.finish({ score: 100, coins: 0, stats: stats() }, '2026-12-23').isBest).toBe(false);
+    expect(store.data.best.score).toBe(12_340);
+  });
+
+  it('注文をこなすと 1 回だけごほうびがもらえ、次の日は新しい注文になる', () => {
+    const store = new SaveStore(null);
+    const day = '2026-12-23';
+    const great = { score: 900_000, coins: 0, stats: stats({ chain: 20, combo: 99, fevers: 9, skills: 9, bombs: 9, popped: Object.fromEntries(BREAD_KINDS.map((kind) => [kind, 200])) }) };
+    let reward = 0;
+    for (let i = 0; i < 5; i++) reward += store.finish(great, day).reward;
+    const total = store.ordersOn(day).reduce((sum, { order }) => sum + order.reward, 0);
+    expect(reward).toBe(total);
+    expect(store.data.coins).toBe(total);
+    expect(store.ordersOn(day).every(({ order, progress }) => progress === order.goal)).toBe(true);
+    expect(store.ordersOn('2026-12-24').every(({ progress }) => progress === 0)).toBe(true);
+  });
+});
+
+describe('保存', () => {
+  it('壊れた文字列や、使えない保存領域でも遊べる', () => {
+    expect(new SaveStore(memory('{こわれた')).data).toEqual(FRESH);
+    const refuse = (): never => { throw new Error('使えない'); };
+    const store = new SaveStore({ getItem: refuse, setItem: refuse });
+    expect(store.toggle('music')).toBe(false);
+    expect(() => store.finish({ score: 1, coins: 1, stats: stats() }, '2026-12-23')).not.toThrow();
+  });
+
+  it('記録を消しても、音や全画面の設定は残る', () => {
+    const storage = memory();
+    const store = new SaveStore(storage);
+    store.data.coins = 5000;
+    store.buy('leo');
+    store.toggle('sound');
+    store.setFullscreen(true);
+    store.markTaught();
+    store.reset();
+    expect(new SaveStore(storage).data).toEqual({ ...FRESH, sound: false, fullscreen: true });
+    expect(storage.getItem(STORAGE_KEY)).not.toBeNull();
+  });
+
+  it('保存するたびに知らせる', () => {
+    let count = 0;
+    const store = new SaveStore(memory());
+    store.onSave = () => void count++;
+    store.markTaught();
+    store.markTaught();
+    store.toggle('music');
+    expect(count).toBe(2);
+  });
+});

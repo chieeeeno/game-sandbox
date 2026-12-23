@@ -1,0 +1,4 @@
+# どちらの後処理スクリプトも、このゲームでは要らないので実行しない
+allowBuilds:
+  pixi.js: false
+  workerd: false
