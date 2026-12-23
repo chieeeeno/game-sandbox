@@ -67,7 +67,7 @@ export const WORLD_7: readonly StageDef[] = [
     id: '7-4',
     name: 'くらげの おさんぽ',
     mochi: ['shiro', 'yomogi', 'warabi', 'sakura'],
-    stars: [25000, 35000],
+    stars: [25500, 35000],
     hint: 'くらげの あたまは ぷるんと はねるよ',
     rule: WATER,
     layout: buildStage((b) => {
@@ -85,7 +85,7 @@ export const WORLD_7: readonly StageDef[] = [
     id: '7-5',
     name: 'おとひめさまの おしろ',
     mochi: ['shiro', 'warabi', 'yaki', 'yomogi', 'anko'],
-    stars: [69000, 80000],
+    stars: [59500, 69000],
     rule: WATER,
     layout: buildStage((b) => {
       b.tanuki('sakana', 10);

@@ -45,7 +45,7 @@ export const WORLD_5: readonly StageDef[] = [
     id: '5-3',
     name: 'きのこ ジャンプ',
     mochi: ['shiro', 'sakura', 'shiro', 'yomogi'],
-    stars: [31000, 42000],
+    stars: [32000, 42000],
     hint: 'きのこに のると ぽよーんと はねるよ',
     layout: buildStage((b) => {
       b.kinoko(8.8, 1, 0.12);

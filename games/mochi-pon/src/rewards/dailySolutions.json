@@ -126,8 +126,8 @@
   ],
   "d26": [
     [{"angle":1.279,"power":0.978,"ability":2.337},{"angle":0.151,"power":0.987,"ability":0.983}],
-    [{"angle":0.396,"power":0.979,"ability":0.642},{"angle":0.194,"power":0.993,"ability":1.312}],
-    [{"angle":0.708,"power":0.999,"ability":0.446},{"angle":0.202,"power":0.991,"ability":1.014}]
+    [{"angle":0.708,"power":0.999,"ability":0.446},{"angle":0.202,"power":0.991,"ability":1.014}],
+    [{"angle":0.55,"power":0.991,"ability":0.453},{"angle":0.247,"power":0.91,"ability":1}]
   ],
   "d27": [
     [{"angle":0.215,"power":0.987,"ability":0.779}],
