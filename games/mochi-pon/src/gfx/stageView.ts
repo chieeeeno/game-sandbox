@@ -572,6 +572,7 @@ export class StageView {
     this.updateLastAim(show, { x: SLING.x + pull.x, y: SLING.y + pull.y });
     // 引き始めは短く、しっかり引くと遠くまで見える
     const { length } = this.aimDots;
+    const isLong = length > AIM_DOTS;
     const path = show ? predictPath(pull, length * AIM_DOT_STEPS + 12, this.air) : [];
     const start = path.findIndex((p) => (p.x - SLING.x) * -pull.x + (p.y - SLING.y) * -pull.y > 0);
     this.aimDots.forEach((dot, i) => {
@@ -580,8 +581,8 @@ export class StageView {
       if (!p) return;
       const t = i / length;
       dot.position.set(p.x, -p.y);
-      dot.scale.set(this.store.get('particle/dot').metersPerPixel * lerp(0.3, 0.13, t));
-      dot.alpha = 1 - t * 0.75;
+      dot.scale.set(this.store.get('particle/dot').metersPerPixel * lerp(0.3, isLong ? 0.18 : 0.13, t));
+      dot.alpha = 1 - t * (isLong ? 0.35 : 0.75);
     });
   }
 
