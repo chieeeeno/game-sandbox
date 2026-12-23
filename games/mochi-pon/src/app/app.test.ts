@@ -264,7 +264,7 @@ describe('App', () => {
       expect(ui.classList.contains('is-wide')).toBe(false);
     });
 
-    it('iPhone では、ゲームを止めて案内を出す。その間だけ、記録をアドレスに書いておく', async () => {
+    it('iPhone では、ゲームを止めて案内を出す。閉じてから追加しても、記録を渡せる', async () => {
       const { request } = stubFullscreen();
       vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1');
       (window as unknown as { happyDOM: { setURL: (url: string) => void } }).happyDOM.setURL('https://game.test/');
@@ -274,12 +274,17 @@ describe('App', () => {
       press('.hud > .wide-button');
       expect(has('.guide-panel')).toBe(true);
       expect(request).not.toHaveBeenCalled();
-      expect(location.search).toContain('save=');
       // 後ろの小窓は、重ならないように隠れている
       const pause = ui.querySelector('.pause-panel')!.closest<HTMLElement>('.overlay')!;
       expect(pause.hidden).toBe(true);
       press('.guide-panel .pill');
-      expect([has('.guide-panel'), pause.hidden, location.href]).toEqual([false, false, 'https://game.test/']);
+      expect([has('.guide-panel'), pause.hidden]).toEqual([false, false]);
+      const closed = location.search;
+      expect(closed).toContain('save=');
+      // 案内のあとで記録が変わったら、アドレスの方も書き直す
+      press('.quick-buttons button');
+      expect(location.search).toContain('save=');
+      expect(location.search).not.toBe(closed);
     });
   });
 });

@@ -38,13 +38,13 @@ export function keepAddress(): void {
 }
 
 /**
- * 今の記録を、アドレスに書いておく。「ホーム画面に追加」を案内している間だけ使う。
- * @returns アドレスを元に戻す
+ * 今の記録を、アドレスに書いておく。「ホーム画面に追加」を案内した人にだけ使う。
+ *
+ * 案内を閉じてから追加する人が多いので、閉じても消さない。続けて遊んだら、書き直して新しくする。
  */
-export function offerSave(storage: StorageLike | null): () => void {
+export function offerSave(storage: StorageLike | null): void {
   const text = storage?.getItem(STORAGE_KEY);
   if (text) rewrite((params) => params.set(PARAM, pack(text)));
-  return () => rewrite((params) => params.delete(PARAM));
 }
 
 /**

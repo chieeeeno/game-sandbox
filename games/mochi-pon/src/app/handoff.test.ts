@@ -50,16 +50,22 @@ describe('ホーム画面への記録の引き継ぎ', () => {
     expect(home.text).toBe(played);
   });
 
-  it('案内を閉じると、アドレスは元に戻る', () => {
-    const withdraw = offerSave(veteran());
-    withdraw();
-    expect(location.href).toBe(PAGE);
+  it('続けて遊んだら、アドレスの記録も新しくなる', () => {
+    const safari = memory();
+    const save = new SaveStore(safari);
+    save.record('1-1', { cleared: true, score: 20000, bonus: 0, stars: 2 });
+    offerSave(safari);
+    save.onSave = () => offerSave(safari);
+    save.record('1-2', { cleared: true, score: 30000, bonus: 0, stars: 3 });
+    const home = memory();
+    receiveSave(home, true);
+    expect(new SaveStore(home).totalStars).toBe(5);
   });
 
   it('まだ遊んでいなければ、アドレスには何も書かない', () => {
     offerSave(memory());
     expect(location.href).toBe(PAGE);
-    expect(() => offerSave(null)()).not.toThrow();
+    expect(() => offerSave(null)).not.toThrow();
   });
 
   it('人からもらったリンクに記録がついていても、ブラウザでは受け取らない', () => {

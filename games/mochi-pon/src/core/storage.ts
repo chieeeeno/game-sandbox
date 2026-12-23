@@ -95,6 +95,8 @@ export function sanitizeSave(raw: unknown): SaveData {
 /** 設定と進み具合を持ち、変わるたびに保存する。 */
 export class SaveStore {
   readonly data: SaveData;
+  /** 保存するたびに呼ぶ。 */
+  onSave: (() => void) | null = null;
 
   /** @param storage 保存領域。使えないときは null */
   constructor(private readonly storage: StorageLike | null) {
@@ -220,6 +222,7 @@ export class SaveStore {
   private save(): void {
     try {
       this.storage?.setItem(STORAGE_KEY, JSON.stringify(this.data));
+      this.onSave?.();
     } catch {
       // 保存できない環境では、このページを開いている間だけ有効にする
     }

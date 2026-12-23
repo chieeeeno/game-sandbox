@@ -125,10 +125,11 @@ export class App {
     // 小窓どうしが重ならないように、下の小窓は閉じるまで隠しておく
     const below = [...this.ui.querySelectorAll<HTMLElement>('.overlay')];
     const show = (visible: boolean): void => below.forEach((overlay) => { overlay.hidden = !visible; });
-    const withdraw = offerSave(this.storage);
+    const offer = (): void => offerSave(this.storage);
+    offer();
+    this.save.onSave = offer;
     const guide = homeScreenDialog(isInsideApp(navigator), () => {
       this.actions.click();
-      withdraw();
       guide.remove();
       show(true);
     });
