@@ -1,6 +1,6 @@
 {
   "name": "tsuna-pan",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "どうぶつパンをなぞってつなげる、ブラウザで動く60秒パズル「つなパン！」",
   "type": "module",
