@@ -17,7 +17,7 @@ const ALL: readonly (readonly [string, (s: Synth) => void])[] = [
   ...BREAD_KINDS.map((kind) => [BREADS[kind].skill.name, (s: Synth) => sounds.skill(s, BREADS[kind].skill.id)] as const),
   ['戻す', (s) => sounds.unlink(s, 2)], ['足りない', sounds.refuse], ['ボム', sounds.bomb], ['はじける', sounds.blast], ['フィーバー', sounds.fever], ['たまった', sounds.ready], ['絵が出る', sounds.cutIn],
   ['ゆする', sounds.shake], ['着地', (s) => sounds.land(s, 1)], ['残り 10', (s) => sounds.tick(s, 10)], ['残り 1', (s) => sounds.tick(s, 1)], ['チーン', sounds.oven], ['スタート', sounds.start], ['時間が増える', sounds.extra],
-  ['コイン', sounds.coin], ['レベル', sounds.levelUp], ['ボタン', sounds.press], ['だめ', sounds.denied], ['ぷにっ', sounds.squish],
+  ['お客さん', sounds.guest], ['届く', sounds.serve], ['お礼', sounds.thanks], ['帰る', sounds.goodbye], ['コイン', sounds.coin], ['レベル', sounds.levelUp], ['ボタン', sounds.press], ['だめ', sounds.denied], ['ぷにっ', sounds.squish],
 ];
 
 describe('効果音', () => {

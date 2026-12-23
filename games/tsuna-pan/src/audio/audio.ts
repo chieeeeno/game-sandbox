@@ -173,6 +173,18 @@ export class GameAudio {
       case 'shake':
         this.play(sounds.shake);
         break;
+      case 'guest':
+        this.play(sounds.guest);
+        break;
+      case 'serve':
+        this.play(sounds.serve);
+        break;
+      case 'thanks':
+        this.play(sounds.thanks);
+        break;
+      case 'goodbye':
+        this.play(sounds.goodbye);
+        break;
       case 'tick':
         this.play((s) => sounds.tick(s, event.left));
         break;

@@ -43,6 +43,9 @@ export class Haptics {
       case 'ready':
         this.buzz([15, 40, 15]);
         break;
+      case 'thanks':
+        this.buzz([20, 30, 20]);
+        break;
       case 'fever':
         this.buzz([30, 40, 30, 40, 60]);
         break;

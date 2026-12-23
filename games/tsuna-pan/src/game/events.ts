@@ -2,6 +2,7 @@
 import type { Vec } from '../core/math';
 import type { BombKind, Piece } from './board';
 import type { BreadKind, SkillId } from './breads';
+import type { GuestId, Visit } from './guests';
 
 /** 何によって消えたか。 */
 export type Source = 'chain' | 'bomb' | 'skill';
@@ -56,6 +57,14 @@ export type GameEvent =
   | { readonly type: 'shake'; readonly auto: boolean }
   /** しばらく手が止まっているので、つなげる所を教える。 */
   | { readonly type: 'hint'; readonly pieces: readonly Piece[] }
+  /** お客さんが来た。 */
+  | { readonly type: 'guest'; readonly visit: Visit }
+  /** ほしいパンが消えて、お客さんに届く。count は、大きなパンを何こぶんかに数えた数。 */
+  | { readonly type: 'serve'; readonly kind: BreadKind; readonly count: number; readonly x: number; readonly y: number }
+  /** 注文がそろって、お礼をもらった。gift は、あとから落ちてくるボム。 */
+  | { readonly type: 'thanks'; readonly guest: GuestId; readonly coins: number; readonly points: number; readonly gift: BombKind }
+  /** 待ちきれずに帰った。 */
+  | { readonly type: 'goodbye'; readonly guest: GuestId }
   /** 残り 10 秒からの、1 秒ごとの合図。 */
   | { readonly type: 'tick'; readonly left: number }
   | { readonly type: 'timeUp' }

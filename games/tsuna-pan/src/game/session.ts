@@ -3,7 +3,7 @@ import { distance } from '../core/math';
 import type { Vec } from '../core/math';
 import { createRandom, pick } from '../core/random';
 import type { Random } from '../core/random';
-import { BLAST_RADIUS, BOMB_CHAIN, COMBO_TIME, CUT_IN, FEVER, HINT_AFTER, MIN_CHAIN, PIECES, PLAY_TIME, popDelay, READY_TIME, SHAKE, STEP } from './balance';
+import { BLAST_RADIUS, BOMB_CHAIN, COMBO_TIME, CUT_IN, FEVER, GUEST, HINT_AFTER, MIN_CHAIN, PIECES, PLAY_TIME, popDelay, READY_TIME, SHAKE, STEP } from './balance';
 import { at, Board } from './board';
 import type { BombKind, Piece, ShapeId } from './board';
 import { BOOST_EFFECT } from './boosts';
@@ -11,6 +11,8 @@ import type { BoostId } from './boosts';
 import { BREADS } from './breads';
 import type { BreadKind } from './breads';
 import type { GameEvent, Source } from './events';
+import { goalAfter, GUEST_IDS, thanksAfter } from './guests';
+import type { GuestId, Visit } from './guests';
 import { canLink, clusters, longestPath, weigh } from './links';
 import { basePoints, chainBonus, chainCoins, points, scoreCoins } from './scoring';
 import { planSkill, skillBonus } from './skills';
@@ -40,6 +42,8 @@ export interface Stats {
   fevers: number;
   skills: number;
   bombs: number;
+  /** 喜んでもらったお客さんの数。 */
+  guests: number;
   /** 消したパンの数。 */
   readonly popped: Partial<Record<BreadKind, number>>;
 }
@@ -84,22 +88,31 @@ export class Session {
   cutIn = 0;
   /** 次にかごをゆすれるまで。 */
   shakeRest = 0;
-  readonly stats: Stats = { chain: 0, combo: 0, fevers: 0, skills: 0, bombs: 0, popped: {} };
+  /** 今来ているお客さん。 */
+  visit: Visit | null = null;
+  readonly stats: Stats = { chain: 0, combo: 0, fevers: 0, skills: 0, bombs: 0, guests: 0, popped: {} };
   /** 出てくるパン。 */
   readonly kinds: readonly BreadKind[];
 
   private readonly random: Random;
+  /** お客さんのための乱数。パンの落ち方とは分けておく。 */
+  private readonly fate: Random;
   private readonly plans: Plan[] = [];
   private events: GameEvent[] = [];
   private now = 0;
   private idle = 0;
   private practicing: boolean;
+  /** 次のお客さんが来るまで。 */
+  private guestIn: number = GUEST.first;
+  private lastGuest: GuestId | null = null;
+  private lastWish: BreadKind | null = null;
   private dragging = false;
   private readonly bombChain: number = BOMB_CHAIN;
 
   constructor(private readonly options: SessionOptions) {
     const { lead, others, boosts = [], shape = 'tall', seed = 1, practice = false } = options;
     this.random = createRandom(seed);
+    this.fate = createRandom(seed * 31 + 7);
     this.board = new Board(shape, this.random);
     this.kinds = [lead, ...others.filter((kind) => kind !== lead)].slice(0, boosts.includes('four') ? 4 : 5);
     this.practicing = practice;
@@ -273,11 +286,55 @@ export class Session {
       this.freezeLeft = Math.max(0, this.freezeLeft - STEP);
       return;
     }
+    this.watchGuest();
     const before = Math.ceil(this.timeLeft);
     this.timeLeft -= STEP;
     const after = Math.ceil(this.timeLeft);
     if (after < before && after <= 10 && after > 0) this.emit({ type: 'tick', left: after });
     if (this.timeLeft <= 0) this.finishTime();
+  }
+
+  /** お客さんが来たり、待ちきれずに帰ったりする。 */
+  private watchGuest(): void {
+    const { visit } = this;
+    if (visit) {
+      visit.left -= STEP;
+      if (visit.left > 0) return;
+      this.visit = null;
+      this.guestIn = GUEST.rest;
+      this.emit({ type: 'goodbye', guest: visit.guest });
+      return;
+    }
+    this.guestIn -= STEP;
+    if (this.guestIn > 0 || this.timeLeft < GUEST.last) return;
+    // 同じ人や同じ注文が続かないようにする
+    const guest = pick(this.fate, GUEST_IDS.filter((id) => id !== this.lastGuest));
+    const kind = pick(this.fate, this.kinds.filter((wish) => wish !== this.lastWish));
+    this.visit = { guest, kind, goal: goalAfter(this.stats.guests), served: 0, left: GUEST.patience };
+    [this.lastGuest, this.lastWish] = [guest, kind];
+    this.emit({ type: 'guest', visit: this.visit });
+  }
+
+  /** 消えたパンがお客さんのほしい物なら、届ける。そろったら、お礼をもらう。 */
+  private serve(piece: Piece, spot: Vec): void {
+    const { visit } = this;
+    if (!visit || piece.kind !== visit.kind) return;
+    const count = weigh([piece]);
+    visit.served = Math.min(visit.goal, visit.served + count);
+    this.emit({ type: 'serve', kind: visit.kind, count, ...spot });
+    if (visit.served < visit.goal) return;
+    const { coins, points } = thanksAfter(this.stats.guests);
+    const gift = pick(this.fate, ['clock', 'coin', 'star'] as const);
+    this.visit = null;
+    this.guestIn = GUEST.rest;
+    this.stats.guests++;
+    this.coins += coins;
+    this.score += points;
+    this.emit({ type: 'thanks', guest: visit.guest, coins, points, gift });
+    // お礼のボムは、お客さんが喜んだあとに、上から落ちてくる
+    this.later(0.7, () => {
+      if (this.phase === 'playing') this.board.drop(null, { bomb: gift });
+    });
   }
 
   /** 手が止まっていたら教える。つなげる所がなければ、かごをゆする。 */
@@ -397,9 +454,11 @@ export class Session {
 
   private pop(piece: Piece, index: number, source: Source): void {
     const kind = piece.kind!;
+    const spot = at(piece);
     this.board.remove(piece);
     this.stats.popped[kind] = (this.stats.popped[kind] ?? 0) + 1;
-    this.emit({ type: 'pop', piece: { id: piece.id, kind, r: piece.r, big: piece.big, ...at(piece) }, index, source });
+    this.emit({ type: 'pop', piece: { id: piece.id, kind, r: piece.r, big: piece.big, ...spot }, index, source });
+    this.serve(piece, spot);
     // スキルで消したぶんまで数えると、スキルが終わらなくなる
     if (kind === this.lead && source !== 'skill') this.addCharge(1);
     if (!this.isFever && this.phase === 'playing') {

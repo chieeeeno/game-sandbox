@@ -20,7 +20,7 @@ describe('レベル', () => {
 
 describe('きょうの ちゅうもん', () => {
   const days = Array.from({ length: 60 }, (_, i) => new Date(Date.UTC(2026, 11, 1 + i)).toISOString().slice(0, 10));
-  const result = (more: Partial<PlayResult['stats']> = {}, score = 70_000): PlayResult => ({ score, stats: { chain: 6, combo: 16, fevers: 2, skills: 2, bombs: 2, popped: { tsuna: 30 }, ...more } });
+  const result = (more: Partial<PlayResult['stats']> = {}, score = 70_000): PlayResult => ({ score, stats: { chain: 6, combo: 16, fevers: 2, skills: 2, bombs: 2, guests: 2, popped: { tsuna: 30 }, ...more } });
 
   it('毎日 3 つ。同じ日なら同じ内容で、むずかしいほどコインが多い', () => {
     for (const day of days) {

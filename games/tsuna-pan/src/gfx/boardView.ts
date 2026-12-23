@@ -3,14 +3,17 @@ import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import { clamp, damp, distance } from '../core/math';
 import type { Vec } from '../core/math';
 import { createRandom } from '../core/random';
+import { Timeline } from '../core/timeline';
 import { BOMB_CHAIN, FEVER } from '../game/balance';
 import { outline, SHAPES } from '../game/board';
 import type { Piece } from '../game/board';
+import type { BreadKind } from '../game/breads';
 import type { GameEvent, Popped } from '../game/events';
 import { canLink, isNear } from '../game/links';
 import type { Session } from '../game/session';
 import { FONT } from '../ui/font';
 import { prefersCalm } from './calm';
+import { Flights, FLIGHT_TIME } from './flights';
 import { layoutOf, toBoard, toScreen } from './layout';
 import type { Insets, Layout, Viewport } from './layout';
 import { BASKET_TOP } from './library';
@@ -55,6 +58,8 @@ export class BoardView {
   private readonly particles: Particles;
   private readonly fx: SkillFx;
   private readonly popups = new Popups();
+  private readonly flights: Flights;
+  private readonly timeline = new Timeline();
   private readonly awning: Awning;
   private readonly counter: Text;
   private readonly views = new Map<number, PieceView>();
@@ -74,6 +79,7 @@ export class BoardView {
     this.particles = new Particles(store);
     this.fx = new SkillFx(store, this.particles, (strength) => this.quake(strength));
     this.awning = new Awning(store);
+    this.flights = new Flights(store);
     this.rays = store.sprite('shop/rays');
     this.rays.alpha = 0;
     this.rays.mask = this.stencils[0];
@@ -84,7 +90,7 @@ export class BoardView {
     this.counter.anchor.set(0.5);
     this.counter.visible = false;
     this.world.addChild(this.cloth, this.veil, ...this.stencils, this.rays, this.pieces, this.fx.root, this.particles.root, this.rim, this.gauge);
-    this.root.addChild(this.shop.root, this.glow, this.world, this.awning.root, this.counter, this.popups.root);
+    this.root.addChild(this.shop.root, this.glow, this.world, this.awning.root, this.flights.root, this.counter, this.popups.root);
     this.arrange();
   }
 
@@ -112,16 +118,35 @@ export class BoardView {
    */
   update(dt: number, alpha: number): void {
     this.time += dt;
+    this.timeline.update(dt);
     this.updatePieces(dt, alpha);
     this.drawLinks();
     this.updateMood(dt);
     this.fx.update(dt);
     this.particles.update(dt);
+    this.flights.update(dt);
     this.popups.update(dt, this.viewport.width, (p) => this.toScreen(p));
     this.updateCounter(dt);
     this.trauma = Math.max(0, this.trauma - dt * 2.2);
     const shake = this.calm ? 0 : this.trauma ** 2 * 11;
     this.world.position.set(this.layout.origin.x + Math.sin(this.time * 83) * shake, this.layout.origin.y + Math.sin(this.time * 97 + 1) * shake);
+  }
+
+  /**
+   * 消えたパンを、お客さんのところへ飛ばす。
+   * @param from 盤面の位置
+   * @param to 画面の位置
+   */
+  deliver(kind: BreadKind, from: Vec, to: Vec): void {
+    this.flights.send(kind, this.toScreen(from), to, this.layout.scale);
+  }
+
+  /** 最後のパンが届いたら、お客さんのまわりにハートを散らす。at は画面の位置。 */
+  thank(at: Vec): void {
+    this.timeline.add(FLIGHT_TIME, () => {
+      const spot = this.toBoard(at);
+      for (let i = 0; i < 9; i++) this.particles.emit({ kind: i % 3 === 0 ? 'star' : 'heart', x: spot.x + (this.random() - 0.5) * 1.6, y: spot.y, vx: (this.random() - 0.5) * 7, vy: 4 + this.random() * 5, gravity: 9, life: 0.9 + this.random() * 0.4, size: [0.55, 0.35], spin: (this.random() - 0.5) * 4 });
+    });
   }
 
   /** 起きたことに合わせた演出をする。 */
@@ -179,6 +204,10 @@ export class BoardView {
       case 'hint':
         for (const piece of event.pieces) this.views.get(piece.id)?.wave(1.3);
         break;
+      case 'guest':
+        // ほしいと言われたパンが、手をあげるようにゆれる
+        for (const view of this.views.values()) if (view.piece.kind === event.visit.kind) view.wave(1.1);
+        break;
       case 'timeUp':
         for (const view of this.views.values()) view.show('happy', 6);
         break;
@@ -218,8 +247,8 @@ export class BoardView {
     this.shop.resize(viewport, floor, Math.max(34, scale * 0.9));
     this.shop.clear();
     const side = frame.left;
-    // 横に余っているときは、棚とランプを飾る
-    if (side > 170) {
+    // 横に余っているときは、棚を飾る。背の低い画面では、お客さんに重なるので出さない
+    if (side > 170 && viewport.height > 480) {
       const unit = clamp(side / 7.2, 16, 60);
       for (const [i, x] of [side / 2, viewport.width - side / 2].entries()) this.shop.put(`shop/shelf${i}`, x, frame.top + frame.height * 0.52, unit, 0.9);
     }

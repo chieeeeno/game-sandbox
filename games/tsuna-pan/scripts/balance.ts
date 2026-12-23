@@ -24,7 +24,7 @@ export function main(args: readonly string[]): void {
       const games = Array.from({ length: plays }, (_, i) => playThrough({ lead, others, seed: i + 1, shape: i % 2 === 0 ? 'tall' : 'wide', levelOf: () => level }, style));
       const scores = games.map((g) => g.score);
       const stat = (read: (g: (typeof games)[number]) => number): string => mean(games.map(read)).toFixed(1).padStart(6);
-      console.log(`${BREADS[lead].name.padEnd(5, '　')} ${[0.1, 0.5, 0.9].map((r) => at(scores, r).toLocaleString('en-US').padStart(9)).join('')}  コイン${stat((g) => g.coins)} 最長${stat((g) => g.stats.chain)} コンボ${stat((g) => g.stats.combo)} フィーバー${stat((g) => g.stats.fevers)} スキル${stat((g) => g.stats.skills)} ボム${stat((g) => g.stats.bombs)} 消した数${stat((g) => Object.values(g.stats.popped).reduce((a, b) => a + b, 0))}`);
+      console.log(`${BREADS[lead].name.padEnd(5, '　')} ${[0.1, 0.5, 0.9].map((r) => at(scores, r).toLocaleString('en-US').padStart(9)).join('')}  コイン${stat((g) => g.coins)} 最長${stat((g) => g.stats.chain)} コンボ${stat((g) => g.stats.combo)} フィーバー${stat((g) => g.stats.fevers)} スキル${stat((g) => g.stats.skills)} ボム${stat((g) => g.stats.bombs)} お客さん${stat((g) => g.stats.guests)} 消した数${stat((g) => Object.values(g.stats.popped).reduce((a, b) => a + b, 0))}`);
     }
   }
 }

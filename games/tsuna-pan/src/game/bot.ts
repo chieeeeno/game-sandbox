@@ -18,12 +18,14 @@ export interface BotStyle {
   readonly sight: number;
   /** 大きなかたまりを選べる確率。 */
   readonly focus: number;
+  /** お客さんのほしいパンを選ぶ確率。 */
+  readonly kindness: number;
 }
 
 /** 初めての人と、慣れた人。 */
 export const BOTS = {
-  beginner: { think: 1.8, trace: 0.17, sight: 6, focus: 0.35 },
-  skilled: { think: 0.55, trace: 0.075, sight: 14, focus: 0.85 },
+  beginner: { think: 1.8, trace: 0.17, sight: 6, focus: 0.35, kindness: 0.4 },
+  skilled: { think: 0.55, trace: 0.075, sight: 14, focus: 0.85, kindness: 0.65 },
 } as const satisfies Record<string, BotStyle>;
 
 /** 1 回遊び通す。 */
@@ -78,6 +80,7 @@ function choose(session: Session, style: BotStyle, random: Random): Piece[] {
   const mix = session.mixLeft > 0;
   const groups = clusters(session.board.pieces, mix).filter((group) => weigh(group) >= 3);
   if (groups.length === 0) return [];
-  const group = random() < style.focus ? groups[0]! : groups[Math.floor(random() * groups.length)]!;
+  const wish = groups.find((group) => group[0]!.kind === session.visit?.kind);
+  const group = wish && random() < style.kindness ? wish : random() < style.focus ? groups[0]! : groups[Math.floor(random() * groups.length)]!;
   return longestPath(group, mix, 400).slice(0, style.sight);
 }

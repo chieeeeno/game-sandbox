@@ -5,9 +5,11 @@ import { clamp, damp } from '../core/math';
 import type { Vec } from '../core/math';
 import { COMBO_TIME, PLAY_TIME } from '../game/balance';
 import { BREADS } from '../game/breads';
+import type { GameEvent } from '../game/events';
 import type { Session } from '../game/session';
 import type { Layout } from '../gfx/layout';
 import { formatScore, h } from './dom';
+import { GuestStand } from './guestStand';
 import { iconButton, picture, wideButton } from './parts';
 import type { ScreenActions } from './parts';
 
@@ -24,6 +26,8 @@ interface Cue {
 /** 遊んでいる間の表示。 */
 export class Hud {
   readonly root: HTMLElement;
+  /** お客さんの立つ場所。 */
+  readonly guest = new GuestStand();
   private readonly score = h('b', { class: 'score-value' }, '0');
   private readonly coins = h('b', {}, '0');
   private readonly seconds = h('b', {}, String(PLAY_TIME));
@@ -51,7 +55,7 @@ export class Hud {
       h('div', { class: 'hud-pause' }, iconButton('pause', 'いちじ ていし', 'pink', actions.pause)),
       h('div', { class: 'scoreboard' }, h('small', {}, 'スコア'), this.score),
       h('div', { class: 'hud-coins' }, chip),
-      this.clock, this.combo, this.skill,
+      this.clock, this.combo, this.skill, this.guest.root,
       h('div', { class: 'hud-shake' }, iconButton('shake', 'かごを ゆする', 'yellow', actions.shake), h('span', {}, 'ゆする')),
       wideButton(actions), this.finger);
   }
@@ -61,6 +65,11 @@ export class Hud {
     this.root.classList.toggle('is-tall', shape === 'tall');
     this.root.classList.toggle('is-side', shape === 'wide');
     for (const [name, value] of Object.entries({ left: frame.left, top: frame.top, width: frame.width, height: frame.height, roof })) this.root.style.setProperty(`--frame-${name}`, `${Math.round(value)}px`);
+  }
+
+  /** 起きたことを、表示に映す。 */
+  handle(event: GameEvent): void {
+    this.guest.handle(event);
   }
 
   /** まんなかに、大きな合図を出す。 */
@@ -114,6 +123,7 @@ export class Hud {
     this.updateClock();
     this.updateSkill();
     this.updateCombo();
+    this.guest.update(dt);
   }
 
   private updateClock(): void {

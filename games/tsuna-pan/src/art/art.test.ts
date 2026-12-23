@@ -2,10 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { SHAPES } from '../game/board';
 import { BREAD_KINDS } from '../game/breads';
+import { GUEST_IDS } from '../game/guests';
 import { logoSvg } from '../ui/logo';
 import { bombArt } from './bombs';
 import { BREAD_FACES, breadArt } from './breads';
 import { PARTICLE_KINDS, particleArt } from './effects';
+import { GUEST_MOODS, guestArt, guestImage } from './guests';
 import { icon } from './icons';
 import { breadImage, chefArt, chefImage } from './portrait';
 import { awningArt, clothArt, lampArt, raysArt, rimArt, shelfArt, windowArt } from './scene';
@@ -44,6 +46,14 @@ describe('どうぶつパン', () => {
     expect(breadImage('moka')).not.toBe(breadImage('moka', 'happy'));
     expect(chefImage()).toMatch(/^data:image\/svg\+xml,/);
     expectDrawable(chefArt(), 'chef');
+  });
+});
+
+describe('お客さん', () => {
+  it.each(GUEST_IDS)('%s の、すべての気持ちが描ける', (id) => {
+    for (const mood of GUEST_MOODS) expectDrawable(guestArt(id, mood), mood);
+    expect(new Set(GUEST_MOODS.map((mood) => guestImage(id, mood))).size).toBe(GUEST_MOODS.length);
+    expect(guestImage(id, 'wait')).toBe(guestImage(id, 'wait'));
   });
 });
 

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BIG_WEIGHT, BOMB_CHAIN, COMBO_TIME, CUT_IN, FEVER, PIECES, PLAY_TIME, READY_TIME, SHAKE, STEP } from './balance';
+import { BIG_WEIGHT, BOMB_CHAIN, COMBO_TIME, CUT_IN, FEVER, GUEST, PIECES, PLAY_TIME, READY_TIME, SHAKE, STEP } from './balance';
 import { at, SHAPES } from './board';
 import type { Piece } from './board';
 import { BREAD_KINDS, STARTERS } from './breads';
 import type { BreadKind } from './breads';
 import type { GameEvent } from './events';
+import { goalAfter, thanksAfter } from './guests';
 import { clusters, longestPath } from './links';
 import { Session } from './session';
 import type { SessionOptions } from './session';
@@ -325,6 +326,107 @@ describe('大きなパン', () => {
     expect(session.linked).toBe(BIG_WEIGHT);
     session.release();
     expect(find(run(session, 0.6), 'cleared')?.count).toBe(BIG_WEIGHT);
+  });
+});
+
+describe('お客さん', () => {
+  /** お客さんが来た所まで進める。 */
+  const visited = (options: Partial<SessionOptions> = {}): Session => {
+    const session = started(options);
+    run(session, GUEST.first);
+    expect(session.visit).not.toBeNull();
+    return session;
+  };
+  /** お客さんのほしいパンを、count こ並べて消す。 */
+  const give = (session: Session, count: number, kind = session.visit!.kind): GameEvent[] => {
+    const row = session.board.pieces.slice(0, count);
+    row.forEach((piece, i) => {
+      piece.kind = kind;
+      piece.body.setPosition({ x: -3 + i * 1.25, y: 20 });
+    });
+    row.forEach((piece, i) => (i === 0 ? session.press(at(piece)) : session.move(at(piece))));
+    session.release();
+    return run(session, 0.6);
+  };
+
+  it('始まってしばらくすると来て、かごにあるパンを注文する', () => {
+    const session = started();
+    expect(session.visit).toBeNull();
+    const arrival = find(run(session, GUEST.first), 'guest')!;
+    expect(arrival.visit).toBe(session.visit);
+    expect(session.kinds).toContain(arrival.visit.kind);
+    expect(arrival.visit.goal).toBe(goalAfter(0));
+  });
+
+  it('ほしいパンが消えた数だけ届き、そろうと、点とコインとボムをもらえる', () => {
+    const session = visited();
+    const { goal, guest } = session.visit!;
+    const first = give(session, 3);
+    expect(first.filter((e) => e.type === 'serve')).toHaveLength(3);
+    expect(session.visit?.served).toBe(3);
+    const [score, coins] = [session.score, session.coins];
+    const events = give(session, goal - 3);
+    const thanks = find(events, 'thanks')!;
+    expect(thanks).toMatchObject({ guest, ...thanksAfter(0) });
+    const cleared = find(events, 'cleared')!;
+    expect(session.score - score).toBe(cleared.points + thanks.points);
+    expect(session.coins - coins).toBe(cleared.coins + thanks.coins);
+    expect([session.visit, session.stats.guests]).toEqual([null, 1]);
+    run(session, 0.5);
+    expect(session.board.pieces.filter((p) => p.bomb).map((p) => p.bomb)).toContain(thanks.gift);
+  });
+
+  it('ちがうパンを消しても、注文は進まない', () => {
+    const session = visited();
+    const other = session.kinds.find((kind) => kind !== session.visit!.kind)!;
+    expect(types(give(session, 4, other))).not.toContain('serve');
+    expect(session.visit?.served).toBe(0);
+  });
+
+  it('大きなパンは、何こぶんにも数える', () => {
+    const session = visited();
+    const piece = session.board.pieces.find((p) => p.kind === session.visit!.kind)!;
+    session.press(at(session.board.grow(piece)));
+    session.release();
+    expect(find(run(session, 0.4), 'serve')?.count).toBe(BIG_WEIGHT);
+    expect(session.visit?.served).toBe(BIG_WEIGHT);
+  });
+
+  it('待ちきれないと、何も取られずに帰り、ちがう人がちがう注文で来る', () => {
+    const session = visited();
+    const { guest, kind } = session.visit!;
+    const [score, coins] = [session.score, session.coins];
+    expect(find(run(session, GUEST.patience + 0.05), 'goodbye')).toMatchObject({ guest });
+    expect([session.visit, session.score, session.coins, session.stats.guests]).toEqual([null, score, coins, 0]);
+    const next = find(run(session, GUEST.rest + 0.05), 'guest')!.visit;
+    expect(next.guest).not.toBe(guest);
+    expect(next.kind).not.toBe(kind);
+    // 喜んでもらえなかったときは、次の注文を増やさない
+    expect(next.goal).toBe(goalAfter(0));
+  });
+
+  it('時計が止まっている間は、待ってくれる時間も減らない。練習の間は来ない', () => {
+    const session = visited();
+    session.freezeLeft = 3;
+    const { left } = session.visit!;
+    run(session, 2.5);
+    expect(session.visit?.left).toBe(left);
+    expect(types(run(started({ practice: true }), GUEST.first + 3))).not.toContain('guest');
+  });
+
+  it('残り時間が少ないときは、新しい人は来ない', () => {
+    const session = started();
+    session.timeLeft = GUEST.last + 1;
+    expect(types(run(session, GUEST.first + 2))).not.toContain('guest');
+  });
+
+  it('喜んでもらうほど、注文もお礼も増えていき、やがて止まる', () => {
+    for (let n = 1; n < 30; n++) {
+      expect(goalAfter(n)).toBeGreaterThanOrEqual(goalAfter(n - 1));
+      expect(thanksAfter(n).points).toBeGreaterThanOrEqual(thanksAfter(n - 1).points);
+    }
+    expect(goalAfter(99)).toBe(GUEST.most);
+    expect(thanksAfter(99)).toEqual({ coins: 20, points: 12_000 });
   });
 });
 

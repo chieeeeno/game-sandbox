@@ -10,7 +10,7 @@ function memory(initial?: string): StorageLike {
   return { getItem: () => text, setItem: (_key, value) => void (text = value) };
 }
 
-const stats = (more: Partial<Stats> = {}): Stats => ({ chain: 5, combo: 10, fevers: 1, skills: 1, bombs: 1, popped: {}, ...more });
+const stats = (more: Partial<Stats> = {}): Stats => ({ chain: 5, combo: 10, fevers: 1, skills: 1, bombs: 1, guests: 1, popped: {}, ...more });
 const FRESH = sanitizeSave(null);
 
 describe('読み込みの検査', () => {
@@ -72,7 +72,7 @@ describe('遊んだあと', () => {
     expect(summary.isBest).toBe(true);
     expect(summary.levelUps).toEqual([{ kind: 'tsuna', level: 2 }]);
     const { data } = new SaveStore(storage);
-    expect(data).toMatchObject({ plays: 1, best: { score: 12_340, chain: 8, combo: 10 } });
+    expect(data).toMatchObject({ plays: 1, guests: 1, best: { score: 12_340, chain: 8, combo: 10 } });
     expect(data.breads).toMatchObject({ tsuna: needAt(1), moka: 3 });
     // 持っていないパンは育たない
     expect(data.breads.korone).toBeUndefined();

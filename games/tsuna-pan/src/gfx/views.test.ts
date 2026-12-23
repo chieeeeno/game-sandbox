@@ -9,6 +9,7 @@ import { clusters, longestPath } from '../game/links';
 import { Session } from '../game/session';
 import { FakeStore, stubCanvas } from '../testing/fakes';
 import { BoardView } from './boardView';
+import { FLIGHT_TIME } from './flights';
 import { NO_INSETS } from './layout';
 import { bakeBreads, bakePlay, bakeShop, isUnused } from './library';
 import { blend } from './palette';
@@ -74,6 +75,22 @@ describe('遊んでいる画面', () => {
     expect(session.phase).toBe('over');
     expect(session.stats.fevers).toBeGreaterThan(0);
     expect(session.stats.bombs).toBeGreaterThan(0);
+  });
+
+  it('消えたパンが、お客さんのところまで飛んでいく', () => {
+    const { view, run } = open();
+    run(2.4);
+    const flying = (): readonly { position: { x: number; y: number } }[] => (view as unknown as { flights: { root: Container } }).flights.root.children;
+    const goal = { x: 195, y: 620 };
+    for (let i = 0; i < 3; i++) view.deliver('moka', { x: -2, y: 5 }, goal);
+    expect(flying()).toHaveLength(3);
+    const far = (): number => Math.hypot(flying()[1]!.position.x - goal.x, flying()[1]!.position.y - goal.y);
+    const before = far();
+    run(FLIGHT_TIME * 0.9);
+    expect(far()).toBeLessThan(before * 0.35);
+    run(FLIGHT_TIME * 0.2);
+    expect(flying()).toHaveLength(0);
+    expect(() => { view.thank(goal); run(1.5); }).not.toThrow();
   });
 
   it('向きを変えると、かごの形も置き方も変わる', () => {

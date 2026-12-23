@@ -32,6 +32,8 @@ export interface SaveData {
   best: { score: number; chain: number; combo: number };
   /** 遊んだ回数。 */
   plays: number;
+  /** これまでに喜んでもらった、お客さんの数。 */
+  guests: number;
   /** きょうの注文の進み具合。 */
   orders: { date: DateKey; progress: number[] };
 }
@@ -84,6 +86,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     breads,
     best: { score: count(best.score), chain: count(best.chain), combo: count(best.combo) },
     plays: count(source.plays),
+    guests: count(source.guests),
     orders: {
       date: typeof orders.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(orders.date) ? orders.date : '',
       progress: [0, 1, 2].map((i) => count(Array.isArray(orders.progress) ? orders.progress[i] : 0)),
@@ -179,6 +182,7 @@ export class SaveStore {
     const isBest = score > data.best.score;
     data.best = { score: Math.max(data.best.score, score), chain: Math.max(data.best.chain, stats.chain), combo: Math.max(data.best.combo, stats.combo) };
     data.plays++;
+    data.guests += stats.guests;
 
     const levelUps: LevelUp[] = [];
     for (const kind of this.owned) {

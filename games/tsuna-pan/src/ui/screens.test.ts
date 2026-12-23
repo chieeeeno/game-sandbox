@@ -2,8 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SaveStore } from '../core/storage';
 import type { Summary } from '../core/storage';
+import { GUEST } from '../game/balance';
 import { BOOSTS } from '../game/boosts';
 import { BREAD_KINDS, BREADS } from '../game/breads';
+import type { Visit } from '../game/guests';
 import { Session } from '../game/session';
 import type { Stats } from '../game/session';
 import { layoutOf } from '../gfx/layout';
@@ -39,7 +41,7 @@ describe('題名', () => {
     const first = titleScreen(save, make(save), TODAY);
     expect(first.textContent).toContain('なぞって');
     expect(first.querySelector('.chip')).toBeNull();
-    save.finish({ score: 12_345, coins: 60, stats: { chain: 4, combo: 3, fevers: 0, skills: 0, bombs: 0, popped: {} } }, TODAY);
+    save.finish({ score: 12_345, coins: 60, stats: { chain: 4, combo: 3, fevers: 0, skills: 0, bombs: 0, guests: 0, popped: {} } }, TODAY);
     const again = titleScreen(save, make(save), TODAY);
     expect(again.textContent).toContain('12,345');
     expect(again.querySelector('.chip')?.textContent).toContain(String(save.data.coins));
@@ -177,6 +179,55 @@ describe('遊んでいる間の表示', () => {
     expect(hud.root.querySelectorAll('.shout, .countdown, .cutin')).toHaveLength(0);
   });
 
+  describe('お客さん', () => {
+    const guest = (hud: Hud): HTMLElement => hud.root.querySelector<HTMLElement>('.guest')!;
+    const arrive = (hud: Hud): Visit => {
+      const visit: Visit = { guest: 'zou', kind: 'miru', goal: 6, served: 0, left: GUEST.patience };
+      hud.handle({ type: 'guest', visit });
+      return visit;
+    };
+
+    it('来ると注文を見せる。届いた分だけ数が減り、そろうとお礼を言って帰る', () => {
+      const { hud } = create();
+      expect(hud.guest.spot).toBeNull();
+      arrive(hud);
+      expect(guest(hud).classList.contains('is-on')).toBe(true);
+      expect(guest(hud).querySelector('.guest-want')?.textContent).toBe('×6');
+      expect(hud.guest.spot).not.toBeNull();
+      hud.handle({ type: 'serve', kind: 'miru', count: 4, x: 0, y: 0 });
+      // 飛んでいるパンが届くまでは、数を減らさない
+      run(hud, 0.2);
+      expect(guest(hud).querySelector('.guest-want b')?.textContent).toBe('6');
+      run(hud, 0.4);
+      expect(guest(hud).querySelector('.guest-want b')?.textContent).toBe('2');
+      hud.handle({ type: 'serve', kind: 'miru', count: 2, x: 0, y: 0 });
+      hud.handle({ type: 'thanks', guest: 'zou', coins: 8, points: 2000, gift: 'star' });
+      run(hud, 0.6);
+      expect(guest(hud).classList.contains('is-glad')).toBe(true);
+      expect(guest(hud).querySelector('.guest-word')?.textContent).toBe('パオーン！+2,000+8');
+      run(hud, 1.6);
+      expect(guest(hud).classList.contains('is-on')).toBe(false);
+    });
+
+    it('待ちくたびれると顔が変わり、時間が来たら帰る', () => {
+      const { hud } = create();
+      const visit = arrive(hud);
+      const shown = (): number => [...guest(hud).querySelectorAll('.guest-face img')].findIndex((img) => img.classList.contains('is-on'));
+      run(hud, 0.1);
+      expect(shown()).toBe(0);
+      visit.left = 3;
+      run(hud, 0.1);
+      expect(shown()).toBe(2);
+      expect(guest(hud).classList.contains('is-tired')).toBe(true);
+      hud.handle({ type: 'goodbye', guest: 'zou' });
+      run(hud, 0.1);
+      expect(guest(hud).querySelector('.guest-word')?.textContent).toBe('またくるね');
+      expect(guest(hud).querySelector('.guest-reward')).toBeNull();
+      run(hud, 1.6);
+      expect(hud.guest.spot).toBeNull();
+    });
+  });
+
   it('手引きは、消すように頼むとすぐに引っ込む', () => {
     const { hud } = create();
     hud.tip('なぞってね', 60);
@@ -189,7 +240,7 @@ describe('遊んでいる間の表示', () => {
 });
 
 describe('結果', () => {
-  const stats: Stats = { chain: 9, combo: 30, fevers: 3, skills: 2, bombs: 1, popped: {} };
+  const stats: Stats = { chain: 9, combo: 30, fevers: 3, skills: 2, bombs: 1, guests: 2, popped: {} };
   const summary: Summary = { isBest: true, levelUps: [{ kind: 'moka', level: 3 }], orders: [{ text: '3かい あそぶ', goal: 3, reward: 60, adds: true, read: () => 1 }], reward: 60 };
   const buttons = { retry: vi.fn(), leave: vi.fn(), share: null, onCoin: vi.fn(), onLevelUp: vi.fn() };
   beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); });

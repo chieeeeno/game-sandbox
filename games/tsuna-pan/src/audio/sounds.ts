@@ -156,6 +156,32 @@ export function extra(s: Synth): void {
   [880, 1174.7, 1568].forEach((f, i) => s.tone({ from: f, time: 0.26, gain: 0.16, delay: i * 0.06 }));
 }
 
+/** お客さんが来た。扉のベルが、からんころんと鳴る。 */
+export function guest(s: Synth): void {
+  for (const [i, f] of [1568, 1318.5, 1760].entries()) {
+    s.tone({ from: f, time: 0.42, gain: 0.13, delay: i * 0.11 });
+    s.tone({ from: f * 2.4, time: 0.14, gain: 0.04, delay: i * 0.11 });
+  }
+}
+
+/** パンが 1 つ、お客さんに届いた。 */
+export function serve(s: Synth): void {
+  s.tone({ from: 988, to: 1320, time: 0.07, gain: 0.09 });
+}
+
+/** お客さんが喜んだ。 */
+export function thanks(s: Synth): void {
+  [784, 988, 1174.7, 1568].forEach((f, i) => {
+    s.tone({ type: 'triangle', from: f, time: 0.3, gain: 0.17, delay: i * 0.07 });
+    s.tone({ from: f * 2, time: 0.26, gain: 0.05, delay: i * 0.07 });
+  });
+}
+
+/** 待ちきれずに帰った。しょんぼり下がる。 */
+export function goodbye(s: Synth): void {
+  [523.25, 415.3].forEach((f, i) => s.tone({ type: 'triangle', from: f, to: f * 0.94, time: 0.26, gain: 0.13, delay: i * 0.17 }));
+}
+
 /** コインの音。ちゃりん。 */
 export function coin(s: Synth): void {
   s.tone({ from: 1975.5, time: 0.08, gain: 0.15 });

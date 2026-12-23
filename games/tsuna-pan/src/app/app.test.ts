@@ -3,7 +3,7 @@ import { Container } from 'pixi.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEY } from '../core/storage';
 import type { SaveData } from '../core/storage';
-import { READY_TIME, STEP } from '../game/balance';
+import { GUEST, READY_TIME, STEP } from '../game/balance';
 import { at } from '../game/board';
 import { BOOSTS } from '../game/boosts';
 import { clusters, longestPath } from '../game/links';
@@ -111,6 +111,20 @@ describe('App', () => {
     expect(app.current?.session.lead).toBe('moka');
     expect(app.current?.session.timeLeft).toBe(65);
     expect(saved().coins).toBe(500 - BOOSTS.time.price);
+  });
+
+  it('初めてお客さんが来たときだけ、何をすればよいかを教える', async () => {
+    const meet = async (guests: number): Promise<string> => {
+      seed({ guests });
+      boot();
+      const play = (await app.play([], 3))!;
+      run(play, READY_TIME + GUEST.first + 0.5);
+      expect(play.session.visit).not.toBeNull();
+      expect(ui.querySelector('.guest')?.classList.contains('is-on')).toBe(true);
+      return ui.querySelector('.tip')?.textContent ?? '';
+    };
+    expect(await meet(0)).toContain('おきゃくさん');
+    expect(await meet(4)).toBe('');
   });
 
   it('最後まで遊ぶと結果が出て記録が残り、もう一度遊べる', async () => {

@@ -158,6 +158,7 @@ export class Play {
   private handle(event: GameEvent): void {
     const { audio, haptics } = this.context;
     this.view.handle(event);
+    this.hud.handle(event);
     audio.handle(event);
     haptics.handle(event);
     switch (event.type) {
@@ -180,6 +181,19 @@ export class Play {
       case 'mix':
         if (this.once('mix')) this.hud.tip('ちがう パンとも つながるよ！', 1.5);
         break;
+      case 'guest':
+        if (this.context.save.data.guests === 0 && this.once('guest')) this.hud.tip('おきゃくさんだ！ ほしい パンを けして とどけよう', 4);
+        break;
+      case 'serve': {
+        const { spot } = this.hud.guest;
+        if (spot) this.view.deliver(event.kind, event, spot);
+        break;
+      }
+      case 'thanks': {
+        const { spot } = this.hud.guest;
+        if (spot) this.view.thank(spot);
+        break;
+      }
       case 'cutIn':
         this.hud.cutIn(CUT_IN);
         break;

@@ -69,6 +69,22 @@ export function popDelay(index: number): number {
 /** この時間だけ何もしなければ、つなげる所を教える。 */
 export const HINT_AFTER = 4.5;
 
+/** お客さん。 */
+export const GUEST = {
+  /** 始まってから、最初の人が来るまで。 */
+  first: 4,
+  /** 帰ってから、次の人が来るまで。お礼の場面が終わるくらい。 */
+  rest: 2.6,
+  /** 待ってくれる時間。 */
+  patience: 18,
+  /** 残り時間がこれより少なければ、新しい人は来ない。 */
+  last: 8,
+  /** 最初の人の注文の数。 */
+  goal: 6,
+  /** 注文の数の上限。 */
+  most: 20,
+} as const;
+
 /** かごをゆする。渦を巻くように回して、よく混ぜる。 */
 export const SHAKE = {
   /** 回している時間。 */
