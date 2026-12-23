@@ -34,6 +34,20 @@ export function roofPoints(w: number, h: number): Vec[] {
   ];
 }
 
+/** きのこの笠のような、上が丸い形。中心は、囲む四角形のまんなか。 */
+export function domePoints(w: number, h: number): Vec[] {
+  return [
+    { x: -w / 2, y: -h * 0.28 },
+    { x: w / 2, y: -h * 0.28 },
+    { x: w * 0.44, y: h * 0.14 },
+    { x: w * 0.27, y: h * 0.4 },
+    { x: w * 0.09, y: h / 2 },
+    { x: -w * 0.09, y: h / 2 },
+    { x: -w * 0.27, y: h * 0.4 },
+    { x: -w * 0.44, y: h * 0.14 },
+  ];
+}
+
 /**
  * 底だけが平らな、丸に近い多角形。
  * ただの丸だと少しの揺れで転がり出てしまうので、座っていられるようにする。

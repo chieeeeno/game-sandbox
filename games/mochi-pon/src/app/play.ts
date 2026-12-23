@@ -80,6 +80,8 @@ export class Play {
   private lastTick = 0;
   private fingerTime = 0;
   private hasLaunched = false;
+  /** お手本が次に技を出す時刻。ゲームの中の時間で数える。 */
+  private abilityCue: number | null = null;
   /** 使ったことのある技。慣れたら「おす！」の合図を出さない。 */
   private static readonly usedAbilities = new Map<MochiKind, number>();
 
@@ -114,6 +116,10 @@ export class Play {
     this.accumulator = Math.min(this.accumulator + dt * flow, STEP * MAX_STEPS);
     while (this.accumulator >= STEP) {
       this.accumulator -= STEP;
+      if (this.abilityCue !== null && this.session.world.time > this.abilityCue - STEP / 2) {
+        this.abilityCue = null;
+        this.useAbility();
+      }
       this.session.step();
       for (const event of this.session.drainEvents()) this.handle(event);
     }
@@ -177,8 +183,9 @@ export class Play {
         this.view.skipIntro();
         this.aim(pullFrom(shot.angle, shot.power));
         this.later(700, () => {
+          const { time } = this.session.world;
           this.release();
-          if (shot.ability !== null) this.later(shot.ability * 1000, () => this.useAbility());
+          if (shot.ability !== null) this.abilityCue = time + Math.round(shot.ability / STEP) * STEP;
         });
       }
       this.later(300, tick);

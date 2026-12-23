@@ -71,21 +71,21 @@ export const WORLD_7: readonly StageDef[] = [
     hint: 'くらげの あたまは ぷるんと はねるよ',
     rule: WATER,
     layout: buildStage((b) => {
-      b.kurage(8.4, 0.9, 0.3);
-      b.wall(11.4, 1.2, 2);
+      b.kurage(8.4, 0.8, 0.1);
+      b.wall(11.4, 1.4, 1.4);
       b.tanuki('chibi', 11.4);
-      b.tanuki('sakana', 13.4);
-      b.box('coral', 14.8, 0.8, 1);
-      b.tanuki('mame', 16);
+      b.tanuki('sakana', 13.6);
+      b.box('coral', 15, 0.7, 0.7);
+      b.tanuki('mame', 16.2);
       // 奥のくらげではね返すと、裏から当たる
-      b.kurage(18.2, 2.8, Math.PI / 2 + 0.2);
+      b.kurage(18.3, 2.4, Math.PI / 2 + 0.1);
     }),
   },
   {
     id: '7-5',
     name: 'おとひめさまの おしろ',
     mochi: ['shiro', 'warabi', 'yaki', 'yomogi', 'anko'],
-    stars: [60500, 70000],
+    stars: [69000, 80000],
     rule: WATER,
     layout: buildStage((b) => {
       b.tanuki('sakana', 10);

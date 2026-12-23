@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { insetConvex, polygonArea, roofPoints, sittingCircle } from './shapes';
+import { domePoints, insetConvex, polygonArea, roofPoints, sittingCircle } from './shapes';
 
 describe('insetConvex', () => {
   it('四角形を全方向から同じだけ縮める', () => {
@@ -18,6 +18,16 @@ describe('insetConvex', () => {
     expect(inner[1]!.y).toBeCloseTo(-0.65);
     expect(polygonArea(inner)).toBeLessThan(polygonArea(roofPoints(3, 1.5)));
     expect(polygonArea(inner)).toBeGreaterThan(0);
+  });
+});
+
+describe('domePoints', () => {
+  it('囲む四角形に収まり、上が丸く、反時計回りに並ぶ', () => {
+    const points = domePoints(2, 1);
+    expect(polygonArea(points)).toBeGreaterThan(1);
+    for (const { x, y } of points) expect([Math.abs(x) <= 1, Math.abs(y) <= 0.5]).toEqual([true, true]);
+    const top = Math.max(...points.map((p) => p.y));
+    expect(Math.max(...points.filter((p) => p.y === top).map((p) => p.x))).toBeLessThan(0.3);
   });
 });
 

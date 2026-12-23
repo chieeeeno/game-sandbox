@@ -159,6 +159,23 @@ describe('はね返す物', () => {
   });
 });
 
+describe('丸い笠', () => {
+  it('正面からまっすぐ当たると、太鼓は後ろへ、きのこは上へはね返す', () => {
+    const bounce = (place: (b: StageBuilder) => void): { x: number; y: number } => {
+      const { world, run, count } = setup(place);
+      const mochi = world.launch('shiro', flat);
+      mochi.body.setTransform({ x: 5, y: 1.55 }, 0);
+      mochi.body.setLinearVelocity({ x: 15, y: 0 });
+      run(1, () => count('drum') > 0);
+      return mochi.body.getLinearVelocity().clone();
+    };
+    expect(bounce((b) => b.drum(8, 1.2, 0)).x).toBeLessThan(-8);
+    const up = bounce((b) => b.kinoko(8, 1.2));
+    expect(up.y).toBeGreaterThan(6);
+    expect(up.x).toBeGreaterThan(-6);
+  });
+});
+
 describe('温泉', () => {
   const inn = (b: StageBuilder): void => {
     b.geyser(10);

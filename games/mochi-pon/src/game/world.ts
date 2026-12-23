@@ -13,7 +13,7 @@ import type { BlastCause, GameEvent, Surface } from './events';
 import { MATERIALS } from './materials';
 import { ABILITY, LATE_ABILITIES, MOCHI } from './mochi';
 import type { MochiKind } from './mochi';
-import { insetConvex, roofPoints, sittingCircle } from './shapes';
+import { domePoints, insetConvex, roofPoints, sittingCircle } from './shapes';
 import { hasPassedSling, launchVelocity, pullPower } from './sling';
 import { BALLOON_RADIUS, BELL, DRUM, FIREWORK_RADIUS, GEYSER, PLANK_THICK, SITTING_FLAT, THICK, THUNDER_RADIUS } from './stages/builder';
 import type { Piece, StageLayout, StageRule } from './stages/types';
@@ -306,7 +306,9 @@ export class GameWorld {
       }
       case 'drum': {
         const body = this.physics.createBody({ position: { x: piece.x, y: piece.y }, angle: piece.angle });
-        body.createFixture({ shape: new Box(DRUM.w / 2 - SKIN, DRUM.h / 2 - SKIN), friction: 0.05, restitution: 1.02 });
+        // きのこやくらげは、絵のとおりの丸い笠の形にする。正面から当たっても、上へはねる
+        const shape = piece.look === 'drum' ? new Box(DRUM.w / 2 - SKIN, DRUM.h / 2 - SKIN) : new Polygon(insetConvex(domePoints(DRUM.w, DRUM.h), SKIN));
+        body.createFixture({ shape, friction: 0.05, restitution: 1.02 });
         return this.register<Drum>({ kind: 'drum', look: piece.look, ...this.base(body) });
       }
       case 'seesaw':

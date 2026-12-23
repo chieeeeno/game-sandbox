@@ -48,14 +48,14 @@ export const WORLD_5: readonly StageDef[] = [
     stars: [31000, 42000],
     hint: 'きのこに のると ぽよーんと はねるよ',
     layout: buildStage((b) => {
-      b.kinoko(8.8, 1, 0.38);
-      b.wall(12.4, 1.6, 2);
-      b.tanuki('kinoko', 12.4);
+      b.kinoko(8.8, 1, 0.12);
+      b.wall(12.2, 1.8, 1.6);
+      b.tanuki('kinoko', 12.2);
       // 高い枝の上は、きのこではずむと届く
-      b.branch(16.4, 3.4, 5.4);
-      b.tanuki('mame', 15.8);
-      b.tanuki('chibi', 17);
-      b.hang('mino', 16.4, 3.2, 4.9);
+      b.branch(15.8, 3.4, 5);
+      b.tanuki('mame', 15.2);
+      b.tanuki('chibi', 16.4);
+      b.hang('mino', 15.8, 2.8, 4.5);
     }),
   },
   {
