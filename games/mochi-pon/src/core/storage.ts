@@ -209,6 +209,11 @@ export class SaveStore {
     return index === 0 || (previous !== undefined && this.data.best[previous.id] !== undefined) || this.data.best[id] !== undefined;
   }
 
+  /** もう会ったもちうさ。たどり着いたステージの顔ぶれで決まる。 */
+  get metMochi(): Set<MochiKind> {
+    return new Set(STAGES.filter((stage) => this.isReached(stage.id)).flatMap((stage) => stage.mochi));
+  }
+
   /** 次に遊ぶとよいステージ。まだクリアしていない最初のもの。全部クリアしていたら最初。 */
   get nextToPlay(): StageId {
     return (STAGES.find((s) => !this.data.best[s.id]) ?? STAGES[0]!).id;

@@ -94,6 +94,42 @@ describe('App', () => {
     expect(ui.querySelector('.story-text')?.textContent).toContain('おつきみの おか');
   });
 
+  it('世界の一覧から好きな世界へ移れ、「もどる」で元の世界へ帰る', async () => {
+    saveCleared(6);
+    boot();
+    await app.openMap(2);
+    [...ui.querySelectorAll('button')].find((b) => b.textContent === 'せかいを えらぶ')!.click();
+    await appears('.worlds-screen');
+    press('.world-card.world-1');
+    await vi.waitFor(() => expect(ui.querySelector('.sign')?.textContent).toContain('はるの はらっぱ'));
+    await app.openMap(2);
+    await app.openWorlds();
+    press('.map-head button');
+    await vi.waitFor(() => expect(ui.querySelector('.sign')?.textContent).toContain('おつきみの おか'));
+  });
+
+  it('4 つめの世界まで終えていれば、続きは 5 つめの世界のお話から始まる', async () => {
+    saveCleared(20);
+    boot();
+    await app.openTitle();
+    press('.pill.big');
+    await appears('.map-screen');
+    expect(ui.querySelector('.sign')?.textContent).toContain('もみじの やまざと');
+    press('.spot.is-next');
+    expect(ui.querySelector('.story-text')?.textContent).toContain('なつまつり');
+  });
+
+  it('あとから仲間になった子は、出会ってから題名の画面に並ぶ', async () => {
+    saveCleared(20);
+    boot();
+    await app.openTitle();
+    expect(store.keys.has('mochi/kabo/body')).toBe(false);
+    saveCleared(21);
+    boot();
+    await app.openTitle();
+    expect([store.keys.has('mochi/kabo/body'), store.keys.has('mochi/kashiwa/body')]).toEqual([true, false]);
+  });
+
   it('絵を用意している間に別の画面へ移ったら、あとから古い画面に戻ったりしない', async () => {
     boot();
     await app.openTitle();

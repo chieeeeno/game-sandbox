@@ -19,6 +19,11 @@ describe('おめかし', () => {
     for (const { need } of OUTFITS) if (need.of === 'chain') expect(need.goal).toBeLessThanOrEqual(crowd);
   });
 
+  it('前からあるおめかしの条件は、きびしくしない（もらった人から取り上げない）', () => {
+    const goals = Object.fromEntries(OUTFITS.map((o) => [o.id, o.need.goal]));
+    expect(goals).toMatchObject({ ribbon: 3, santa: 6, straw: 10, kitsune: 1, glasses: 15, ninja: 4, flower: 21, scarf: 28, headphone: 5, wizard: 36, leaf: 46, crown: 60 });
+  });
+
   it('最初の 2 ステージのうちに、1 つはもらえる', () => {
     expect(OUTFITS.some((o) => isOwned(o, { ...none, stars: 4 }))).toBe(true);
   });
@@ -33,7 +38,8 @@ describe('おめかし', () => {
   it('次の星のごほうびまで、あといくつかを教える。全部もらったら null', () => {
     expect(nextStarOutfit(0)).toMatchObject({ outfit: { id: 'ribbon' }, left: 3 });
     expect(nextStarOutfit(59)).toMatchObject({ outfit: { id: 'crown' }, left: 1 });
-    expect(nextStarOutfit(60)).toBeNull();
+    expect(nextStarOutfit(60)).toMatchObject({ outfit: { id: 'acorn' }, left: 12 });
+    expect(nextStarOutfit(150)).toBeNull();
   });
 
   it('名前も条件も重ならず、言葉で説明できる', () => {

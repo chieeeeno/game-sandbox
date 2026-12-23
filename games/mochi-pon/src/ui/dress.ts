@@ -4,7 +4,6 @@ import { mochiImage } from '../art/portrait';
 import type { SaveStore } from '../core/storage';
 import { MOCHI } from '../game/mochi';
 import type { MochiKind } from '../game/mochi';
-import { STAGES } from '../game/stages/index';
 import { describeNeed, isOwned, nextStarOutfit, OUTFITS } from '../rewards/outfits';
 import type { Outfit, OutfitId } from '../rewards/outfits';
 import { h } from './dom';
@@ -24,7 +23,7 @@ export function dressScreen(save: SaveStore, actions: Pick<ScreenActions, 'click
   const fresh = new Set(save.newOutfits);
   save.markOutfitsSeen();
   // まだ会っていないもちうさは選べない
-  const met = new Set(STAGES.filter((stage) => save.isReached(stage.id)).flatMap((stage) => stage.mochi));
+  const met = save.metMochi;
   const kinds = Object.keys(MOCHI) as MochiKind[];
   let chosen: MochiKind = 'shiro';
   let calming = 0;

@@ -9,13 +9,14 @@ import type { StageDef, StageId, WorldId } from '../game/stages/types';
 import { bakeMochi, bakeParticles, bakeStage, bakeTanuki, bakeWorld, isStale } from '../gfx/library';
 import type { Renderer } from '../gfx/renderer';
 import { TextureStore } from '../gfx/textures';
-import { CAST, TitleView } from '../gfx/titleView';
+import { CAST, NEWCOMERS, TitleView } from '../gfx/titleView';
 import { challengeOf, challengeStage } from '../rewards/daily';
 import { dailyScreen, dailyWorld } from '../ui/daily';
 import { h } from '../ui/dom';
 import { dressScreen } from '../ui/dress';
 import { homeScreenDialog } from '../ui/guide';
 import { bookScreen, mapScreen, titleScreen } from '../ui/screens';
+import { worldsScreen } from '../ui/worlds';
 import type { ScreenActions } from '../ui/screens';
 import { settingsDialog } from '../ui/settings';
 import { canShare, share } from '../ui/share';
@@ -47,6 +48,7 @@ export class App {
     openTitle: () => void this.openTitle(),
     start: () => { this.wide.restore(); this.start(); },
     openMap: (world) => void this.openMap(world ?? worldOf(this.save.nextToPlay)),
+    openWorlds: () => void this.openWorlds(),
     openBook: () => this.ui.replaceChildren(bookScreen(this.save, this.actions)),
     openDress: () => void this.openDress(),
     openDaily: () => void this.openDaily(),
@@ -178,6 +180,14 @@ export class App {
     this.ui.replaceChildren(mapScreen(this.save, world, this.actions));
   }
 
+  /** 世界の一覧を開く。背景は、今までいた世界のまま。 */
+  async openWorlds(): Promise<void> {
+    const world = this.scene?.kind === 'title' && !this.scene.cast ? this.scene.world : worldOf(this.save.nextToPlay);
+    if (!(await this.showScenery(world, false))) return;
+    this.audio.playSong('title');
+    this.ui.replaceChildren(worldsScreen(this.save, world, this.actions));
+  }
+
   /** ステージを始める。 */
   startStage(id: StageId): Promise<Play | null> {
     return this.play(findStage(id), null);
@@ -226,20 +236,22 @@ export class App {
 
   /** 題名かステージ選択の背景を映す。同じ背景なら、動きを止めずにそのまま使う。 */
   private async showScenery(world: WorldId, cast: boolean): Promise<boolean> {
-    // おめかしを替えたら、並んでいるもちうさも着替えさせる
-    const dressing = cast ? JSON.stringify(this.save.data.outfits) : '';
+    const met = this.save.metMochi;
+    const friends = NEWCOMERS.filter((kind) => met.has(kind));
+    // おめかしを替えたり仲間がふえたりしたら、並び直す
+    const dressing = cast ? JSON.stringify([this.save.data.outfits, friends]) : '';
     if (this.scene?.kind === 'title' && this.scene.world === world && this.scene.cast === cast && this.scene.dressing === dressing) {
       this.ticket++;
       return true;
     }
     const ready = await this.prepare(() => Promise.all([
       bakeWorld(this.store, world), bakeParticles(this.store),
-      ...(cast ? [...CAST.map((kind) => bakeMochi(this.store, kind, this.save.outfitOf(kind))), bakeTanuki(this.store, 'mame')] : []),
+      ...(cast ? [...[...CAST, ...friends].map((kind) => bakeMochi(this.store, kind, this.save.outfitOf(kind))), bakeTanuki(this.store, 'mame')] : []),
     ]));
     if (!ready) return false;
     this.closeScene();
     this.store.release((key) => isStale(key, world, null));
-    const view = new TitleView(this.store, world, cast, (kind) => this.save.outfitOf(kind));
+    const view = new TitleView(this.store, world, cast, (kind) => this.save.outfitOf(kind), friends);
     this.scene = { kind: 'title', view, world, cast, dressing };
     this.renderer.root.addChild(view.root);
     return true;

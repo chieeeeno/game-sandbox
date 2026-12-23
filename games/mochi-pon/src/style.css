@@ -62,6 +62,7 @@ body {
 .overlay,
 .book-pages,
 .dress-rack,
+.worlds,
 .daily-body {
   pointer-events: auto;
 }
@@ -71,6 +72,7 @@ body {
 .sign,
 .ribbon span,
 .spot-plate b,
+.world-number,
 .tap-cue span,
 .chain span,
 .chain small,
@@ -399,6 +401,12 @@ body {
 .world-2 { --p1: #cbb6ff; --p2: #9a83ea; --p3: #7760c7; }
 .world-3 { --p1: #a9e4fb; --p2: #62bfe8; --p3: #3d9bc8; }
 .world-4 { --p1: #ffd9a0; --p2: #ffa24d; --p3: #e27f2c; }
+.world-5 { --p1: #ffc0a0; --p2: #f0764c; --p3: #cc5230; }
+.world-6 { --p1: #b9ecd0; --p2: #5dbb92; --p3: #3d9270; }
+.world-7 { --p1: #b9ddff; --p2: #6b9cf0; --p3: #4a78cf; }
+.world-8 { --p1: #ffb8ac; --p2: #e8574f; --p3: #bb3a3c; }
+.world-9 { --p1: #ffe0f0; --p2: #f79ccb; --p3: #d874a8; }
+.world-10 { --p1: #fff2b0; --p2: #f5c63f; --p3: #cf9a22; }
 .spot.is-locked { --p1: #ded6cc; --p2: #bdb2a6; --p3: #9c9084; cursor: default; }
 .spot.is-boss .spot-plate { width: 100px; height: 100px; font-size: 44px; }
 .spot.is-boss { margin-top: -54px; }
@@ -420,17 +428,108 @@ body {
   pointer-events: none;
 }
 
-.pager { display: flex; gap: 10px; }
+.map-foot .pill { min-height: 52px; font-size: 18px; }
 
-.pager i {
-  width: 16px;
-  height: 16px;
-  border: 3px solid var(--ink);
-  border-radius: 50%;
-  background: var(--cream);
+/* ---- 世界の一覧 ---- */
+.worlds-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.pager i.is-on { background: #ff86a3; }
+.worlds {
+  display: grid;
+  flex: 1;
+  width: min(100%, 1120px);
+  min-height: 0;
+  margin: 0 auto;
+  padding: 12px 6px 18px;
+  overflow-y: auto;
+  align-content: safe center;
+  gap: 14px 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 絵はがきのような札。番号の色は、その世界の印の色とそろえる */
+.world-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 5px 5px 0;
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  background: var(--cream);
+  box-shadow: 0 5px 0 rgb(91 58 46 / 55%);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.08s;
+}
+
+.world-card:active { transform: translateY(3px); }
+.world-card:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+
+.world-picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  border-radius: 14px;
+  object-fit: cover;
+}
+
+.world-number {
+  position: absolute;
+  top: -10px;
+  left: -8px;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  padding-bottom: 2px;
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, var(--p1), var(--p2) 70%);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.world-name {
+  display: grid;
+  flex: 1;
+  min-height: 34px;
+  place-items: center;
+  padding: 2px 0 5px;
+  font-size: clamp(11px, 3.3vw, 15px);
+  line-height: 1.2;
+  word-break: keep-all;
+}
+
+.world-stars {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 9px 2px 3px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: var(--cream);
+  font-size: 12px;
+}
+
+.world-stars i { font-style: normal; }
+.world-stars .icon { width: 19px; height: 19px; }
+.world-card.is-perfect .world-stars { background: #ffe58a; }
+.world-card.is-locked { background: #ded6cc; }
+.world-card.is-locked .world-picture { filter: grayscale(0.85) brightness(0.72); }
+.world-card.is-locked .world-number { --p1: #ded6cc; --p2: #bdb2a6; }
+.world-lock { position: absolute; top: 31%; left: 50%; translate: -50% 0; }
+.world-lock .icon { width: 40px; height: 40px; }
+.world-card .tile-badge { top: auto; right: auto; bottom: -11px; left: 50%; translate: -50% 0; white-space: nowrap; }
 
 /* ---- 図鑑 ---- */
 .book-screen {
@@ -1112,12 +1211,8 @@ body {
   overflow: hidden;
   border: 4px solid var(--ink);
   border-radius: 22px;
+  background: #bfe8f7 50% 100% / cover;
 }
-
-.story-picture.is-night { background: linear-gradient(#2c2c68, #7c5aa6 75%, #5aa583 75%, #4b8f72); }
-.story-picture.is-day { background: linear-gradient(#8fd6f5, #dff4fb 75%, #a5dc7c 75%, #7fc257); }
-.story-picture.is-snow { background: linear-gradient(#8fc0e6, #e4f1fa 75%, #fbfeff 75%, #d3e5f3); }
-.story-picture.is-beach { background: linear-gradient(#4fb8f0, #c8effc 58%, #3fb4d8 58%, #8fe0e8 75%, #ffe3a0 75%, #f0c784); }
 
 .story-picture img {
   position: absolute;
@@ -1195,6 +1290,11 @@ body {
 @media (min-width: 760px) and (min-height: 760px) {
   .title-logo { width: min(88vw, 84vh, 940px); }
   .panel, .title-tagline, .title-menu, .title-tiles, .corner, .map-head, .map-foot, .dress-body, .daily-body { zoom: 1.32; }
+  .worlds { gap: 26px 20px; }
+  .world-number { width: 54px; height: 54px; font-size: 25px; }
+  .world-name { min-height: 48px; font-size: 20px; }
+  .world-stars { font-size: 16px; }
+  .world-stars .icon { width: 25px; height: 25px; }
   .hud-left, .scoreboard, .hint, .tap-cue { zoom: 1.2; }
   .chain { top: calc(var(--top) + 96px); }
   .spot { scale: 1.3; }
@@ -1233,6 +1333,8 @@ body {
   .dress-rack { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
   .daily-body { flex-direction: row; align-items: center; justify-content: center; }
   .paper { flex: 1 1 0; max-width: 470px; }
+  .worlds { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px 14px; }
+  .world-name { font-size: clamp(10px, 1.6vw, 16px); }
 }
 
 /* 小さなスマホ */
@@ -1307,6 +1409,17 @@ body {
   .dress-model { height: 114px; }
   .dress-name { margin: 0 0 4px; font-size: 14px; }
   .dress-tab { width: 42px; height: 42px; }
+  .worlds-screen { gap: 2px; }
+  .worlds { gap: 12px 10px; padding: 10px 6px 12px; }
+  .world-card { padding: 3px 3px 0; border-width: 3px; border-radius: 16px; }
+  .world-picture { aspect-ratio: 2 / 1; border-radius: 11px; }
+  .world-number { top: -9px; left: -7px; width: 32px; height: 32px; border-width: 3px; font-size: 14px; }
+  .world-name { min-height: 22px; padding-bottom: 3px; font-size: 11px; }
+  .world-stars { top: 6px; right: 6px; padding: 0 6px 1px 2px; border-width: 2px; font-size: 10px; }
+  .world-stars .icon { width: 15px; height: 15px; }
+  .world-lock .icon { width: 30px; height: 30px; }
+  .world-card .tile-badge { bottom: -9px; font-size: 9px; }
+  .map-foot .pill { min-height: 42px; font-size: 15px; }
   .daily-body { align-items: stretch; gap: 10px; padding: 2px 4px 8px; }
   .paper { padding: 6px 12px 10px; }
   .daily-card h2 { margin: 0; font-size: 20px; }

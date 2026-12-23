@@ -59,8 +59,28 @@ describe('ごほうびの記録', () => {
   it('全部のステージを開けても、図鑑や進み具合は変わらない', () => {
     const store = new SaveStore(null);
     store.toggle('openAll');
-    expect([store.isUnlocked('4-5'), store.isReached('4-5')]).toEqual([true, false]);
+    expect([store.isUnlocked('10-5'), store.isReached('10-5')]).toEqual([true, false]);
     expect(store.nextToPlay).toBe('1-1');
+  });
+});
+
+describe('世界が増えたあとの記録', () => {
+  it('4 つめの世界まで終えた人は、続きの 5 つめから始まる。前にもらったものは、そのまま使える', () => {
+    const best = Object.fromEntries([1, 2, 3, 4].flatMap((w) => [1, 2, 3, 4, 5].map((n) => [`${w}-${n}`, { score: 50000, stars: 3 }])));
+    const store = new SaveStore(memory(JSON.stringify({ storySeen: true, best, outfits: { shiro: 'crown' } })));
+    expect(store.nextToPlay).toBe('5-1');
+    expect([store.isUnlocked('5-1'), store.isUnlocked('5-2')]).toEqual([true, false]);
+    expect(store.outfitOf('shiro')).toBe('crown');
+    store.record('10-3', win(1000, 2));
+    expect(store.data.best['10-3']).toEqual({ score: 1000, stars: 2 });
+  });
+
+  it('会ったもちうさは、たどり着いたステージで決まる', () => {
+    const store = new SaveStore(null);
+    expect([...store.metMochi]).toEqual(['shiro']);
+    store.record('5-1', win(1, 1));
+    expect(store.metMochi.has('kabo')).toBe(true);
+    expect(store.metMochi.has('kashiwa')).toBe(false);
   });
 });
 

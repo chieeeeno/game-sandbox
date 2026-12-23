@@ -14,9 +14,10 @@ import type { ScreenActions } from './screens';
 import { settingsDialog } from './settings';
 import { canShare, share } from './share';
 import { CHAPTERS, ENDING, OPENING, storyOverlay } from './story';
+import { worldsScreen } from './worlds';
 
 const actions = {
-  openTitle: vi.fn(), start: vi.fn(), openMap: vi.fn(), openBook: vi.fn(), openDress: vi.fn(), openDaily: vi.fn(), openSettings: vi.fn(), playDaily: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(),
+  openTitle: vi.fn(), start: vi.fn(), openMap: vi.fn(), openWorlds: vi.fn(), openBook: vi.fn(), openDress: vi.fn(), openDaily: vi.fn(), openSettings: vi.fn(), playDaily: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(),
   toggle: vi.fn<ScreenActions['toggle']>(), canVibrate: false, widen: null,
 };
 const clear = (save: SaveStore, count: number): void => {
@@ -268,6 +269,42 @@ describe('ステージ選択', () => {
     expect(map.querySelector('[aria-label="まえの せかい"]')?.classList.contains('is-hidden')).toBe(true);
     press(map, 'つぎの せかい');
     expect(actions.openMap).toHaveBeenCalledWith(2);
+    press(map, 'せかいを えらぶ');
+    expect(actions.openWorlds).toHaveBeenCalledOnce();
+    expect(mapScreen(new SaveStore(null), 10, actions).querySelector('[aria-label="つぎの せかい"]')?.classList.contains('is-hidden')).toBe(true);
+  });
+});
+
+describe('世界の一覧', () => {
+  const cardOf = (screen: HTMLElement, world: number): HTMLButtonElement => screen.querySelector<HTMLButtonElement>(`.world-card.world-${world}`)!;
+
+  it('10 の世界が並び、集めた星と、次に行く世界が分かる', () => {
+    const save = new SaveStore(null);
+    clear(save, 22);
+    const screen = worldsScreen(save, 5, actions);
+    expect(screen.querySelectorAll('.world-card')).toHaveLength(10);
+    expect(cardOf(screen, 1).textContent).toContain('10/15');
+    expect(cardOf(screen, 5).textContent).toContain('4/15');
+    expect(cardOf(screen, 5).textContent).toContain('つぎは ここ');
+    expect(screen.querySelectorAll('.tile-badge')).toHaveLength(1);
+    expect(cardOf(screen, 6).classList.contains('is-locked')).toBe(true);
+    expect(cardOf(screen, 6).getAttribute('aria-label')).toContain('まだ あそべません');
+  });
+
+  it('選ぶとその世界が開き、「もどる」で元の世界へ帰る。まだ遊べない世界も、のぞける', () => {
+    const screen = worldsScreen(new SaveStore(null), 2, actions);
+    press(screen, 'まんまる おつきさま');
+    expect(actions.openMap).toHaveBeenLastCalledWith(10);
+    press(screen, 'もどる');
+    expect(actions.openMap).toHaveBeenLastCalledWith(2);
+  });
+
+  it('星を全部集めた世界は、金色になる', () => {
+    const save = new SaveStore(null);
+    for (const { id } of WORLDS[0]!.stages) save.record(id, { cleared: true, score: 1, bonus: 0, stars: 3 });
+    const screen = worldsScreen(save, 1, actions);
+    expect(cardOf(screen, 1).classList.contains('is-perfect')).toBe(true);
+    expect(cardOf(screen, 2).classList.contains('is-perfect')).toBe(false);
   });
 });
 

@@ -1,7 +1,9 @@
 /** もちうさに着せる「おめかし」と、もらうための条件。 */
 
 /** おめかしの種類。 */
-export type OutfitId = 'ribbon' | 'santa' | 'straw' | 'glasses' | 'flower' | 'scarf' | 'ninja' | 'wizard' | 'kitsune' | 'headphone' | 'leaf' | 'crown';
+export type OutfitId =
+  | 'ribbon' | 'santa' | 'straw' | 'glasses' | 'flower' | 'scarf' | 'ninja' | 'wizard' | 'kitsune' | 'headphone' | 'leaf' | 'crown'
+  | 'acorn' | 'ghost' | 'shell' | 'towel' | 'thunder' | 'space' | 'moon';
 
 /** これまでの成果。おめかしがもらえるかは、これだけで決まる。 */
 export interface Progress {
@@ -35,6 +37,13 @@ export const OUTFITS: readonly Outfit[] = [
   { id: 'wizard', name: 'まほうの ぼうし', need: { of: 'stars', goal: 36 } },
   { id: 'leaf', name: 'たぬきの はっぱ', need: { of: 'stars', goal: 46 } },
   { id: 'crown', name: 'きんの おうかん', need: { of: 'stars', goal: 60 } },
+  { id: 'acorn', name: 'どんぐりぼうし', need: { of: 'stars', goal: 72 } },
+  { id: 'ghost', name: 'おばけの ずきん', need: { of: 'chain', goal: 5 } },
+  { id: 'shell', name: 'しんじゅの かみかざり', need: { of: 'stars', goal: 85 } },
+  { id: 'towel', name: 'ゆあがり てぬぐい', need: { of: 'stamps', goal: 10 } },
+  { id: 'thunder', name: 'かみなり カツラ', need: { of: 'stars', goal: 100 } },
+  { id: 'space', name: 'うちゅう ヘルメット', need: { of: 'stars', goal: 122 } },
+  { id: 'moon', name: 'つきの かんむり', need: { of: 'stars', goal: 150 } },
 ];
 
 /** 名前からおめかしを探す。知らない名前なら undefined。 */

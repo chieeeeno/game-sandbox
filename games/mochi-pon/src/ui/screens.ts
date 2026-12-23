@@ -19,6 +19,8 @@ export interface ScreenActions {
   /** 題名の「あそぶ」。初めてなら、お話を見せてから最初のステージへ進む。 */
   readonly start: () => void;
   readonly openMap: (world?: WorldId) => void;
+  /** 世界の一覧。 */
+  readonly openWorlds: () => void;
   readonly openBook: () => void;
   /** もちうさを着せ替える画面。 */
   readonly openDress: () => void;
@@ -168,14 +170,13 @@ export function mapScreen(save: SaveStore, world: WorldId, actions: ScreenAction
     board,
     h('footer', { class: 'map-foot' },
       turn(world - 1, 'back', 'まえの せかい'),
-      h('div', { class: 'pager' }, ...WORLDS.map((w) => h('i', { class: w.id === world ? 'is-on' : '' }))),
+      textButton('list', 'せかいを えらぶ', 'green', () => { actions.click(); actions.openWorlds(); }),
       turn(world + 1, 'next', 'つぎの せかい')));
 }
 
 /** 図鑑。まだ会っていないキャラクターは影だけにする。 */
 export function bookScreen(save: SaveStore, actions: ScreenActions): HTMLElement {
   const visible = STAGES.filter((stage) => save.isReached(stage.id));
-  const metMochi = new Set(visible.flatMap((stage) => stage.mochi));
   const metTanuki = new Set(visible.flatMap((stage) => stage.layout.pieces.flatMap((p) => (p.type === 'tanuki' ? [p.kind] : []))));
   const card = (met: boolean, image: string, name: string, title: string, text: string): HTMLElement => {
     const picture = h('img', {});
@@ -191,12 +192,24 @@ export function bookScreen(save: SaveStore, actions: ScreenActions): HTMLElement
     oyabun: 'おだんごの かんむりを かぶった みんなの おやぶん',
     ukiwa: 'うきわで ぽよんと はずむ。じつは およげない',
     okami: 'おやぶんも あたまが あがらない はまの おかみさん',
+    mino: 'おちばの ふくろで ゆらゆら。じつは たかい ところが こわい',
+    kinoko: 'きのこの かさで ぽよんと はねかえす。あめのひが だいすき',
+    obake: 'ふわふわ ういて うらめしや〜。あしは ちゃんと あるよ',
+    karakasa: 'かさに ばけた たけやぶの ぬし。おどろかせるのが いきがい',
+    sakana: 'さかなの ふくが おきにいり。でも およぐと しずんじゃう',
+    otohime: 'うみの そこの おひめさま。たまてばこは あけちゃ だめ！',
+    oke: 'ゆおけに はいった がんじょうもの。いつも ほかほか',
+    oni: 'かざんで いちばんの ちからもち。まめまきだけは にがて',
+    raijin: 'ちいさな くもに のって たいこを どんどこ ならす',
+    tengu: 'うちわで おおきな かぜを おこす。はなは ちょっと じまん',
+    uchu: 'うちゅうふくで ふわふわ。ちきゅうの おだんごが こいしい',
+    daio: 'おつきさまを おおきな おだんごだと おもっている だいおう',
   };
   return h('section', { class: 'screen book-screen' },
     h('header', { class: 'map-head' }, iconButton('back', 'もどる', 'pink', () => { actions.click(); actions.openTitle(); }), h('h1', { class: 'sign' }, 'なかま ずかん'), h('span', { class: 'spacer' })),
     h('div', { class: 'book-pages' },
       h('h2', {}, 'もちうさ'),
-      h('div', { class: 'cards' }, ...(Object.keys(MOCHI) as MochiKind[]).map((kind) => card(metMochi.has(kind), lookOf(save)(kind), MOCHI[kind].name, MOCHI[kind].title, MOCHI[kind].description))),
+      h('div', { class: 'cards' }, ...(Object.keys(MOCHI) as MochiKind[]).map((kind) => card(save.metMochi.has(kind), lookOf(save)(kind), MOCHI[kind].name, MOCHI[kind].title, MOCHI[kind].description))),
       h('h2', {}, 'まめだぬき'),
       h('div', { class: 'cards' }, ...(Object.keys(TANUKI) as TanukiKind[]).map((kind) => card(metTanuki.has(kind), tanukiImage(kind), TANUKI[kind].name, `${TANUKI[kind].points.toLocaleString('en-US')} てん`, notes[kind])))));
 }
