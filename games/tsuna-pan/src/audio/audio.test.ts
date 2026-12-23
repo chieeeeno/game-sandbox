@@ -128,6 +128,40 @@ describe('GameAudio', () => {
     expect(context.started).toBe(silent);
   });
 
+  it('ラストスパートでは曲が速くなり、終わると元の速さに戻る。題名の曲は変わらない', () => {
+    // 10 秒の間に、楽譜の上で何秒ぶん進むか
+    const speed = (id: 'play' | 'title', rush: boolean): number => {
+      const at = (): number => (audio as unknown as { playing: { scheduled: number } }).playing.scheduled;
+      audio.playSong(id);
+      audio.setRush(rush);
+      pass(1);
+      const [before, start] = [at(), context.currentTime];
+      pass(10);
+      return (at() - before) / (context.currentTime - start);
+    };
+    audio.unlock();
+    expect([speed('play', false), speed('play', true), speed('play', false), speed('title', true)].map((v) => Number(v.toFixed(2)))).toEqual([1, 1.18, 1, 1]);
+  });
+
+  it('速さを変えても、音が抜けたり、同じ所をもう一度鳴らしたりしない', () => {
+    const count = (change: boolean): number => {
+      context.started = 0;
+      audio.stopSong();
+      audio.setRush(false);
+      audio.playSong('play');
+      // どちらも、曲のちょうど同じ所まで進める
+      const { origin } = (audio as unknown as { playing: { origin: number } }).playing;
+      pass(2);
+      if (change) audio.setRush(true);
+      const playing = (): { origin: number; rate: number; scheduled: number } => (audio as unknown as { playing: { origin: number; rate: number; scheduled: number } }).playing;
+      while (playing().scheduled < 12) pass(0.05);
+      expect(playing().origin).toBeGreaterThanOrEqual(origin);
+      return context.started / playing().scheduled;
+    };
+    audio.unlock();
+    expect(count(true)).toBeCloseTo(count(false), 0);
+  });
+
   it('音を出せない端末でも、ゲームは止まらない', () => {
     const broken = new GameAudio(settings, () => {
       throw new Error('音が出せない');
@@ -137,6 +171,7 @@ describe('GameAudio', () => {
       broken.unlock();
       broken.play(sounds.press);
       broken.setHidden(true);
+      broken.setRush(true);
       broken.stopSong();
     }).not.toThrow();
   });

@@ -3,7 +3,7 @@ import { distance } from '../core/math';
 import type { Vec } from '../core/math';
 import { createRandom, pick } from '../core/random';
 import type { Random } from '../core/random';
-import { BLAST_RADIUS, BOMB_CHAIN, COMBO_TIME, CUT_IN, FEVER, GUEST, HINT_AFTER, MIN_CHAIN, PIECES, PLAY_TIME, popDelay, READY_TIME, SHAKE, STEP } from './balance';
+import { BLAST_RADIUS, BOMB_CHAIN, COMBO_TIME, CUT_IN, FEVER, GUEST, HINT_AFTER, LAST_SPURT, MIN_CHAIN, PIECES, PLAY_TIME, popDelay, READY_TIME, SHAKE, STEP } from './balance';
 import { at, Board } from './board';
 import type { BombKind, Piece, ShapeId } from './board';
 import { BOOST_EFFECT } from './boosts';
@@ -290,7 +290,7 @@ export class Session {
     const before = Math.ceil(this.timeLeft);
     this.timeLeft -= STEP;
     const after = Math.ceil(this.timeLeft);
-    if (after < before && after <= 10 && after > 0) this.emit({ type: 'tick', left: after });
+    if (after < before && after <= LAST_SPURT && after > 0) this.emit({ type: 'tick', left: after });
     if (this.timeLeft <= 0) this.finishTime();
   }
 

@@ -8,6 +8,7 @@ import { browserStorage, SaveStore } from '../core/storage';
 import { BOOSTS } from '../game/boosts';
 import type { BoostId } from '../game/boosts';
 import type { BreadKind } from '../game/breads';
+import { VOICES } from '../game/voices';
 import { layoutOf } from '../gfx/layout';
 import { bakeBreads, bakePlay, bakeShop, isUnused } from '../gfx/library';
 import type { Renderer } from '../gfx/renderer';
@@ -17,6 +18,7 @@ import { helpDialog, ordersDialog, settingsDialog } from '../ui/dialogs';
 import { h } from '../ui/dom';
 import { homeScreenDialog } from '../ui/guide';
 import { readInsets } from '../ui/insets';
+import { speech } from '../ui/parts';
 import type { ScreenActions } from '../ui/parts';
 import { bookScreen, prepScreen, titleScreen } from '../ui/screens';
 import { canShare, share } from '../ui/share';
@@ -41,6 +43,8 @@ export class App {
   private lastFrame = 0;
   /** 絵を用意している間に別の画面へ移ったら、古い方を捨てるための番号。 */
   private ticket = 0;
+  /** 題名の画面で、それぞれのパンが何回つつかれたか。 */
+  private readonly pokes = new Map<BreadKind, number>();
 
   private readonly actions: ScreenActions = {
     openTitle: () => void this.openTitle(),
@@ -167,6 +171,26 @@ export class App {
     this.ui.append(guide);
   }
 
+  /** 題名の画面でパンをつつくと、はねて、ひとこと話す。 */
+  private poke(view: ShopView, x: number, y: number): void {
+    const hit = view.poke(x, y);
+    if (!hit) return;
+    this.audio.play(sounds.squish);
+    const count = this.pokes.get(hit.kind) ?? 0;
+    this.pokes.set(hit.kind, count + 1);
+    this.ui.querySelector('.title-screen > .speech')?.remove();
+    const bubble = speech(VOICES[hit.kind].poke[count % 2]!);
+    this.ui.querySelector('.title-screen')?.append(bubble);
+    // 端のパンでも、ふきだしが画面からはみ出さないようにする
+    const half = bubble.offsetWidth / 2 + 8;
+    const { width } = this.renderer.viewport;
+    const left = clamp(hit.x, half, Math.max(half, width - half));
+    bubble.style.left = `${left}px`;
+    bubble.style.top = `${hit.y}px`;
+    bubble.style.setProperty('--tail', `${hit.x - left}px`);
+    setTimeout(() => bubble.remove(), 2000);
+  }
+
   /** 結果を友だちに伝える。写し取っただけのときは、そのことを知らせる。 */
   private async share(text: string): Promise<void> {
     const outcome = await share(text, location.href.split(/[?#]/)[0]!);
@@ -245,7 +269,7 @@ export class App {
       if (this.scene?.kind === 'play' && (event.code === 'Escape' || event.code === 'KeyP')) this.scene.play.pause();
     });
     this.canvas.addEventListener('pointerdown', (event) => {
-      if (this.scene?.kind === 'shop' && this.scene.view.poke(event.clientX, event.clientY)) this.audio.play(sounds.squish);
+      if (this.scene?.kind === 'shop') this.poke(this.scene.view, event.clientX, event.clientY);
     });
     // 長押しのメニューや、2 本指の拡大で操作が乱れないようにする
     document.addEventListener('contextmenu', (event) => event.preventDefault());

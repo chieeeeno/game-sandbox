@@ -9,10 +9,11 @@ import type { BoostId } from '../game/boosts';
 import { BREAD_KINDS, BREADS } from '../game/breads';
 import type { BreadKind } from '../game/breads';
 import { describe, MAX_LEVEL } from '../game/skills';
+import { VOICES } from '../game/voices';
 import { growthOf } from '../meta/levels';
 import { formatScore, h } from './dom';
 import { logoSvg } from './logo';
-import { coinChip, dialog, iconButton, meter, picture, textButton, wideButton } from './parts';
+import { coinChip, dialog, iconButton, meter, picture, speech, textButton, wideButton } from './parts';
 import type { ScreenActions } from './parts';
 
 /** 絵と名前を縦に並べたボタン。badge があれば、右上に印をつける。 */
@@ -62,7 +63,7 @@ export function prepScreen(save: SaveStore, actions: ScreenActions): HTMLElement
   const show = (): void => {
     const { lead } = save.data;
     const { name, animal, bread } = BREADS[lead];
-    hero.replaceChildren(picture(breadImage(lead, 'happy'), 'hero-bread'));
+    hero.replaceChildren(picture(breadImage(lead, 'happy'), 'hero-bread'), speech(VOICES[lead].hello));
     info.replaceChildren(h('h2', {}, name, h('small', {}, `${bread}の ${animal}`)), levelRow(save.data.breads[lead] ?? 0), skillCard(lead, save.levelOf(lead)));
     tabs.forEach((tab, i) => tab.classList.toggle('is-on', save.owned[i] === lead));
     showCoins();

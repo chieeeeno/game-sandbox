@@ -3,11 +3,13 @@ import { Container } from 'pixi.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEY } from '../core/storage';
 import type { SaveData } from '../core/storage';
-import { GUEST, READY_TIME, STEP } from '../game/balance';
+import { GUEST, LAST_SPURT, READY_TIME, STEP } from '../game/balance';
 import { at } from '../game/board';
 import { BOOSTS } from '../game/boosts';
 import { clusters, longestPath } from '../game/links';
+import { VOICES } from '../game/voices';
 import type { Renderer } from '../gfx/renderer';
+import type { ShopView } from '../gfx/shopView';
 import { FakeStore, stubCanvas, stubFullscreen } from '../testing/fakes';
 import { App } from './app';
 import type { Play } from './play';
@@ -146,6 +148,44 @@ describe('App', () => {
     press('.result-panel .pill.pink');
     await vi.waitFor(() => expect(app.current).not.toBe(play));
     expect(app.current?.session.score).toBe(0);
+  });
+
+  it('残り 10 秒でラストスパートに入り、時間が増えて抜けると元に戻る', async () => {
+    seed();
+    boot();
+    const play = (await app.play([], 4))!;
+    run(play, READY_TIME + 0.2);
+    const rush = (): boolean => ui.querySelector('.hud')!.classList.contains('is-rush');
+    play.session.timeLeft = LAST_SPURT + 0.5;
+    run(play, 0.3);
+    expect(rush()).toBe(false);
+    run(play, 0.4);
+    expect(rush()).toBe(true);
+    expect(ui.querySelector('.shout')?.textContent).toContain('ラスト');
+    play.session.timeLeft += 3;
+    run(play, 0.1);
+    expect(rush()).toBe(false);
+  });
+
+  it('題名でパンをつつくと、ひとこと話す。もう一度つつくと、ちがうことを言う', async () => {
+    seed();
+    boot();
+    await app.openTitle();
+    const canvas = document.querySelector('canvas')!;
+    const { view } = (app as unknown as { scene: { view: ShopView } }).scene;
+    view.update({ width: 390, height: 664 }, 1 / 60);
+    const line = view.root.children[2] as Container;
+    const { x, y } = line.children[2]!.position;
+    const poke = (): string => {
+      canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y }));
+      expect(ui.querySelectorAll('.speech')).toHaveLength(1);
+      return ui.querySelector('.speech')!.textContent!;
+    };
+    const said = [poke(), poke(), poke()];
+    expect(said.slice(0, 2)).toEqual([...VOICES.tsuna.poke]);
+    expect(said[2]).toBe(said[0]);
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX: 5, clientY: -300 }));
+    expect(ui.querySelectorAll('.speech')).toHaveLength(1);
   });
 
   it('一時停止している間は、時計もパンも止まる', async () => {

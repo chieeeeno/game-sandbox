@@ -5,12 +5,12 @@
  * 小さく映しても見分けられるように、色・耳の形・頭に乗せた物を 1 種類ずつ変えている。
  */
 import type { BreadKind } from '../game/breads';
-import { cheeks, eyes, FACE_INK, lineEyes, mouth, nose } from './faceParts';
+import { brows, cheeks, eyes, FACE_INK, lineEyes, mouth, nose, starEyes, sweat } from './faceParts';
 import { linear, radial, round, uid } from './svg';
 import type { Art } from './svg';
 
-/** 表情。 */
-export type BreadFace =
+/** かごの中で見せる表情。 */
+export type BoardFace =
   /** ふだん。 */
   | 'idle'
   /** まばたき。 */
@@ -20,8 +20,23 @@ export type BreadFace =
   /** 落ちたり、ゆすられたりして、びっくり。 */
   | 'wow';
 
+/** 相棒になったときだけ見せる表情。 */
+export type PartnerFace =
+  /** きりっと、やる気まんまん。 */
+  | 'kiri'
+  /** 目をキラキラさせて、大よろこび。 */
+  | 'star'
+  /** しょんぼり。 */
+  | 'sad';
+
 /** すべての表情。 */
-export const BREAD_FACES: readonly BreadFace[] = ['idle', 'blink', 'happy', 'wow'];
+export type BreadFace = BoardFace | PartnerFace;
+
+/** かごの中の表情。どれもテクスチャにしておく。 */
+export const BOARD_FACES: readonly BoardFace[] = ['idle', 'blink', 'happy', 'wow'];
+
+/** すべての表情の一覧。 */
+export const BREAD_FACES: readonly BreadFace[] = [...BOARD_FACES, 'kiri', 'star', 'sad'];
 
 /** 生地の色。 */
 interface Crust {
@@ -75,7 +90,17 @@ function roundEar(x: number, y: number, r: number, fill: string, inner: string, 
   return `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${line}" stroke-width="${LINE}"/><circle cx="${x * 0.97}" cy="${y + r * 0.14}" r="${r * 0.54}" fill="${inner}"/>`;
 }
 
-/** 目と口だけを変えた、4 つの表情。 */
+/** 相棒の表情。目の位置と、口の描き方だけを受け取る。 */
+function feelings(base: string, { gap, y, iris, lash = false, size = 1, brow = FACE_INK }: { gap: number; y: number; iris?: string; lash?: boolean; size?: number; brow?: string }, mouths: Readonly<Record<PartnerFace, string>>): Pick<Design['faces'], PartnerFace> {
+  const look = { lash, rx: 13.5 * size, ...(iris ? { iris } : {}) };
+  return {
+    kiri: `${base}${eyes(gap, y + 2, { ...look, ry: 15 * size })}${brows(gap, y - 18 * size, 6, 7.5, brow)}${mouths.kiri}`,
+    star: `${base}${starEyes(gap, y, 17 * size)}${mouths.star}`,
+    sad: `${base}${eyes(gap, y + 3, { ...look, ry: 14 * size })}${brows(gap, y - 17 * size, -5, 6.500, brow)}${mouths.sad}${sweat(gap + 30, y - 24, 1.200)}`,
+  };
+}
+
+/** 目と口だけを変えた表情。 */
 function faces(base: string, { gap = 38, y = 6, mouthY = 27, iris = '#8d5b48', lash = false, idle, blink }: { gap?: number; y?: number; mouthY?: number; iris?: string; lash?: boolean; idle?: string; blink?: string } = {}): Design['faces'] {
   const look = { iris, lash, rx: 13.5, ry: 17 };
   return {
@@ -83,6 +108,7 @@ function faces(base: string, { gap = 38, y = 6, mouthY = 27, iris = '#8d5b48', l
     blink: `${base}${blink ?? `${lineEyes(gap, y + 4, 'closed', 8)}${mouth(mouthY, 'cat')}`}`,
     happy: `${base}${lineEyes(gap, y + 1, 'happy', 8.5)}${mouth(mouthY, 'cheer')}`,
     wow: `${base}${eyes(gap, y - 2, { ...look, rx: 15, ry: 19 })}${mouth(mouthY + 2, 'oh')}`,
+    ...feelings(base, { gap, y, iris, lash, size: gap < 30 ? 0.850 : 1 }, { kiri: mouth(mouthY, 'smile'), star: mouth(mouthY, 'cheer'), sad: mouth(mouthY + 4, 'wavy') }),
   };
 }
 
@@ -135,6 +161,7 @@ function piyo(): Design {
       blink: `${base}${lineEyes(40, 8, 'closed', 8)}${beak(0)}`,
       happy: `${base}${lineEyes(40, 5, 'happy', 8.5)}${beak(1)}`,
       wow: `${base}${eyes(40, 2, { rx: 15, ry: 19 })}${beak(0.7)}`,
+      ...feelings(base, { gap: 40, y: 4 }, { kiri: beak(0), star: beak(1), sad: beak(0) }),
     },
   };
 }
@@ -187,6 +214,7 @@ function berry(): Design {
       blink: `${base}${lineEyes(36, 8, 'closed', 8)}${beak(0)}`,
       happy: `${base}${lineEyes(36, 5, 'happy', 8.5)}${beak(1)}`,
       wow: `${base}${eyes(36, 2, { ...look, rx: 15, ry: 19 })}${beak(0.7)}`,
+      ...feelings(base, { gap: 36, y: 4, iris: '#5a67bf' }, { kiri: beak(0), star: beak(1), sad: beak(0) }),
     },
   };
 }
@@ -208,6 +236,10 @@ function panta(): Design {
       blink: `${base}${arc('M-12 0Q0 9 12 0')}${mouth(38, 'cat')}`,
       happy: `${base}${arc('M-13 6Q0 -12 13 6')}${mouth(38, 'cheer')}`,
       wow: `${base}${white(15, 18, 3)}${mouth(40, 'oh')}`,
+      // 目のまわりが黒いので、まゆげはその上に描き、星は目の黒い所に浮かべる
+      kiri: `${base}${white(13, 13, 7)}${brows(39, -36, 7, 8, dark)}${mouth(38, 'smile')}`,
+      star: `${base}${starEyes(37, 5, 16)}${mouth(38, 'cheer')}`,
+      sad: `${base}${white(13, 12, 9)}${brows(39, -36, -6, 7, dark)}${mouth(43, 'wavy')}${sweat(72, -14, 1.200)}`,
     },
   };
 }
@@ -306,6 +338,7 @@ function wani(): Design {
       blink: `${base}${lineEyes(38, -10, 'closed', 8)}${grin}`,
       happy: `${base}${lineEyes(38, -12, 'happy', 8.5)}${jaw}`,
       wow: `${base}${eyes(38, -16, { ...look, rx: 15, ry: 19 })}${jaw}`,
+      ...feelings(base, { gap: 38, y: -13, iris: '#3f8f84' }, { kiri: grin, star: jaw, sad: `<path d="M-40 48Q0 32 40 48" fill="none" stroke="${FACE_INK}" stroke-width="6" stroke-linecap="round"/>` }),
     },
   };
 }

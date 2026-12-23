@@ -1,7 +1,7 @@
 /** 絵に名前をつけ、必要なぶんだけテクスチャにする。 */
 import { bombArt } from '../art/bombs';
-import { BREAD_FACES, breadArt } from '../art/breads';
-import type { BreadFace } from '../art/breads';
+import { BOARD_FACES, breadArt } from '../art/breads';
+import type { BoardFace } from '../art/breads';
 import { PARTICLE_KINDS, particleArt } from '../art/effects';
 import { awningArt, clothArt, lampArt, raysArt, rimArt, shelfArt, windowArt } from '../art/scene';
 import { SHAPES } from '../game/board';
@@ -15,15 +15,15 @@ export const BASKET_TOP = 1.6;
 const BOMBS: readonly BombKind[] = ['corn', 'clock', 'coin', 'star'];
 
 /** パンの絵の名前。big は、大きく映すための細かい絵。 */
-export function breadKey(kind: BreadKind, face: BreadFace, big = false): string {
+export function breadKey(kind: BreadKind, face: BoardFace, big = false): string {
   return `${big ? 'hero' : 'bread'}/${kind}/${face}`;
 }
 
 /** パンの絵を用意する。 */
 export function bakeBreads(store: TextureStore, kinds: readonly BreadKind[], heroes: readonly BreadKind[] = []): Promise<unknown> {
   return Promise.all([
-    ...kinds.flatMap((kind) => BREAD_FACES.map((face) => store.bake(breadKey(kind, face), () => breadArt(kind, face)))),
-    ...heroes.flatMap((kind) => BREAD_FACES.map((face) => store.bake(breadKey(kind, face, true), () => breadArt(kind, face), 2.6))),
+    ...kinds.flatMap((kind) => BOARD_FACES.map((face) => store.bake(breadKey(kind, face), () => breadArt(kind, face)))),
+    ...heroes.flatMap((kind) => BOARD_FACES.map((face) => store.bake(breadKey(kind, face, true), () => breadArt(kind, face), 2.6))),
   ]);
 }
 

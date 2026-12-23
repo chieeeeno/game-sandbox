@@ -3,7 +3,7 @@ import type { GameAudio } from '../audio/audio';
 import * as sounds from '../audio/sounds';
 import type { DateKey } from '../core/calendar';
 import type { SaveStore } from '../core/storage';
-import { CUT_IN, STEP } from '../game/balance';
+import { CUT_IN, LAST_SPURT, STEP } from '../game/balance';
 import { at } from '../game/board';
 import type { Piece } from '../game/board';
 import type { BoostId } from '../game/boosts';
@@ -64,6 +64,7 @@ export class Play {
   private lessonPath: readonly Piece[] = [];
   private lessonTime = 0;
   private readonly told = new Set<string>();
+  private rush = false;
 
   constructor(options: Pick<SessionOptions, 'lead' | 'others' | 'seed'>, private readonly context: PlayContext) {
     const { renderer, store, audio, ui, surface, save, actions, insets, boosts } = context;
@@ -98,6 +99,7 @@ export class Play {
     }
     // 指の操作で起きたことは、次の計算を待たずに伝える
     for (const event of this.session.drain()) this.handle(event);
+    this.watchRush();
     this.view.update(paused ? 0 : dt, this.accumulator / STEP);
     if (!paused) this.hud.update(dt);
     this.teach(paused ? 0 : dt);
@@ -142,9 +144,21 @@ export class Play {
 
   /** 片づける。 */
   dispose(): void {
+    this.context.audio.setRush(false);
     for (const timer of this.timers) clearTimeout(timer);
     this.controls.dispose();
     this.view.destroy();
+  }
+
+  /** ラストスパートに入ったら、曲と画面で盛り上げる。時間が増えて抜けたら、元に戻す。 */
+  private watchRush(): void {
+    const { phase, timeLeft } = this.session;
+    const rush = phase === 'playing' && timeLeft <= LAST_SPURT;
+    if (rush === this.rush) return;
+    this.rush = rush;
+    this.hud.setRush(rush);
+    this.context.audio.setRush(rush);
+    if (rush && this.once('rush')) this.hud.shout('rush', 'ラスト 10びょう！', 1);
   }
 
   private useSkill(): void {

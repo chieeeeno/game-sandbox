@@ -5,13 +5,16 @@ import type { Summary } from '../core/storage';
 import { GUEST } from '../game/balance';
 import { BOOSTS } from '../game/boosts';
 import { BREAD_KINDS, BREADS } from '../game/breads';
+import type { GameEvent } from '../game/events';
 import type { Visit } from '../game/guests';
 import { Session } from '../game/session';
 import type { Stats } from '../game/session';
+import { VOICES } from '../game/voices';
 import { layoutOf } from '../gfx/layout';
 import { helpDialog, ordersDialog, pauseDialog, resultDialog, settingsDialog } from './dialogs';
 import { homeScreenDialog } from './guide';
 import { Hud } from './hud';
+import { Partner } from './partner';
 import { quickButtons } from './parts';
 import type { ScreenActions } from './parts';
 import { bookScreen, prepScreen, titleScreen } from './screens';
@@ -71,6 +74,7 @@ describe('遊ぶ準備', () => {
     expect(save.data.lead).toBe('moka');
     expect(screen.querySelector('.prep-info')?.textContent).toContain(BREADS.moka.skill.name);
     expect(screen.querySelectorAll('.bread-tab.is-on')).toHaveLength(1);
+    expect(screen.querySelector('.speech')?.textContent).toBe(VOICES.moka.hello);
   });
 
   it('おたすけは、持っているコインの分だけ選べて、選んだものを持って始める', () => {
@@ -177,6 +181,60 @@ describe('遊んでいる間の表示', () => {
     expect(hud.root.querySelector('.cutin')?.textContent).toContain('ねこパンチ');
     run(hud, 1.2);
     expect(hud.root.querySelectorAll('.shout, .countdown, .cutin')).toHaveLength(0);
+  });
+
+  describe('相棒', () => {
+    const CALM = { rush: false, fever: false, ready: false };
+    const pop = (kind: 'tsuna' | 'moka'): GameEvent => ({ type: 'pop', piece: { id: 1, kind, r: 0.6, big: false, x: 0, y: 0 }, index: 0, source: 'chain' });
+    const cleared = (count: number): GameEvent => ({ type: 'cleared', count, points: 100, coins: 0, combo: 1, x: 0, y: 0, source: 'chain', fever: false });
+    const wait = (partner: Partner, seconds: number, situation = CALM): void => { for (let t = 0; t < seconds; t += 1 / 60) partner.update(1 / 60, situation); };
+
+    it('自分のパンが消えると喜び、ほかのパンでは変わらない。しばらくすると元に戻る', () => {
+      const partner = new Partner('tsuna');
+      wait(partner, 0.1);
+      expect(partner.face).toBe('idle');
+      partner.handle(pop('moka'));
+      wait(partner, 0.1);
+      expect(partner.face).toBe('idle');
+      partner.handle(pop('tsuna'));
+      wait(partner, 0.1);
+      expect(partner.face).toBe('happy');
+      expect(partner.root.querySelectorAll('img.is-on')).toHaveLength(1);
+      wait(partner, 1);
+      expect(['idle', 'blink']).toContain(partner.face);
+    });
+
+    it('長くつなぐと目を輝かせ、小さなできごとではその顔をくずさない', () => {
+      const partner = new Partner('moka');
+      partner.handle(cleared(5));
+      wait(partner, 0.1);
+      expect(partner.face).not.toBe('star');
+      partner.handle(cleared(8));
+      partner.handle(pop('moka'));
+      wait(partner, 0.1);
+      expect(partner.face).toBe('star');
+      expect(partner.root.querySelectorAll('.emote')).toHaveLength(1);
+    });
+
+    it('つなぎ損ねるとしょんぼりし、ラストスパートではきりっとする', () => {
+      const partner = new Partner('leo');
+      partner.handle({ type: 'refuse' });
+      wait(partner, 0.1);
+      expect(partner.face).toBe('sad');
+      wait(partner, 1, { ...CALM, rush: true });
+      expect(partner.face).toBe('kiri');
+      wait(partner, 0.1, { ...CALM, rush: true, fever: true });
+      expect(partner.face).toBe('happy');
+    });
+  });
+
+  it('スキルの絵では、相棒が決めぜりふを言う', () => {
+    const { hud } = create();
+    hud.cutIn(1);
+    const cutIn = hud.root.querySelector<HTMLElement>('.cutin')!;
+    expect(cutIn.textContent).toContain(VOICES.tsuna.skill);
+    // 字の大きさを決めるために、いちばん長いことばの文字数を渡す
+    expect(cutIn.style.getPropertyValue('--word')).toBe('5');
   });
 
   describe('お客さん', () => {
@@ -338,6 +396,15 @@ describe('そのほかの小窓', () => {
     expect(steps[0]).toContain('「共有」');
     expect(steps[1]).toContain('「ホーム画面に追加」');
     expect(homeScreenDialog(true, vi.fn()).textContent).toContain('Safari');
+  });
+});
+
+describe('せりふ', () => {
+  it.each(BREAD_KINDS)('%s のせりふは、場所に収まる長さで、ほかと重ならない', (kind) => {
+    const { skill, hello, poke, best, done } = VOICES[kind];
+    for (const title of [best, done, hello]) expect([...title].length).toBeLessThanOrEqual(10);
+    for (const line of [skill, ...poke]) expect([...line].length).toBeLessThanOrEqual(14);
+    expect(BREAD_KINDS.filter((other) => VOICES[other].skill === skill || VOICES[other].hello === hello)).toEqual([kind]);
   });
 });
 

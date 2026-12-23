@@ -65,7 +65,7 @@ export type GameEvent =
   | { readonly type: 'thanks'; readonly guest: GuestId; readonly coins: number; readonly points: number; readonly gift: BombKind }
   /** 待ちきれずに帰った。 */
   | { readonly type: 'goodbye'; readonly guest: GuestId }
-  /** 残り 10 秒からの、1 秒ごとの合図。 */
+  /** ラストスパートの、1 秒ごとの合図。 */
   | { readonly type: 'tick'; readonly left: number }
   | { readonly type: 'timeUp' }
   | { readonly type: 'over' };

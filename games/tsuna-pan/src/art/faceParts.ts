@@ -17,6 +17,13 @@ export function eyes(gap: number, y: number, options: { rx?: number; ry?: number
   return eye(-gap, y, { ...rest, lash: lash ? -1 : 0 }) + eye(gap, y, { ...rest, lash: lash ? 1 : 0 });
 }
 
+/** あこがれの、キラキラした目。中に星がまたたく。 */
+export function starEyes(gap: number, y: number, r = 17): string {
+  const star = 'M0 -10L3 -3.500L10 -3L4.800 1.800L6.400 9L0 5.200L-6.400 9L-4.800 1.800L-10 -3L-3 -3.500Z';
+  const one = (x: number): string => `<g transform="translate(${x} ${y}) scale(${r / 17})"><ellipse rx="17" ry="20" fill="${FACE_INK}"/><path d="${star}" transform="translate(0 -2) scale(1.150)" fill="#ffe25c"/><circle cx="-8" cy="11" r="3" fill="#fff"/><circle cx="9" cy="-12" r="2.400" fill="#fff"/></g>`;
+  return one(-gap) + one(gap);
+}
+
 /** 線だけの目。kind で形を選ぶ。 */
 export function lineEyes(gap: number, y: number, kind: 'closed' | 'happy' | 'tight' | 'strain', width = 7.5): string {
   const left = {

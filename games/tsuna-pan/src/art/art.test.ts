@@ -5,7 +5,7 @@ import { BREAD_KINDS } from '../game/breads';
 import { GUEST_IDS } from '../game/guests';
 import { logoSvg } from '../ui/logo';
 import { bombArt } from './bombs';
-import { BREAD_FACES, breadArt } from './breads';
+import { BOARD_FACES, BREAD_FACES, breadArt } from './breads';
 import { PARTICLE_KINDS, particleArt } from './effects';
 import { GUEST_MOODS, guestArt, guestImage } from './guests';
 import { icon } from './icons';
@@ -34,6 +34,11 @@ describe('どうぶつパン', () => {
     for (const face of BREAD_FACES) expectDrawable(breadArt(kind, face), face);
     // 表情を変えたら、絵も変わる
     expect(new Set(BREAD_FACES.map((face) => breadArt(kind, face).body)).size).toBe(BREAD_FACES.length);
+  });
+
+  it('かごの中で使う表情は、すべての表情にふくまれる', () => {
+    expect(BREAD_FACES).toEqual(expect.arrayContaining([...BOARD_FACES]));
+    expect(BREAD_FACES.length).toBeGreaterThan(BOARD_FACES.length);
   });
 
   it('当たり判定と同じ大きさで描かれる', () => {

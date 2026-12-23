@@ -7,14 +7,16 @@ import { COMBO_TIME, PLAY_TIME } from '../game/balance';
 import { BREADS } from '../game/breads';
 import type { GameEvent } from '../game/events';
 import type { Session } from '../game/session';
+import { VOICES } from '../game/voices';
 import type { Layout } from '../gfx/layout';
 import { formatScore, h } from './dom';
 import { GuestStand } from './guestStand';
+import { Partner } from './partner';
 import { iconButton, picture, wideButton } from './parts';
 import type { ScreenActions } from './parts';
 
 /** 画面のまんなかに出す合図の種類。 */
-export type ShoutKind = 'ready' | 'start' | 'fever' | 'timeUp' | 'bonus' | 'shake';
+export type ShoutKind = 'ready' | 'start' | 'fever' | 'timeUp' | 'bonus' | 'shake' | 'rush';
 
 /** しばらくすると消える部品。 */
 interface Cue {
@@ -28,6 +30,8 @@ export class Hud {
   readonly root: HTMLElement;
   /** お客さんの立つ場所。 */
   readonly guest = new GuestStand();
+  /** スキルのボタンの中の、相棒。 */
+  readonly partner: Partner;
   private readonly score = h('b', { class: 'score-value' }, '0');
   private readonly coins = h('b', {}, '0');
   private readonly seconds = h('b', {}, String(PLAY_TIME));
@@ -42,12 +46,14 @@ export class Hud {
   private shownScore = 0;
   private lastCombo = 0;
   private wasReady = false;
+  private rush = false;
 
   constructor(private readonly session: Session, actions: Pick<ScreenActions, 'widen' | 'click'> & { readonly pause: () => void; readonly useSkill: () => void; readonly shake: () => void }) {
     const { lead } = session;
     const face = picture(breadImage(lead), 'loaf-eater');
+    this.partner = new Partner(lead);
     this.clock = h('div', { class: 'clock' }, h('div', { class: 'clock-face' }, this.seconds), h('div', { class: 'loaf' }, h('i', { class: 'loaf-bread' }), face));
-    this.skill = h('button', { class: 'skill', label: `スキル ${BREADS[lead].skill.name}`, onClick: actions.useSkill }, h('i', { class: 'skill-ring' }), picture(breadImage(lead), 'skill-face'), this.skillNote);
+    this.skill = h('button', { class: 'skill', label: `スキル ${BREADS[lead].skill.name}`, onClick: actions.useSkill }, h('i', { class: 'skill-ring' }), this.partner.root, this.skillNote);
     this.combo.append(this.comboCount, h('span', {}, 'コンボ'), h('div', { class: 'combo-bar' }, this.comboBar));
     const chip = h('div', { class: 'chip', html: icon('coin') });
     chip.append(this.coins);
@@ -70,6 +76,13 @@ export class Hud {
   /** 起きたことを、表示に映す。 */
   handle(event: GameEvent): void {
     this.guest.handle(event);
+    this.partner.handle(event);
+  }
+
+  /** ラストスパートの間、画面のふちを赤く光らせる。 */
+  setRush(on: boolean): void {
+    this.rush = on;
+    this.root.classList.toggle('is-rush', on);
   }
 
   /** まんなかに、大きな合図を出す。 */
@@ -85,8 +98,10 @@ export class Hud {
   /** スキルの絵を、画面いっぱいに出す。 */
   cutIn(seconds: number): void {
     const { lead } = this.session;
-    const { name, skill } = BREADS[lead];
-    this.addCue('cutIn', seconds, h('div', { class: 'cutin', style: `--time:${seconds}s` }, h('div', { class: 'cutin-band' }, picture(breadImage(lead, 'happy')), h('p', {}, h('small', {}, `${name}の スキル`), h('b', {}, skill.name)))));
+    const { skill } = BREADS[lead];
+    // 縦長の画面では、ことばの切れ目で折り返す。いちばん長いことばが収まる大きさにする
+    const word = Math.max(...skill.name.split(' ').map((part) => [...part].length));
+    this.addCue('cutIn', seconds, h('div', { class: 'cutin', style: `--time:${seconds}s;--word:${word}` }, h('div', { class: 'cutin-band' }, picture(breadImage(lead, 'kiri')), h('p', {}, h('small', {}, `「${VOICES[lead].skill}」`), h('b', {}, skill.name)))));
   }
 
   /** パンが話しかけてくる、手引き。 */
@@ -124,6 +139,7 @@ export class Hud {
     this.updateSkill();
     this.updateCombo();
     this.guest.update(dt);
+    this.partner.update(dt, { rush: this.rush, fever: session.isFever, ready: session.isSkillReady });
   }
 
   private updateClock(): void {

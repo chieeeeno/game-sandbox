@@ -1,7 +1,7 @@
 /** 題名や準備の画面の背景。パン屋さんの中に、どうぶつパンが並んで跳ねる。 */
 import { Container } from 'pixi.js';
 import type { Sprite } from 'pixi.js';
-import type { BreadFace } from '../art/breads';
+import type { BoardFace } from '../art/breads';
 import { clamp, Spring } from '../core/math';
 import type { BreadKind } from '../game/breads';
 import type { Viewport } from './layout';
@@ -24,7 +24,7 @@ interface Dancer {
   /** 跳ねる調子。 */
   time: number;
   hop: number;
-  face: BreadFace;
+  face: BoardFace;
   faceLeft: number;
 }
 
@@ -66,14 +66,14 @@ export class ShopView {
     this.particles.update(dt);
   }
 
-  /** 押した所にパンがいれば、びっくりさせる。 */
-  poke(x: number, y: number): boolean {
+  /** 押した所にパンがいれば、はねさせる。だれの、どこを押したかを返す。y は頭の上の高さ。 */
+  poke(x: number, y: number): { readonly kind: BreadKind; readonly x: number; readonly y: number } | null {
     const hit = this.dancers.find((d) => Math.hypot(d.x - x, d.y - d.size - y) < d.size * 1.1);
-    if (!hit) return false;
+    if (!hit) return null;
     hit.squash.kick(9);
     hit.hop = 1;
-    this.wear(hit, 'happy', 1.4);
-    return true;
+    this.wear(hit, 'happy', 1.8);
+    return { kind: hit.kind, x: hit.x, y: hit.y - hit.size * 2.3 };
   }
 
   destroy(): void {
@@ -140,7 +140,7 @@ export class ShopView {
     d.sprite.rotation = Math.sin(d.time * 2.1 + d.x) * 0.035;
   }
 
-  private wear(d: Dancer, face: BreadFace, seconds: number): void {
+  private wear(d: Dancer, face: BoardFace, seconds: number): void {
     d.face = face;
     d.faceLeft = seconds;
     this.store.swap(d.sprite, breadKey(d.kind, face, true));

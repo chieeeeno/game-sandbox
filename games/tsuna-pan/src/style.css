@@ -182,6 +182,11 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 
 .chip .icon { width: 28px; height: 28px; }
 
+/* パンのせりふ。しっぽは --tail だけ、まんなかからずらせる */
+.speech { position: absolute; z-index: 3; width: max-content; padding: 4px 14px 6px; border: 3px solid var(--ink); border-radius: 17px; background: #fff; box-shadow: 0 3px 0 rgb(91 58 46 / 35%); font-size: 14px; white-space: nowrap; pointer-events: none; animation: pop-in 0.25s cubic-bezier(0.3, 1.6, 0.6, 1); }
+.speech::before { position: absolute; bottom: -8px; left: calc(50% - 6px + var(--tail, 0px)); width: 11px; height: 11px; border: solid var(--ink); border-width: 0 0 3px 3px; background: #fff; rotate: -45deg; content: ''; }
+.title-screen > .speech { translate: -50% -100%; }
+
 /* 木の看板 */
 .sign {
   margin: 0;
@@ -340,6 +345,9 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
     radial-gradient(50% 13px at 50% calc(100% - 9px), var(--ink) 0 100%, transparent);
 }
 
+.prep-hero { position: relative; }
+.prep-hero .speech { top: 0; left: 62%; font-size: 13px; }
+.prep-hero .speech::before { left: 14px; }
 .hero-bread { height: clamp(94px, 24vh - 50px, 178px); transform-origin: 50% 100%; animation: hop 1.5s ease-in-out infinite; }
 
 .prep-info { width: 100%; }
@@ -406,7 +414,8 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 .boost-price .icon { width: 19px; height: 19px; }
 .boost.is-on { background: #ffe07a; box-shadow: inset 0 0 0 3px #fff, 0 0 0 3px #ff8493, 0 5px 0 3px var(--ink); }
 .boost.is-poor { filter: grayscale(0.6); opacity: 0.6; }
-.prep-right .pill.big { margin: 6px 0 4px; }
+/* 「スタート！」は、パンやおたすけが多くて下にはみ出すときも、いつも見える所に置く */
+.prep-right .pill.big { position: sticky; bottom: 6px; z-index: 2; margin: 6px 0 4px; }
 
 /* ---- パンずかん ---- */
 .book-pages { flex: 1; overflow-y: auto; padding: 6px 4px 20px; touch-action: pan-y; }
@@ -509,6 +518,7 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 
 /* 結果 */
 .result-panel .panel-buttons .round { align-self: center; --round-size: 50px; }
+.result-panel .ribbon { font-size: min(27px, calc((min(100vw, 430px) - 132px) / var(--chars))); }
 .result-top { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .result-face { width: 104px; height: 104px; object-fit: contain; animation: hop 0.9s ease-in-out infinite; }
 .result-lines { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 170px; }
@@ -634,7 +644,11 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 }
 
 .skill-ring { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, #fff3d6 0 57%, transparent 58%), conic-gradient(#ffb02e, #ff7a45 var(--charge, 0deg), #d8c8b0 0); }
-.skill-face { z-index: 1; width: 66%; height: 66%; object-fit: contain; filter: saturate(0.55); transition: filter 0.2s; }
+.skill-face { position: relative; z-index: 1; display: block; width: 72%; height: 72%; filter: saturate(0.8); transition: filter 0.2s; }
+.skill-face > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; }
+.skill-face > img.is-on { opacity: 1; }
+.emote { position: absolute; top: -34%; right: -26%; width: 44%; height: 44%; animation: emote 1s ease-out both; }
+.emote .icon { width: 100%; height: 100%; }
 .skill-note { position: absolute; bottom: -11px; z-index: 1; left: 50%; font-size: 14px; white-space: nowrap; translate: -50% 0; }
 .skill.is-ready { animation: ready 0.7s ease-in-out infinite; }
 .skill.is-ready .skill-face { filter: none; }
@@ -649,6 +663,10 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 .combo span { font-size: 15px; }
 .combo-bar { position: absolute; bottom: -10px; left: 0; width: 100%; height: 8px; overflow: hidden; border: 2px solid var(--ink); border-radius: 5px; background: rgb(255 255 255 / 45%); }
 .combo-bar i { display: block; height: 100%; background: #ffb52e; }
+
+/* ラストスパート。画面のふちが、どきどきと赤く光る */
+.hud::after { position: absolute; inset: 0; box-shadow: inset 0 0 70px 12px rgb(255 72 84 / 75%); opacity: 0; pointer-events: none; content: ''; }
+.hud.is-rush::after { animation: rush 0.62s ease-in-out infinite; }
 
 /* お客さん。カウンターの上に立ち、ふきだしで注文する */
 .guest { --guest-size: 84px; display: flex; opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(34px); transition: opacity 0.2s, transform 0.25s ease-in, visibility 0s 0.25s; }
@@ -718,6 +736,7 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 .shout.is-fever { color: #ffe45c; rotate: -5deg; }
 .shout.is-start, .shout.is-bonus { color: #ffe45c; }
 .shout.is-shake { font-size: clamp(20px, 6vmin, 40px); }
+.shout.is-rush { color: #ff8a94; font-size: clamp(28px, 9vmin, 64px); }
 .countdown { --o: 4px; top: calc(var(--frame-top) + var(--frame-height) * 0.4); left: 50%; color: #ff7484; font-size: clamp(90px, 30vmin, 200px); line-height: 1; opacity: 0.5; pointer-events: none; translate: -50% -50%; animation: star-in 0.3s ease-out; }
 .countdown.is-leaving { opacity: 0; transition: opacity 0.2s; }
 
@@ -733,7 +752,8 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 /* スキルの絵。ななめの帯が、横から飛び込んでくる */
 .cutin { inset: 0; z-index: 3; display: grid; place-items: center; background: rgb(60 30 20 / 50%); pointer-events: none; animation: cutin-back var(--time) linear both; }
 .cutin-band { display: flex; align-items: center; justify-content: center; gap: 2vmin; width: 130%; height: clamp(120px, 40vmin, 300px); border-block: 7px solid var(--ink); background: repeating-linear-gradient(115deg, rgb(255 255 255 / 28%) 0 26px, transparent 26px 60px), linear-gradient(#ffc36b, #ff8a5c); rotate: -7deg; animation: cutin-band var(--time) cubic-bezier(0.2, 0.9, 0.3, 1) both; }
-.cutin img { width: clamp(130px, 46vmin, 340px); margin-block: -30px; animation: cutin-face var(--time) cubic-bezier(0.2, 1.2, 0.4, 1) both; }
+.cutin img { flex: none; width: var(--face); margin-block: -30px; animation: cutin-face var(--time) cubic-bezier(0.2, 1.2, 0.4, 1) both; }
+.cutin { --face: clamp(130px, 46vmin, 340px); }
 .cutin p { margin: 0; color: #fff; font-size: clamp(24px, 8vmin, 64px); line-height: 1.15; white-space: nowrap; }
 .cutin small { display: block; font-size: 0.5em; }
 
@@ -749,6 +769,8 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 @keyframes breathe { 50% { transform: scale(1.045); } }
 @keyframes float { 50% { transform: translateY(-8px); } }
 @keyframes hop { 0%, 100% { transform: translateY(0) scale(1.05, 0.95); } 50% { transform: translateY(-11px) scale(0.97, 1.03); } }
+@keyframes emote { 0% { opacity: 0; transform: translateY(12px) scale(0.3); } 25% { opacity: 1; transform: translateY(0) scale(1.2); } 45% { transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px); } }
+@keyframes rush { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 @keyframes sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg) scaleY(0.98); } }
 @keyframes munch { 50% { transform: translateX(-3px) scale(1.08, 0.94); } }
 @keyframes ready { 50% { transform: scale(1.09); box-shadow: 0 5px 0 var(--ink), 0 0 0 6px rgb(255 228 92 / 75%), 0 0 26px 8px #ffd13d; } }
@@ -772,6 +794,10 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 }
 
 @media (orientation: portrait) {
+  .cutin { --face: 38vmin; }
+  .cutin p { width: calc(100vw - var(--face) - 58px); font-size: min(8vmin, calc((100vw - var(--face) - 60px) / var(--word))); word-break: keep-all; white-space: normal; }
+  .cutin small { margin-bottom: 3px; font-size: 3.700vmin; }
+  .prep-hero .speech { right: calc((230px - min(100vw, 520px)) / 2 + 14px); left: auto; font-size: 12px; }
   .title-logo { margin-top: clamp(92px, 15vh, 200px); }
   .title-tiles { position: static; flex-direction: row; gap: 8px; margin-top: clamp(14px, 3.400vh, 34px); }
   .sign { padding: 7px 20px 10px; font-size: clamp(15px, 4.700vw, 26px); }
@@ -888,6 +914,7 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
   .prep-left { flex-direction: row; gap: 10px; padding: 4px 12px 8px 6px; }
   .prep-hero { width: 112px; height: 104px; }
   .prep-hero .hero-bread { height: 90px; }
+  .prep-hero .speech { display: none; }
   .prep-info { flex: 1; width: auto; }
   .prep-info h2 { margin: 0; font-size: 18px; text-align: left; }
   .level { margin: 0 0 9px; font-size: 12px; }
@@ -911,7 +938,7 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
   .card img { width: 58px; height: 58px; }
   .card b { font-size: 13px; }
   .panel { width: min(100%, 600px); margin-top: 20px; padding: 32px 18px 13px; }
-  .ribbon { top: -28px; padding: 3px 22px 8px; font-size: 21px; }
+  .ribbon, .result-panel .ribbon { top: -28px; padding: 3px 22px 8px; font-size: 21px; }
   .panel-buttons { margin-top: 9px; }
   .panel-buttons .pill { min-height: 46px; }
   .pause-panel .panel-buttons { flex-direction: row; }

@@ -9,6 +9,7 @@ import { BOMB_CHAIN, FEVER, MIN_CHAIN } from '../game/balance';
 import { BREADS } from '../game/breads';
 import type { BreadKind } from '../game/breads';
 import type { Stats } from '../game/session';
+import { VOICES } from '../game/voices';
 import { formatScore, h } from './dom';
 import { dialog, iconButton, meter, picture, textButton } from './parts';
 import type { ScreenActions } from './parts';
@@ -56,9 +57,9 @@ export function resultDialog({ lead, score, best, coins, stats, summary }: Resul
     levelUps.length > 0 && h('li', { class: 'level-ups' }, h('span', {}, 'レベルアップ！'), ...levelUps.map(({ kind, level }) => h('span', { class: 'level-up', label: `${BREADS[kind].name} レベル ${level}` }, picture(breadImage(kind, 'happy')), h('b', {}, String(level))))),
     ...orders.map((order) => h('li', {}, h('i', { html: icon('order') }), h('span', {}, `${order.text} できた！`), h('b', {}, `+${order.reward}`))),
   ].filter((item) => item !== false);
-  const root = dialog('result-panel', summary.isBest ? 'すごい！' : 'おしまい！',
+  const root = dialog('result-panel', VOICES[lead][summary.isBest ? 'best' : 'done'],
     h('div', { class: 'result-top' },
-      picture(breadImage(lead, 'happy'), 'result-face'),
+      picture(breadImage(lead, summary.isBest ? 'star' : 'happy'), 'result-face'),
       h('div', { class: 'result-lines' }, h('small', {}, 'スコア'), number, summary.isBest ? badge : h('small', { class: 'result-best' }, `ベスト ${formatScore(best)}`))),
     h('div', { class: 'result-stats' },
       h('span', {}, 'さいちょう', h('b', {}, `${stats.chain}`)),

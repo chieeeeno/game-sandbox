@@ -1,7 +1,7 @@
 /** 必殺スキルの、盤面での演出。 */
 import { Container, Graphics } from 'pixi.js';
 import type { Sprite } from 'pixi.js';
-import type { BreadFace } from '../art/breads';
+import type { BoardFace } from '../art/breads';
 import { clamp, distance, easeOutBack, easeOutCubic, lerp, smoothstep } from '../core/math';
 import type { Vec } from '../core/math';
 import type { BoardShape } from '../game/board';
@@ -97,7 +97,7 @@ export class SkillFx {
     return node;
   }
 
-  private hero(kind: BreadKind, face: BreadFace, size: number): { readonly sprite: Sprite; readonly wear: (next: BreadFace) => void } {
+  private hero(kind: BreadKind, face: BoardFace, size: number): { readonly sprite: Sprite; readonly wear: (next: BoardFace) => void } {
     const sprite = this.store.sprite(breadKey(kind, face, true));
     let now = face;
     sprite.scale.set(sprite.scale.x * size);

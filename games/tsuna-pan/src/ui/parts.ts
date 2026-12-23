@@ -87,9 +87,15 @@ export function quickButtons(save: SaveStore, actions: Pick<ScreenActions, 'togg
   return h('div', { class: 'quick-buttons' }, make('music', 'music', 'musicOff', 'おんがく'), make('sound', 'sound', 'soundOff', 'こうかおん'), actions.canVibrate && make('vibration', 'vibration', 'vibrationOff', 'しんどう'), wideButton(actions));
 }
 
+/** パンのせりふの、ふきだし。 */
+export function speech(text: string): HTMLElement {
+  return h('div', { class: 'speech' }, h('span', {}, text));
+}
+
 /** 小窓の枠。上にリボンの見出しがつく。 */
 export function dialog(kind: string, title: string, ...children: (Node | false | null)[]): HTMLElement {
-  const panel = h('div', { class: `panel ${kind}` }, h('h2', { class: 'ribbon' }, h('span', {}, title)), ...children);
+  // 文字数を渡しておき、長い見出しは字を小さくして、画面の幅に収める
+  const panel = h('div', { class: `panel ${kind}` }, h('h2', { class: 'ribbon', style: `--chars:${[...title].length}` }, h('span', {}, title)), ...children);
   return h('div', { class: 'overlay' }, panel);
 }
 

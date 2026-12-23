@@ -122,8 +122,10 @@ describe('お店の背景', () => {
       expect(child.position.y).toBeLessThan(viewport.height);
     }
     const first = line.children[0]!;
-    expect(view.poke(first.position.x, first.position.y)).toBe(true);
-    expect(view.poke(viewport.width / 2, -400)).toBe(false);
+    const hit = view.poke(first.position.x, first.position.y);
+    expect(hit?.kind).toBe(CAST[0]);
+    expect(hit!.y).toBeLessThan(first.position.y);
+    expect(view.poke(viewport.width / 2, -400)).toBeNull();
   });
 });
 

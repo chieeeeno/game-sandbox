@@ -9,6 +9,12 @@ import { Synth } from './synth';
 /** 何秒先まで音を予約するか。画面の処理が一瞬詰まっても、曲が途切れないようにする。 */
 const LOOKAHEAD = 0.4;
 
+/** 残り時間が少ないときに、曲を何倍に速めるか。 */
+const RUSH = 1.18;
+
+/** 速めてもよい曲。 */
+const HURRIED: readonly SongId[] = ['play', 'fever'];
+
 /** 同じ瞬間に重ねて鳴らす、着地の音の上限。 */
 const MAX_LANDINGS = 2;
 
@@ -18,8 +24,10 @@ interface Playing {
   readonly bus: GainNode;
   readonly synth: Synth;
   /** 曲の頭が、音声出力の時計で何秒にあたるか。 */
-  readonly origin: number;
-  /** どこまで予約したか。曲の頭からの秒数。 */
+  origin: number;
+  /** 楽譜どおりの速さを 1 とした、演奏の速さ。 */
+  rate: number;
+  /** どこまで予約したか。曲の頭からの、楽譜の上での秒数。 */
   scheduled: number;
 }
 
@@ -32,6 +40,7 @@ export class GameAudio {
   /** 音が出せるようになったら鳴らす曲。 */
   private wanted: SongId | null = null;
   private landings = 0;
+  private rush = false;
 
   /**
    * @param settings 曲と効果音を鳴らすか。外で変わったら refresh を呼ぶ
@@ -82,8 +91,20 @@ export class GameAudio {
     this.wanted = id;
     const bus = this.context.createGain();
     bus.connect(this.musicBus);
-    this.playing = { id, bus, synth: new Synth(this.context, bus), origin: this.context.currentTime + 0.12, scheduled: 0 };
+    this.playing = { id, bus, synth: new Synth(this.context, bus), origin: this.context.currentTime + 0.12, rate: this.rateOf(id), scheduled: 0 };
     this.tick();
+  }
+
+  /** 残り時間が少なくなったら、曲を速める。鳴っている所はそのままで、速さだけが変わる。 */
+  setRush(on: boolean): void {
+    this.rush = on;
+    const { context, playing } = this;
+    if (!context || !playing) return;
+    const rate = this.rateOf(playing.id);
+    if (rate === playing.rate) return;
+    const position = (context.currentTime - playing.origin) * playing.rate;
+    playing.rate = rate;
+    playing.origin = context.currentTime - position / rate;
   }
 
   /** 曲を止める。 */
@@ -197,17 +218,22 @@ export class GameAudio {
     }
   }
 
+  private rateOf(id: SongId): number {
+    return this.rush && HURRIED.includes(id) ? RUSH : 1;
+  }
+
   private tick(): void {
     this.landings = 0;
     const { context, playing } = this;
     if (!context || !playing || context.state !== 'running') return;
     const song = SONGS[playing.id];
-    const now = context.currentTime - playing.origin;
+    const { rate } = playing;
+    const now = (context.currentTime - playing.origin) * rate;
     // 長く止まっていたあとは、たまった音を一度に鳴らさずに飛ばす
     const from = Math.max(playing.scheduled, now - 0.05);
-    const to = now + LOOKAHEAD;
+    const to = now + LOOKAHEAD * rate;
     if (to <= from) return;
-    for (const cue of cuesBetween(song, from, to)) playCue(playing.synth, cue, Math.max(0, cue.time - now));
+    for (const cue of cuesBetween(song, from, to)) playCue(playing.synth, { ...cue, length: cue.length / rate }, Math.max(0, (cue.time - now) / rate));
     playing.scheduled = to;
     if (!song.loop && now > song.length * stepSeconds(song) + 1.5) this.stopSong();
   }

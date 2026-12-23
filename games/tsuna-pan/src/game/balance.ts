@@ -6,6 +6,9 @@ export const STEP = 1 / 60;
 /** 1 回の制限時間。 */
 export const PLAY_TIME = 60;
 
+/** ラストスパートに入る、残り時間。1 秒ごとの合図も、ここから始まる。 */
+export const LAST_SPURT = 10;
+
 /** パンが落ちてきて、「スタート！」になるまで。 */
 export const READY_TIME = 1.7;
 
