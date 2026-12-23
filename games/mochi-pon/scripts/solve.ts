@@ -13,10 +13,12 @@
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
-import { airOf } from '../src/game/air';
-import { GRAVITY, MAX_SPEED, SLING } from '../src/game/balance';
+import { airOf, drift, passTorii } from '../src/game/air';
+import type { Air } from '../src/game/air';
+import { GRAVITY, MAX_SPEED, SLING, STEP } from '../src/game/balance';
 import { MATERIALS } from '../src/game/materials';
 import { ABILITY, MOCHI } from '../src/game/mochi';
+import type { MochiKind } from '../src/game/mochi';
 import { fly, replay } from '../src/game/replay';
 import type { Shot } from '../src/game/replay';
 import { Session } from '../src/game/session';
@@ -50,11 +52,61 @@ function angleTo(x: number, y: number, speed: number, high: boolean, gravity: nu
   return Math.atan2(v2 + (high ? 1 : -1) * Math.sqrt(root), gravity * dx);
 }
 
+/** 見当をつけた飛ばし方と、相手のいちばん近くを通る時刻。 */
+interface Guess {
+  readonly angle: number;
+  readonly power: number;
+  /** 技を出す時刻。飛び方の変わらない技なら null。 */
+  readonly ability: number | null;
+  readonly arrival: number;
+  /** いちばん近づいたときの距離。 */
+  readonly miss: number;
+}
+
+/** 風や鳥居や技で曲がる分も含めて、飛んでいく先を思い浮かべる。積み木に当たることは考えない。 */
+function foresee(kind: MochiKind, air: Air, angle: number, power: number, ability: number | null, target: { x: number; y: number }): Guess {
+  let position = { x: SLING.x, y: SLING.y };
+  let velocity = { x: Math.cos(angle) * power * MAX_SPEED, y: Math.sin(angle) * power * MAX_SPEED };
+  let [scale, sink] = [1, Infinity];
+  let best = { arrival: 0, miss: Infinity };
+  for (let t = 0; t < 4 && position.y > 0; t += STEP) {
+    if (ability !== null && t >= ability && scale === 1 && sink === Infinity) {
+      if (MOCHI[kind].ability === 'glide') {
+        velocity = { x: Math.max(ABILITY.glide.forward, velocity.x), y: Math.max(ABILITY.glide.lift, velocity.y * 0.35) };
+        [scale, sink] = [ABILITY.glide.gravityScale, ABILITY.glide.sink];
+      } else {
+        velocity = { x: Math.max(ABILITY.hop.forward, velocity.x * ABILITY.hop.keep), y: ABILITY.hop.lift };
+        sink = 99;
+      }
+    }
+    const push = drift(air, position, velocity);
+    velocity = { x: velocity.x + push.x * STEP, y: Math.max(-sink, velocity.y + (push.y - GRAVITY * air.gravity * scale) * STEP) };
+    const next = { x: position.x + velocity.x * STEP, y: position.y + velocity.y * STEP };
+    const passage = passTorii(air, position, next, velocity);
+    position = passage?.position ?? next;
+    velocity = passage?.velocity ?? velocity;
+    const miss = Math.hypot(position.x - target.x, position.y - target.y);
+    if (miss < best.miss) best = { arrival: t, miss };
+  }
+  return { angle, power, ability, ...best };
+}
+
+/** 点線を見ながら探す人のように、いくつか試して、相手のいちばん近くを通る飛ばし方を選ぶ。 */
+function search(kind: MochiKind, air: Air, target: { x: number; y: number }, random: Random): Guess {
+  const { ability } = MOCHI[kind];
+  const guesses = Array.from({ length: 14 }, () => {
+    const when = ability === 'glide' ? range(random, 0.15, 1.3) : ability === 'hop' && random() < 0.7 ? range(random, 0.3, 1.6) : null;
+    return foresee(kind, air, range(random, -0.25, 1.35), random() < 0.6 ? 1 : range(random, 0.55, 1), when, target);
+  });
+  return guesses.reduce((a, b) => (b.miss < a.miss ? b : a));
+}
+
 /** 人間らしい 1 回を考える。sloppiness は狙いの雑さ。 */
 function think(session: Session, random: Random, sloppiness: number): Shot {
   const kind = session.waiting[0]!;
   const { ability } = MOCHI[kind];
-  const { gates, streams, planets } = airOf(session.stage.layout);
+  const air = airOf(session.stage.layout, session.stage.rule);
+  const { gates, streams, planets } = air;
   const gimmicks = session.world.entities.filter((e) => ['firework', 'bell', 'drum', 'balloon', 'geyser', 'thunder'].includes(e.kind));
   const candidates = [...session.world.tanukis, ...gimmicks, ...gates.map((gate) => ({ pose: gate }))];
   // たまに積み木そのものを狙って、崩そうとする
@@ -67,17 +119,22 @@ function think(session: Session, random: Random, sloppiness: number): Shot {
   const above = ability === 'turn' && random() < 0.8 ? ABILITY.turn.radius * 2 + range(random, 0, 1.2) : 0;
   const angle = angleTo(target.pose.x, target.pose.y + above + range(random, -0.3, 0.8), speed, high, GRAVITY * (session.stage.rule?.gravity ?? 1)) + gaussian(random) * sloppiness;
 
-  // 風や鳥居があると、まっすぐ狙っても届かない。いろいろな向きを試してみる
-  const isTricky = gates.length + streams.length + planets.length > 0;
-  const tried = isTricky && random() < 0.3 ? range(random, -0.15, 1.3) : angle;
+  // 風や鳥居があるときや、飛び方が大きく変わる技のときは、まっすぐ狙っても届かない
+  const isTricky = gates.length + streams.length + planets.length > 0 || ability === 'glide' || ability === 'hop';
+  if (isTricky && random() < 0.8) {
+    const guess = search(kind, air, { x: target.pose.x, y: target.pose.y + range(random, -0.2, 0.5) }, random);
+    const ratio = { none: null, split: range(random, 0.5, 0.85), dash: range(random, 0.4, 0.8), puff: random() < 0.5 ? null : 1, stomp: range(random, 0.85, 1.05), turn: range(random, 1.05, 1.4), grow: range(random, 0.5, 0.95), hop: null, pull: range(random, 0.9, 1.2), glide: null }[ability];
+    const when = guess.ability ?? (ratio === null ? null : Math.max(0.15, guess.arrival * ratio));
+    return { angle: guess.angle + gaussian(random) * sloppiness, power: guess.power * (1 - Math.abs(gaussian(random)) * 0.01), ability: when };
+  }
 
-  const flightTime = (target.pose.x - SLING.x) / Math.max(1, Math.cos(tried) * speed);
+  const flightTime = (target.pose.x - SLING.x) / Math.max(1, Math.cos(angle) * speed);
   const timing = {
     none: null, split: range(random, 0.4, 0.8), dash: range(random, 0.25, 0.7), puff: random() < 0.5 ? null : range(random, 0.75, 1.2), stomp: range(random, 0.85, 1.05), turn: above > 0 ? range(random, 1.05, 1.6) : null,
     grow: range(random, 0.5, 0.95), hop: random() < 0.5 ? range(random, 0.55, 0.95) : range(random, 1.05, 1.7), pull: range(random, 0.9, 1.3), glide: range(random, 0.3, 0.8),
   }[ability];
   const lead = ability === 'puff' ? ABILITY.puff.swellTime : 0;
-  return { angle: tried, power: power * (1 - Math.abs(gaussian(random)) * 0.01), ability: timing === null ? null : Math.max(0.15, flightTime * timing - lead) };
+  return { angle, power: power * (1 - Math.abs(gaussian(random)) * 0.01), ability: timing === null ? null : Math.max(0.15, flightTime * timing - lead) };
 }
 
 /** いくつかの手を思い浮かべ、いちばん良さそうなものを選ぶ。実際に飛ばすときは狙いが少しずれる。 */
@@ -157,6 +214,8 @@ function report(id: string, plays: number): void {
   const verified = wins.map((p) => ({ ...p, shots: roundShots(p.shots) })).filter((p, i) => i < 40 && replay(stage, p.shots).result?.cleared);
   console.log(JSON.stringify({
     id, beginner: rate(beginner), skilled: rate(skilled),
+    // 慣れた人が、クリアまでに飛ばした数の平均
+    shots: Math.round((skilled.filter((p) => p.cleared).reduce((sum, p) => sum + p.shots.length, 0) / Math.max(1, scores.length)) * 10) / 10,
     p10: percentile(scores, 0.1), p50: percentile(scores, 0.5), p80: percentile(scores, 0.8), best: wins[0]?.score ?? 0, gimmicks,
     solutions: verified.slice(0, 3).map((p) => p.shots),
   }));
