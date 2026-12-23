@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOMB_CHAIN, COMBO_TIME, CUT_IN, FEVER, PIECES, PLAY_TIME, READY_TIME, SHAKE, STEP } from './balance';
+import { BIG_WEIGHT, BOMB_CHAIN, COMBO_TIME, CUT_IN, FEVER, PIECES, PLAY_TIME, READY_TIME, SHAKE, STEP } from './balance';
 import { at, SHAPES } from './board';
 import type { Piece } from './board';
 import { BREAD_KINDS, STARTERS } from './breads';
@@ -308,6 +308,23 @@ describe('スキル', () => {
     korone.press(at(a!));
     korone.move(at(b!));
     expect(korone.linked).toBe(2);
+  });
+});
+
+describe('大きなパン', () => {
+  it('その場で大きくなり、何こぶんにも数える。1 つだけでも消せる', () => {
+    const session = started({ lead: 'kon' });
+    session.charge = session.need;
+    session.useSkill();
+    const events = run(session, CUT_IN + 1.2);
+    const grown = events.filter((e) => e.type === 'grow').length;
+    const big = session.board.pieces.filter((p) => p.big);
+    expect(big).toHaveLength(grown);
+    expect(big.every((p) => p.kind === 'kon' && p.r > 1)).toBe(true);
+    session.press(at(big[0]!));
+    expect(session.linked).toBe(BIG_WEIGHT);
+    session.release();
+    expect(find(run(session, 0.6), 'cleared')?.count).toBe(BIG_WEIGHT);
   });
 });
 

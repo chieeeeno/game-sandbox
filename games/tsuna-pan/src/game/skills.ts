@@ -22,13 +22,13 @@ export interface SkillPlan {
   readonly freeze: number;
   /** ちがうパンともつながる秒数。 */
   readonly mix: number;
-  /** 降らせる大きなパンの数。 */
-  readonly giants: number;
+  /** 大きくするパン。 */
+  readonly grows: readonly { readonly piece: Piece; readonly delay: number }[];
   /** 演出が通る道。 */
   readonly path: readonly Vec[];
 }
 
-const NOTHING: SkillPlan = { pops: [], converts: [], bombs: [], freeze: 0, mix: 0, giants: 0, path: [] };
+const NOTHING: SkillPlan = { pops: [], converts: [], bombs: [], freeze: 0, mix: 0, grows: [], path: [] };
 
 /** 消すスキルで消える数。かごの形が違っても、同じだけ消える。 */
 export function popCount(id: SkillId, level: number): number {
@@ -47,7 +47,7 @@ export function describe(id: SkillId, level: number): string {
     case 'mix':
       return `${mixSeconds(level).toFixed(1)}びょう つづく`;
     case 'giant':
-      return `${giantCount(level)}こ ふってくる`;
+      return `${giantCount(level)}こ おおきくなる`;
     case 'roar':
       return `てんすう ${(1 + level * 0.1).toFixed(1)}ばい`;
     default:
@@ -158,8 +158,14 @@ export function planSkill(id: SkillId, level: number, board: Board, lead: BreadK
       return { ...NOTHING, freeze: freezeSeconds(level) };
     case 'mix':
       return { ...NOTHING, mix: mixSeconds(level) };
-    case 'giant':
-      return { ...NOTHING, giants: giantCount(level) };
+    case 'giant': {
+      // まんなかに近い自分のパンから。いなければ、ほかのパンでもよい
+      const center = { x: 0, y: height * 0.45 };
+      const near = (a: Piece, b: Piece): number => distance(at(a), center) - distance(at(b), center);
+      const mine = free.filter((p) => p.kind === lead && !p.big);
+      const grows = [...mine.sort(near), ...others.filter((p) => !p.big).sort(near)].slice(0, giantCount(level));
+      return { ...NOTHING, grows: grows.map((piece, i) => ({ piece, delay: i * 0.14 })) };
+    }
   }
 }
 

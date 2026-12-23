@@ -175,7 +175,7 @@ export class Play {
         if (this.isLesson && this.once('ready')) this.hud.tip('スキルが たまった！ ひだりの ボタンを おしてみて', 3.5);
         break;
       case 'mix':
-        this.hud.tip('ちがう パンとも つながるよ！', event.seconds);
+        if (this.once('mix')) this.hud.tip('ちがう パンとも つながるよ！', 1.5);
         break;
       case 'cutIn':
         this.hud.cutIn(CUT_IN);
@@ -221,7 +221,10 @@ export class Play {
     }
     if (this.lessonPath.length === 0) {
       if (!this.session.board.isCalm) return;
-      const group = clusters(this.session.board.pieces)[0] ?? [];
+      // 上の方は手引きのふきだしに隠れるので、下の方のパンで手本を見せる
+      const { board } = this.session;
+      const low = board.pieces.filter((piece) => at(piece).y < board.shape.height * 0.62);
+      const group = clusters(low).find((g) => g.length >= 3) ?? clusters(board.pieces)[0] ?? [];
       this.lessonPath = longestPath(group, false, 200).slice(0, 4).map(at);
       if (this.lessonPath.length < 3) return;
     }

@@ -48,6 +48,8 @@ export type GameEvent =
   | { readonly type: 'skill'; readonly skill: SkillId; readonly lead: BreadKind; readonly path: readonly Vec[]; readonly targets: readonly Vec[] }
   /** パンが、自分のパンに変わった。 */
   | { readonly type: 'convert'; readonly piece: Piece }
+  /** パンが大きくなった。 */
+  | { readonly type: 'grow'; readonly piece: Piece }
   | { readonly type: 'freeze'; readonly seconds: number }
   | { readonly type: 'mix'; readonly seconds: number }
   /** かごをゆすった。auto は、つなげる所がなくて自動でゆすったとき。 */

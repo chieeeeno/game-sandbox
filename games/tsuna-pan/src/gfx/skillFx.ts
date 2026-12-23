@@ -184,7 +184,7 @@ export class SkillFx {
     let bitten = false;
     this.add(sprite, (t) => {
       const rise = easeOutCubic(clamp(t / 0.16, 0, 1)) * (1 - smoothstep(clamp((t - 0.5) / 0.35, 0, 1)));
-      sprite.position.set(0, lerp(width * 0.66, width * 0.16, rise));
+      sprite.position.set(0, lerp(width * 0.42, -width * 0.14, rise));
       if (t > 0.17 && !bitten) {
         bitten = true;
         wear('idle');

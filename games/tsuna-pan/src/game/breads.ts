@@ -73,7 +73,7 @@ export const BREADS: Readonly<Record<BreadKind, Bread>> = {
   kon: {
     name: 'コン', animal: 'きつね', bread: 'フレンチトースト', tone: 'orange', price: 1000,
     text: 'こんがり きつねいろ。はちみつを かけると しっぽが ゆれる',
-    skill: { id: 'giant', name: 'おおきく なあれ', text: 'おおきな コンが ふってくる', need: 15 },
+    skill: { id: 'giant', name: 'おおきく なあれ', text: 'かごの なかの コンが おおきくなる', need: 15 },
   },
   leo: {
     name: 'レオ', animal: 'ライオン', bread: 'ちぎりパン', tone: 'orange', price: 1400,

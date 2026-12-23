@@ -142,6 +142,7 @@ export class GameAudio {
         if (event.count >= 5) this.play((s) => sounds.cheer(s, event.count));
         break;
       case 'bomb':
+      case 'grow':
         this.play(sounds.bomb);
         break;
       case 'blast':

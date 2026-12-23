@@ -66,15 +66,15 @@ describe('必殺スキル', () => {
   it('freeze・mix・giant は、レベルが上がるほど強くなる', () => {
     expect(plan('freeze', 10).freeze).toBeGreaterThan(plan('freeze', 1).freeze);
     expect(plan('mix', 10).mix).toBeGreaterThan(plan('mix', 1).mix);
-    expect(plan('giant', 10).giants).toBeGreaterThan(plan('giant', 1).giants);
+    expect(plan('giant', 10).grows.length).toBeGreaterThan(plan('giant', 1).grows.length);
   });
 
   it('もう消えかけているパンは選ばない。パンが少なくても止まらない', () => {
     const target = board('tall');
     target.pieces.forEach((p, i) => { if (i >= 4) p.state = 'leaving'; });
     for (const id of SKILLS) {
-      const { pops, converts, bombs } = plan(id, MAX_LEVEL, target);
-      for (const { piece } of [...pops, ...converts, ...bombs]) expect(piece.state).toBe('free');
+      const { pops, converts, bombs, grows } = plan(id, MAX_LEVEL, target);
+      for (const { piece } of [...pops, ...converts, ...bombs, ...grows]) expect(piece.state).toBe('free');
     }
     target.pieces.forEach((p) => (p.state = 'leaving'));
     for (const id of SKILLS) expect(() => plan(id, 1, target)).not.toThrow();

@@ -130,6 +130,17 @@ export class Board {
     return piece;
   }
 
+  /** その場で大きくする。まわりのパンは、押されて場所をあける。 */
+  grow(piece: Piece): Piece {
+    const { width } = this.shape;
+    const limit = width / 2 - RADIUS.big;
+    const p = at(piece);
+    this.remove(piece);
+    const big = this.add(piece.kind, null, true, RADIUS.big, { x: clamp(p.x, -limit, limit), y: Math.max(p.y, RADIUS.big) });
+    big.landed = true;
+    return big;
+  }
+
   /** 取り除く。 */
   remove(piece: Piece): void {
     const index = this.pieces.indexOf(piece);

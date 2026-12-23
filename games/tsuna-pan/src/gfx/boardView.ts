@@ -46,8 +46,8 @@ export class BoardView {
   /** フィーバーなどのときに、布の上に重ねる色。 */
   private readonly veil = new Graphics();
   private readonly rays: Sprite;
-  /** 光のすじを、かごの内側だけに見せる型。 */
-  private readonly stencil = new Graphics();
+  /** 光のすじやスキルの演出を、かごの内側だけに見せる型。 */
+  private readonly stencils = [new Graphics(), new Graphics()] as const;
   private readonly rim = new Sprite();
   private readonly gauge = new Graphics();
   private readonly pieces = new Container({ sortableChildren: true });
@@ -76,13 +76,14 @@ export class BoardView {
     this.awning = new Awning(store);
     this.rays = store.sprite('shop/rays');
     this.rays.alpha = 0;
-    this.rays.mask = this.stencil;
+    this.rays.mask = this.stencils[0];
+    this.fx.root.mask = this.stencils[1];
     this.links.zIndex = 100;
     this.pieces.addChild(this.links);
     this.counter = new Text({ text: '', style: { fontFamily: FONT, fontSize: 46, fill: '#fff', stroke: { color: '#5b3a2e', width: 11, join: 'round' }, padding: 10 }, resolution: 2 });
     this.counter.anchor.set(0.5);
     this.counter.visible = false;
-    this.world.addChild(this.cloth, this.veil, this.stencil, this.rays, this.pieces, this.fx.root, this.particles.root, this.rim, this.gauge);
+    this.world.addChild(this.cloth, this.veil, ...this.stencils, this.rays, this.pieces, this.fx.root, this.particles.root, this.rim, this.gauge);
     this.root.addChild(this.shop.root, this.glow, this.world, this.awning.root, this.counter, this.popups.root);
     this.arrange();
   }
@@ -152,6 +153,11 @@ export class BoardView {
         this.views.get(event.piece.id)?.appear();
         this.particles.emit({ kind: 'puff', ...this.spot(event.piece), life: 0.34, size: [0.8, 1.6], alpha: 0.85 });
         break;
+      case 'grow':
+        this.quake(0.35);
+        this.particles.emit({ kind: 'puff', ...this.spot(event.piece), life: 0.45, size: [1.4, 2.8], alpha: 0.9 });
+        this.sparkle(this.spot(event.piece), 9, 0xffe066);
+        break;
       case 'coins':
         for (let i = 0; i < 8; i++) this.particles.emit({ kind: 'coin', x: event.x, y: event.y, vx: (this.random() - 0.5) * 9, vy: 6 + this.random() * 7, gravity: 26, life: 0.9, size: [0.5, 0.42], spin: (this.random() - 0.5) * 8 });
         this.popups.add(`コイン +${event.count}`, event, { size: 24, color: '#ffe27a', outline: '#8a5313', life: 1, rise: 46 });
@@ -205,7 +211,7 @@ export class BoardView {
     this.store.swap(this.cloth, `basket/${shape}/cloth`);
     this.store.swap(this.rim, `basket/${shape}/rim`);
     const inside = outline(this.shape, this.shape.height + BASKET_TOP).flatMap((p) => [p.x, -p.y]);
-    for (const area of [this.veil, this.stencil]) area.clear().poly(inside).fill(0xffffff);
+    for (const area of [this.veil, ...this.stencils]) area.clear().poly(inside).fill(0xffffff);
     this.popups.top = frame.top + 14;
 
     const floor = Math.min(viewport.height - 8, frame.top + frame.height * 0.8);
@@ -229,6 +235,7 @@ export class BoardView {
       alive.add(piece.id);
       let view = this.views.get(piece.id);
       if (!view) {
+        // 上から落ちてきたのではなく、その場にできた物は、ぽんっと大きくなって出てくる
         view = new PieceView(this.store, piece, this.random, piece.landed);
         this.views.set(piece.id, view);
         this.pieces.addChild(view.root);

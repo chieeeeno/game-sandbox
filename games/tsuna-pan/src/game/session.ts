@@ -466,13 +466,13 @@ export class Session {
     const { id } = BREADS[this.lead].skill;
     const level = this.options.levelOf?.(this.lead) ?? 1;
     const plan = planSkill(id, level, this.board, this.lead, this.random);
-    const targets = [...plan.pops, ...plan.converts, ...plan.bombs].map(({ piece }) => at(piece));
+    const targets = [...plan.pops, ...plan.converts, ...plan.bombs, ...plan.grows].map(({ piece }) => at(piece));
     this.emit({ type: 'skill', skill: id, lead: this.lead, path: plan.path, targets });
     this.popAll(plan.pops, 'skill', skillBonus(id, level), 0);
     this.applyPlan(plan);
   }
 
-  private applyPlan({ converts, bombs, freeze, mix, giants }: SkillPlan): void {
+  private applyPlan({ converts, bombs, freeze, mix, grows }: SkillPlan): void {
     for (const { piece, delay } of converts) {
       this.later(delay, () => {
         if (piece.state !== 'free' || !piece.kind) return;
@@ -496,8 +496,13 @@ export class Session {
       this.mixLeft = mix;
       this.emit({ type: 'mix', seconds: mix });
     }
-    const { width } = this.board.shape;
-    for (let i = 0; i < giants; i++) this.later(i * 0.16, () => this.board.drop(this.lead, { big: true, x: ((i + 0.5) / giants - 0.5) * width * 0.7 }));
+    for (const { piece, delay } of grows) {
+      this.later(delay, () => {
+        if (piece.state !== 'free' || !piece.kind) return;
+        piece.kind = this.lead;
+        this.emit({ type: 'grow', piece: this.board.grow(piece) });
+      });
+    }
   }
 
   // ---- 道具 ----

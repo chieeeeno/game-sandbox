@@ -51,15 +51,15 @@ export function resultDialog({ lead, score, best, coins, stats, summary }: Resul
   const purse = h('span', { class: 'result-coins', html: icon('coin') });
   const coinText = h('b', {}, '+0');
   purse.append(coinText);
+  const { levelUps, orders } = summary;
   const news = [
-    ...summary.levelUps.map(({ kind, level }) => h('li', {}, picture(breadImage(kind, 'happy')), h('span', {}, `${BREADS[kind].name}が `, h('b', {}, `レベル ${level}`), ' に なった！'))),
-    ...summary.orders.map((order) => h('li', {}, h('i', { html: icon('order') }), h('span', {}, `ちゅうもん たっせい！ ${order.text} `, h('b', {}, `+${order.reward}`)))),
-  ];
+    levelUps.length > 0 && h('li', { class: 'level-ups' }, h('span', {}, 'レベルアップ！'), ...levelUps.map(({ kind, level }) => h('span', { class: 'level-up', label: `${BREADS[kind].name} レベル ${level}` }, picture(breadImage(kind, 'happy')), h('b', {}, String(level))))),
+    ...orders.map((order) => h('li', {}, h('i', { html: icon('order') }), h('span', {}, `${order.text} できた！`), h('b', {}, `+${order.reward}`))),
+  ].filter((item) => item !== false);
   const root = dialog('result-panel', summary.isBest ? 'すごい！' : 'おしまい！',
     h('div', { class: 'result-top' },
       picture(breadImage(lead, 'happy'), 'result-face'),
-      h('div', { class: 'result-lines' }, h('small', {}, 'スコア'), number, summary.isBest ? badge : h('small', { class: 'result-best' }, `ベスト ${formatScore(best)}`)),
-      actions.share && iconButton('share', 'ともだちに おしえる', 'green', actions.share)),
+      h('div', { class: 'result-lines' }, h('small', {}, 'スコア'), number, summary.isBest ? badge : h('small', { class: 'result-best' }, `ベスト ${formatScore(best)}`))),
     h('div', { class: 'result-stats' },
       h('span', {}, 'さいちょう', h('b', {}, `${stats.chain}`)),
       h('span', {}, 'コンボ', h('b', {}, `${stats.combo}`)),
@@ -68,6 +68,7 @@ export function resultDialog({ lead, score, best, coins, stats, summary }: Resul
     news.length > 0 && h('ul', { class: 'news' }, ...news),
     h('div', { class: 'panel-buttons row' },
       textButton('home', 'タイトル', 'blue', actions.leave),
+      actions.share && iconButton('share', 'ともだちに おしえる', 'green', actions.share),
       textButton('retry', 'もういちど', 'pink', actions.retry)));
   countUp(number, score, 900, (value) => formatScore(value), () => {
     badge.classList.add('is-on');
