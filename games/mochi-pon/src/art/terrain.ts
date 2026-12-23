@@ -4,30 +4,10 @@ import type { Random } from '../core/random';
 import type { Terrain, WorldId } from '../game/stages/types';
 import { linear, round, roundedPath, uid } from './svg';
 import type { Art } from './svg';
+import { WORLD_LOOKS } from './worlds/index';
+import type { Soil } from './worlds/look';
 
 const UNIT = 100;
-
-/** 地面の色。 */
-interface Soil {
-  /** 上に積もる草や雪。 */
-  readonly cap: string;
-  readonly capLight: string;
-  readonly capInk: string;
-  /** 土。 */
-  readonly soil: string;
-  readonly soilDark: string;
-  readonly pebble: string;
-  /** 石垣。 */
-  readonly rock: readonly string[];
-  readonly rockInk: string;
-}
-
-const SOILS: Readonly<Record<WorldId, Soil>> = {
-  1: { cap: '#93d160', capLight: '#c0ec8b', capInk: '#5c9a3c', soil: '#d8a877', soilDark: '#b98355', pebble: '#c4925f', rock: ['#c9c3bd', '#bcb5b0', '#d6d0c8'], rockInk: '#7f756f' },
-  2: { cap: '#5aa583', capLight: '#8ad0a5', capInk: '#2f6656', soil: '#6d6394', soilDark: '#4c4475', pebble: '#584f82', rock: ['#8d8db3', '#7f7fa6', '#9c9cc0'], rockInk: '#4a4a75' },
-  3: { cap: '#fbfeff', capLight: '#ffffff', capInk: '#9fc3de', soil: '#a7bdd6', soilDark: '#839cbd', pebble: '#92abc9', rock: ['#b7c3d6', '#a8b5cb', '#c6d1e0'], rockInk: '#6f82a0' },
-  4: { cap: '#ffe3a0', capLight: '#fff5cf', capInk: '#c99a52', soil: '#efc684', soilDark: '#cc9b5c', pebble: '#dcae6d', rock: ['#f3dcc2', '#e8ccae', '#fae9d6'], rockInk: '#a9835f' },
-};
 
 /** 地面の絵 1 枚の横幅（メートル）。左右がぴったりつながる。 */
 export const GROUND_TILE = 8;
@@ -37,12 +17,12 @@ export const GROUND_DEPTH = 3;
 
 /** 地面のいちばん下の色。 */
 export function deepSoil(world: WorldId): string {
-  return SOILS[world].soilDark;
+  return WORLD_LOOKS[world].soil.soilDark;
 }
 
 /** 地面。y=0 が表面。 */
 export function groundArt(world: WorldId): Art {
-  const { cap, capLight, capInk, soil, soilDark, pebble } = SOILS[world];
+  const { cap, capLight, capInk, soil, soilDark, pebble } = WORLD_LOOKS[world].soil;
   const w = GROUND_TILE * UNIT;
   const h = GROUND_DEPTH * UNIT;
   const random = createRandom(world * 101);
@@ -67,7 +47,7 @@ export function groundArt(world: WorldId): Art {
 
 /** 縦長の画面で見える、深い土の中。石やどんぐり、忘れられたお団子が埋まっている。 */
 export function deepGroundArt(world: WorldId): Art {
-  const { soilDark, pebble, soil } = SOILS[world];
+  const { soilDark, pebble, soil } = WORLD_LOOKS[world].soil;
   const w = GROUND_TILE * UNIT;
   const h = 700;
   const random = createRandom(world * 211);
@@ -86,53 +66,12 @@ export function deepGroundArt(world: WorldId): Art {
   return { body, box: { x: 0, y: 0, w, h }, unit: UNIT };
 }
 
-/** 積み木の手前に重ねる、草や花や雪のかたまり。 */
-export function groundDecorArt(world: WorldId, variant: number): Art {
-  const box = { x: -60, y: -110, w: 120, h: 120 };
-  const body = { 1: springDecor, 2: autumnDecor, 3: winterDecor, 4: summerDecor }[world](variant);
-  return { body, box, unit: UNIT };
-}
-
 /** 飾りの種類の数。 */
 export const DECOR_VARIANTS = 4;
 
-function blades(color: string, ink: string, heights: readonly number[]): string {
-  return heights.map((h, i) => {
-    const x = (i - (heights.length - 1) / 2) * 11;
-    return `<path d="M${x - 6} 4Q${x + (x < 0 ? -9 : 9) * 0.6} ${-h * 0.5} ${x + (x < 0 ? -10 : 10)} ${-h}Q${x + 4} ${-h * 0.45} ${x + 6} 4Z" fill="${color}" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>`;
-  }).join('');
-}
-
-function springDecor(variant: number): string {
-  const grass = blades('#a8dd74', '#5c9a3c', [18, 28, 22]);
-  const flower = (x: number, y: number, color: string): string => `<path d="M${x} 0Q${x + 3} ${y / 2} ${x} ${y}" stroke="#5c9a3c" stroke-width="4" fill="none"/>${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="${x}" cy="${y - 8}" rx="6.4" ry="8.5" fill="${color}" stroke="#d9778f" stroke-width="2" transform="rotate(${a} ${x} ${y})"/>`).join('')}<circle cx="${x}" cy="${y}" r="5" fill="#ffd166"/>`;
-  const clover = (x: number): string => `<g transform="translate(${x} -16)" fill="#7cc653" stroke="#5c9a3c" stroke-width="2.5"><circle cx="-7" cy="0" r="7"/><circle cx="7" cy="0" r="7"/><circle cx="0" cy="-10" r="7"/></g><path d="M${x} -14V2" stroke="#5c9a3c" stroke-width="3.5"/>`;
-  return [grass, grass + flower(24, -36, '#ffb3c7'), clover(-14) + clover(12) + grass, grass + flower(-22, -30, '#ffffff') + flower(20, -44, '#ffd9e4')][variant % 4]!;
-}
-
-function autumnDecor(variant: number): string {
-  // すすき
-  const susuki = (x: number, h: number, lean: number): string => {
-    const tx = x + lean;
-    const hairs = Array.from({ length: 7 }, (_, i) => `<path d="M${round(tx - lean * 0.06 * i)} ${round(-h + i * 7)}q${lean > 0 ? 14 : -14} ${2 + i} ${lean > 0 ? 17 : -17} ${13 + i}"/>`).join('');
-    return `<path d="M${x} 4Q${x + lean * 0.2} ${-h * 0.6} ${tx} ${-h}" fill="none" stroke="#4d8a6d" stroke-width="4"/><g fill="none" stroke="#f3e3c3" stroke-width="5" stroke-linecap="round">${hairs}</g>`;
-  };
-  const grass = blades('#6fb896', '#2f6656', [20, 32, 24]);
-  return [grass, susuki(-8, 92, 18) + grass, susuki(-14, 78, -14) + susuki(10, 100, 20) + grass, grass + `<g transform="translate(18 -12)"><circle r="11" fill="#e8d9f5" stroke="#5a4c86" stroke-width="3"/><circle r="4" fill="#ffd166"/></g><path d="M18 -2V4" stroke="#2f6656" stroke-width="4"/>`][variant % 4]!;
-}
-
-function winterDecor(variant: number): string {
-  const mound = (x: number, w: number, h: number): string => `<path d="M${x - w / 2} 6Q${x - w * 0.4} ${-h} ${x} ${-h}T${x + w / 2} 6Z" fill="#fff" stroke="#9fc3de" stroke-width="4"/><path d="M${x - w * 0.2} ${-h * 0.62}q${w * 0.14} ${-h * 0.2} ${w * 0.28} ${-h * 0.05}" stroke="#d5e9f7" stroke-width="5" fill="none" stroke-linecap="round"/>`;
-  const sprig = `<path d="M0 0V-46" stroke="#8a6a55" stroke-width="5"/><g fill="#6fa98d" stroke="#3f7a68" stroke-width="3"><path d="M0 -78L20 -44H-20Z"/><path d="M0 -58L26 -18H-26Z"/></g><path d="M0 -78L10 -61Q0 -55 -10 -61Z" fill="#fff"/><path d="M-19 -29q8 7 15 0q6 7 13 0q4 5 9 1L26 -18H-26Z" fill="#fff"/>`;
-  return [mound(0, 74, 20), sprig + mound(14, 50, 14), mound(-18, 50, 16) + mound(20, 64, 24), mound(0, 60, 16) + '<g fill="#e8505b" stroke="#a33a48" stroke-width="2.5"><circle cx="-10" cy="-18" r="6"/><circle cx="3" cy="-23" r="6"/></g><path d="M8 -22q14 -14 24 -4q-8 12 -24 4z" fill="#6fa98d" stroke="#3f7a68" stroke-width="3"/>'][variant % 4]!;
-}
-
-function summerDecor(variant: number): string {
-  const grass = blades('#8fce7c', '#4f9a5c', [16, 26, 20]);
-  const shell = (x: number, color: string, ink: string): string => `<g transform="translate(${x} -10)" stroke="${ink}" stroke-width="2.500" stroke-linejoin="round"><path d="M-16 6C-20 -14 -8 -22 0 -22C8 -22 20 -14 16 6Q0 14 -16 6Z" fill="${color}"/><path d="M0 8V-20M-8 7L-11 -14M8 7L11 -14" fill="none"/></g>`;
-  const star = `<path d="M-20 -14L-13 -5L-22 3L-11 2L-6 11L-2 1L9 2L2 -6L5 -16L-5 -11Z" transform="translate(6 -4) scale(1.250)" fill="#ff9f6e" stroke="#c76a3f" stroke-width="2.500" stroke-linejoin="round"/>`;
-  const crab = '<g stroke="#a83a35" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><path d="M-17 -4l-9 6M-17 -8l-11 0M17 -4l9 6M17 -8l11 0" fill="none"/><path d="M-15 -16q-13 -4 -10 -15q6 3 7 -1q6 9 6 13zM15 -16q13 -4 10 -15q-6 3 -7 -1q-6 9 -6 13z" fill="#ff7a6b"/><ellipse cy="-9" rx="18" ry="12" fill="#ff7a6b"/><path d="M-6 -20v-6M6 -20v-6" fill="none"/></g><g fill="#43291f"><circle cx="-6" cy="-27" r="3.200"/><circle cx="6" cy="-27" r="3.200"/></g><path d="M-5 -7q5 4 10 0" fill="none" stroke="#7d2622" stroke-width="2.500" stroke-linecap="round"/>';
-  return [`${grass}${shell(28, '#fff1dc', '#c79f70')}`, shell(0, '#ffd0d9', '#c97f92'), star, crab][variant % 4]!;
+/** 積み木の手前に重ねる、草や花や雪のかたまり。 */
+export function groundDecorArt(world: WorldId, variant: number): Art {
+  return { body: WORLD_LOOKS[world].decor(variant), box: { x: -60, y: -110, w: 120, h: 120 }, unit: UNIT };
 }
 
 /** 動かない足場。原点は、囲む四角形の中心。 */
@@ -143,7 +82,7 @@ export function terrainArt(terrain: Terrain, world: WorldId): Art {
   const w = (right - left) * UNIT;
   const h = (top - bottom) * UNIT;
   const points = terrain.points.map((p): [number, number] => [(p.x - (left + right) / 2) * UNIT, -(p.y - (top + bottom) / 2) * UNIT]);
-  const colors = SOILS[world];
+  const colors = WORLD_LOOKS[world].soil;
   const random = createRandom(Math.round(left * 31 + top * 17 + world));
   const id = uid('t');
   const outline = terrain.look === 'shelf' ? roundedPath(points, 10) : roundedPath(points, 6);

@@ -1,8 +1,7 @@
 /** 背景の表示。空・雲・山を、奥ほどゆっくり動かす。舞い散る花びらや雪もここで描く。 */
 import { CanvasSource, Container, Sprite, Texture } from 'pixi.js';
-import { SKIES } from '../art/backdrop';
-import type { Depth } from '../art/backdrop';
-import type { ParticleKind } from '../art/effects';
+import { WORLD_LOOKS } from '../art/worlds/index';
+import type { Depth, Sky, WorldLook } from '../art/worlds/look';
 import { createRandom, range } from '../core/random';
 import type { WorldId } from '../game/stages/types';
 import { toScreen } from './camera';
@@ -18,14 +17,6 @@ const LAYERS: readonly { readonly depth: Depth; readonly parallax: number; reado
   { depth: 'middle', parallax: 0.2, zoom: 0.36 },
   { depth: 'near', parallax: 0.42, zoom: 0.6 },
 ];
-
-/** 舞っている物の種類と数。 */
-const WEATHER: Readonly<Record<WorldId, { readonly kind: ParticleKind; readonly count: number; readonly size: readonly [number, number] }>> = {
-  1: { kind: 'petal', count: 20, size: [10, 19] },
-  2: { kind: 'glow', count: 18, size: [10, 24] },
-  3: { kind: 'flake', count: 54, size: [3, 9] },
-  4: { kind: 'bubble', count: 15, size: [12, 34] },
-};
 
 interface Drifter {
   readonly sprite: Sprite;
@@ -48,24 +39,25 @@ export class Backdrop {
   private readonly clouds: { sprite: Sprite; x: number; y: number; size: number; unit: number }[];
   private readonly layers: { container: Container; tiles: Sprite[]; unit: number }[];
   private readonly drifters: Drifter[];
+  private readonly look: WorldLook;
   private time = 0;
 
   constructor(private readonly store: TextureStore, private readonly world: WorldId) {
     const random = createRandom(world * 77);
-    this.sky = new Sprite(skyTexture(world));
+    this.look = WORLD_LOOKS[world];
+    const { sky, stars, cloudAlpha = 1, weather } = this.look;
+    this.sky = new Sprite(skyTexture(sky));
     this.back.addChild(this.sky);
-    if (world === 2) {
-      for (let i = 0; i < 70; i++) {
-        const sprite = store.sprite('particle/glow');
-        this.stars.push({ sprite, x: random(), y: random() * 0.62, seed: random() * 10 });
-        this.back.addChild(sprite);
-      }
+    for (let i = 0; i < stars; i++) {
+      const sprite = store.sprite('particle/glow');
+      this.stars.push({ sprite, x: random(), y: random() * 0.62, seed: random() * 10 });
+      this.back.addChild(sprite);
     }
     this.celestial = store.sprite(`sky/${world}/celestial`);
     this.back.addChild(this.celestial);
     this.clouds = Array.from({ length: 6 }, (_, i) => {
       const sprite = store.sprite(`sky/${world}/cloud${i % 3}`);
-      if (world === 2) sprite.alpha = 0.75;
+      sprite.alpha = cloudAlpha;
       this.back.addChild(sprite);
       return { sprite, x: (i + random() * 0.6) / 6, y: range(random, 0.06, 0.4), size: range(random, 0.5, 1), unit: sprite.scale.x };
     });
@@ -74,13 +66,10 @@ export class Backdrop {
       this.back.addChild(container);
       return { container, tiles: [], unit: store.get(`scenery/${world}/${depth}`).metersPerPixel };
     });
-    const weather = WEATHER[world];
-    this.drifters = Array.from({ length: weather.count }, () => {
+    this.drifters = Array.from({ length: weather.count }, (_, i) => {
       const sprite = store.sprite(`particle/${weather.kind}`);
-      if (world === 2) {
-        sprite.tint = 0xffe99a;
-        sprite.blendMode = 'add';
-      }
+      if (weather.tints) sprite.tint = weather.tints[i % weather.tints.length]!;
+      if (weather.glow) sprite.blendMode = 'add';
       this.front.addChild(sprite);
       return { sprite, seed: random() * 100, size: range(random, weather.size[0], weather.size[1]), x: random(), y: random() };
     });
@@ -143,16 +132,17 @@ export class Backdrop {
   }
 
   private updateWeather({ width, height }: Viewport, groundY: number, dt: number): void {
+    const { move } = this.look.weather;
     for (const d of this.drifters) {
       const t = this.time + d.seed;
-      if (this.world === 2) {
+      if (move === 'hover') {
         // ほたるは、草むらの上をふわふわ漂う
         d.sprite.position.set(d.x * width + Math.sin(t * 0.5) * 40, groundY - 14 - d.y * height * 0.3 + Math.sin(t * 0.9) * 18);
         d.sprite.setSize(d.size);
         d.sprite.alpha = Math.max(0, Math.sin(t * 1.3)) * 0.85;
         continue;
       }
-      if (this.world === 4) {
+      if (move === 'rise') {
         // しゃぼん玉は、ゆっくり上っていく
         d.y -= (dt * (10 + d.size * 0.7)) / height;
         d.x += (dt * (5 + Math.sin(t * 0.9) * 16)) / width;
@@ -166,7 +156,7 @@ export class Backdrop {
         d.sprite.alpha = 0.75;
         continue;
       }
-      const isSnow = this.world === 3;
+      const isSnow = move === 'snow';
       d.y += (dt * (isSnow ? 26 + d.size * 5 : 20 + d.size * 1.6)) / height;
       d.x += (dt * ((isSnow ? 6 : 20) + Math.sin(t * 1.4) * 18)) / width;
       if (d.y * height > groundY + 6) d.y = -0.05;
@@ -179,13 +169,13 @@ export class Backdrop {
   }
 }
 
-function skyTexture(world: WorldId): Texture {
+function skyTexture(sky: Sky): Texture {
   const canvas = document.createElement('canvas');
   canvas.width = 4;
   canvas.height = 256;
   const context = canvas.getContext('2d')!;
   const gradient = context.createLinearGradient(0, 0, 0, 256);
-  for (const [at, color] of SKIES[world]) gradient.addColorStop(at, color);
+  for (const [at, color] of sky) gradient.addColorStop(at, color);
   context.fillStyle = gradient;
   context.fillRect(0, 0, 4, 256);
   return new Texture({ source: new CanvasSource({ resource: canvas, scaleMode: 'linear' }) });
