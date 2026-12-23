@@ -3,7 +3,7 @@
  *
  * - `?play` … すぐに遊び始める。`?play=moka` で、自分のパンも選べる
  * - `?play&seed=7` … 並び方を決めて始める
- * - `?open=prep` … その画面を開く（prep / book）
+ * - `?open=prep` … その画面を開く（prep / book / themes）
  */
 import type { App } from '../app/app';
 import { BREADS } from '../game/breads';
@@ -17,8 +17,9 @@ export async function openFromUrl(app: App): Promise<boolean> {
   Object.assign(window, { tsunapan: app });
   const params = new URLSearchParams(location.search);
   const screen = params.get('open');
-  if (screen === 'prep' || screen === 'book') {
-    await (screen === 'prep' ? app.openPrep() : app.openBook());
+  const open = { prep: () => app.openPrep(), book: () => app.openBook(), themes: () => app.openThemes() }[screen ?? ''];
+  if (open) {
+    await open();
     return true;
   }
   const lead = params.get('play');

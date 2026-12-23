@@ -10,17 +10,19 @@ import type { BoostId } from '../game/boosts';
 import type { BreadKind } from '../game/breads';
 import { VOICES } from '../game/voices';
 import { layoutOf } from '../gfx/layout';
-import { bakeBreads, bakePlay, bakeShop, isUnused } from '../gfx/library';
+import { LOOKS } from '../art/looks';
+import { bakeBreads, bakePlay, bakeShop, isOldLook, isUnused } from '../gfx/library';
 import type { Renderer } from '../gfx/renderer';
 import { CAST, ShopView } from '../gfx/shopView';
 import { TextureStore } from '../gfx/textures';
+import type { ThemeId } from '../meta/themes';
 import { helpDialog, ordersDialog, settingsDialog } from '../ui/dialogs';
 import { h } from '../ui/dom';
 import { homeScreenDialog } from '../ui/guide';
 import { readInsets } from '../ui/insets';
 import { speech } from '../ui/parts';
 import type { ScreenActions } from '../ui/parts';
-import { bookScreen, prepScreen, titleScreen } from '../ui/screens';
+import { bookScreen, prepScreen, themeScreen, titleScreen } from '../ui/screens';
 import { canShare, share } from '../ui/share';
 import { deviceTraits, FullScreen, isInsideApp, wideMeans } from './fullscreen';
 import { offerSave } from './handoff';
@@ -29,7 +31,7 @@ import { Play } from './play';
 import { companions } from './companions';
 
 /** 画面に映している物。 */
-type Scene = { readonly kind: 'shop'; readonly view: ShopView; readonly cast: boolean } | { readonly kind: 'play'; readonly play: Play };
+type Scene = { readonly kind: 'shop'; readonly view: ShopView; readonly cast: boolean; readonly theme: ThemeId } | { readonly kind: 'play'; readonly play: Play };
 
 /** ゲーム全体。 */
 export class App {
@@ -56,6 +58,7 @@ export class App {
     },
     openPrep: () => void this.openPrep(),
     openBook: () => void this.openBook(),
+    openThemes: () => void this.openThemes(),
     openOrders: () => this.popUp((close) => ordersDialog(this.save, this.today, close)),
     openSettings: () => this.popUp((close) => settingsDialog(this.save, this.actions, close, () => { close(); void this.openTitle(); })),
     openHelp: () => this.popUp((close) => helpDialog(() => this.actions.click(), close)),
@@ -64,6 +67,17 @@ export class App {
     buy: (kind) => {
       const bought = this.save.buy(kind);
       if (bought) this.audio.play(sounds.levelUp);
+      return bought;
+    },
+    decorate: (choice) => {
+      if (this.save.decorate(choice, this.today)) void this.redecorate();
+    },
+    buyTheme: (id) => {
+      const bought = this.save.buyTheme(id);
+      if (bought) {
+        this.audio.play(sounds.levelUp);
+        void this.redecorate();
+      }
       return bought;
     },
     toggle: (key) => {
@@ -107,16 +121,24 @@ export class App {
     this.ui.replaceChildren(bookScreen(this.save, this.actions));
   }
 
+  /** もようがえの画面を開く。 */
+  async openThemes(): Promise<void> {
+    if (!(await this.showShop(false))) return;
+    this.audio.playSong('title');
+    this.ui.replaceChildren(themeScreen(this.save, this.actions, this.today));
+  }
+
   /** 遊び始める。 */
   async play(boosts: readonly BoostId[], seed = Math.floor(Math.random() * 1e9), lead: BreadKind = this.save.data.lead): Promise<Play | null> {
     const others = companions(lead, this.save.owned, seed);
-    if (!(await this.prepare(() => bakePlay(this.store, [lead, ...others], lead)))) return null;
+    const { theme } = this;
+    if (!(await this.prepare(() => bakePlay(this.store, [lead, ...others], lead, theme)))) return null;
     this.save.spend(boosts.reduce((sum, id) => sum + BOOSTS[id].price, 0));
     this.closeScene();
-    this.store.release((key) => isUnused(key, [lead, ...others], [lead, ...CAST]));
+    this.store.release((key) => isUnused(key, [lead, ...others], [lead, ...CAST]) || isOldLook(key, theme));
     const play = new Play({ lead, others, seed }, {
       renderer: this.renderer, store: this.store, audio: this.audio, haptics: this.haptics, save: this.save, surface: this.canvas, ui: this.ui, actions: this.actions, boosts,
-      insets: readInsets, today: this.today,
+      insets: readInsets, today: this.today, theme,
       onResume: () => this.wide.restore(),
       share: canShare() ? (text) => void this.share(text) : null,
     });
@@ -133,6 +155,11 @@ export class App {
   /** 遊ぶ人のいる所の、今日の日付。 */
   private get today(): DateKey {
     return dateKey(new Date());
+  }
+
+  /** 今日のお店の模様。 */
+  private get theme(): ThemeId {
+    return this.save.themeOn(this.today);
   }
 
   /** 小窓を、今の画面の上に出す。 */
@@ -207,16 +234,32 @@ export class App {
 
   /** お店の背景を映す。同じ背景なら、動きを止めずにそのまま使う。 */
   private async showShop(cast: boolean): Promise<boolean> {
-    if (this.scene?.kind === 'shop' && this.scene.cast === cast) {
+    const { theme } = this;
+    if (this.scene?.kind === 'shop' && this.scene.cast === cast && this.scene.theme === theme) {
       this.ticket++;
       return true;
     }
-    if (!(await this.prepare(() => Promise.all([bakeShop(this.store), ...(cast ? [bakeBreads(this.store, [], CAST)] : [])])))) return false;
-    this.closeScene();
-    const view = new ShopView(this.store, cast);
-    this.scene = { kind: 'shop', view, cast };
-    this.renderer.root.addChild(view.root);
+    if (!(await this.prepare(() => Promise.all([bakeShop(this.store, theme), ...(cast ? [bakeBreads(this.store, [], CAST)] : [])])))) return false;
+    this.setShop(cast, theme);
     return true;
+  }
+
+  /** もようがえをした。上の画面はそのままで、うしろのお店だけを入れ替える。 */
+  private async redecorate(): Promise<void> {
+    const { theme } = this;
+    await bakeShop(this.store, theme);
+    // 用意している間に、別の画面へ移ったり、また選び直したりしたかもしれない
+    if (this.scene?.kind === 'shop' && this.scene.theme !== theme && theme === this.theme) this.setShop(this.scene.cast, theme);
+  }
+
+  private setShop(cast: boolean, theme: ThemeId): void {
+    this.closeScene();
+    const view = new ShopView(this.store, cast, theme);
+    this.scene = { kind: 'shop', view, cast, theme };
+    this.renderer.root.addChild(view.root);
+    this.store.release((key) => isOldLook(key, theme));
+    // 文字の下に敷く、うすい色も合わせる
+    this.ui.style.setProperty('--haze', LOOKS[theme].haze);
   }
 
   /**

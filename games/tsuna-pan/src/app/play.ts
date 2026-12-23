@@ -21,6 +21,7 @@ import { pauseDialog, resultDialog } from '../ui/dialogs';
 import { Hud } from '../ui/hud';
 import { quickButtons } from '../ui/parts';
 import type { ScreenActions } from '../ui/parts';
+import type { ThemeId } from '../meta/themes';
 import { Controls } from './controls';
 import type { Haptics } from './haptics';
 
@@ -42,6 +43,7 @@ export interface PlayContext {
   readonly actions: ScreenActions;
   readonly insets: () => Insets;
   readonly today: DateKey;
+  readonly theme: ThemeId;
   readonly boosts: readonly BoostId[];
   /** 一時停止をやめて、続きを遊ぶ。 */
   readonly onResume: () => void;
@@ -71,7 +73,7 @@ export class Play {
     this.isLesson = !save.data.taught;
     const { shape } = layoutOf(renderer.viewport, insets());
     this.session = new Session({ ...options, boosts, shape, levelOf: (kind) => save.levelOf(kind), practice: this.isLesson });
-    this.view = new BoardView(store, this.session, renderer.viewport, insets());
+    this.view = new BoardView(store, this.session, renderer.viewport, insets(), context.theme);
     this.hud = new Hud(this.session, { widen: actions.widen, click: actions.click, pause: () => this.pause(), useSkill: () => this.useSkill(), shake: () => this.shake() });
     this.hud.arrange(this.view.layout);
     ui.replaceChildren(this.hud.root);

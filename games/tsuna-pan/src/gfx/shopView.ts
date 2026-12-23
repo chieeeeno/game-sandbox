@@ -3,12 +3,15 @@ import { Container } from 'pixi.js';
 import type { Sprite } from 'pixi.js';
 import type { BoardFace } from '../art/breads';
 import { clamp, Spring } from '../core/math';
+import { LOOKS } from '../art/looks';
 import type { BreadKind } from '../game/breads';
+import type { ThemeId } from '../meta/themes';
 import type { Viewport } from './layout';
 import { breadKey } from './library';
 import { Particles } from './particles';
 import { Awning, Shop } from './shop';
 import type { TextureStore } from './textures';
+import { Weather } from './weather';
 
 /** 題名に並ぶパン。初めから持っている 5 種類に、もう 1 匹。 */
 export const CAST: readonly BreadKind[] = ['kame', 'miru', 'tsuna', 'piyo', 'moka', 'berry'];
@@ -35,26 +38,29 @@ export class ShopView {
   private readonly awning: Awning;
   private readonly line = new Container();
   private readonly particles: Particles;
+  private readonly weather: Weather;
   private readonly dancers: Dancer[];
   private size: Viewport = { width: 0, height: 0 };
   private steam = 0;
 
   /** @param withCast パンたちを並べるか */
-  constructor(private readonly store: TextureStore, withCast: boolean) {
-    this.shop = new Shop(store);
-    this.awning = new Awning(store);
+  constructor(private readonly store: TextureStore, withCast: boolean, theme: ThemeId) {
+    this.shop = new Shop(store, theme);
+    this.awning = new Awning(store, theme);
+    this.weather = new Weather(store, LOOKS[theme].weather);
     this.particles = new Particles(store);
     this.dancers = withCast ? CAST.map((kind, i) => {
       const sprite = store.sprite(breadKey(kind, 'idle', true));
       this.line.addChild(sprite);
       return { kind, sprite, squash: new Spring(0, 320, 13), base: sprite.scale.x, x: 0, y: 0, size: 60, time: -i * 0.24, hop: 0, face: 'idle', faceLeft: 0 };
     }) : [];
-    this.root.addChild(this.shop.root, this.particles.root, this.line, this.awning.root);
+    this.root.addChild(this.shop.root, this.weather.root, this.particles.root, this.line, this.awning.root);
   }
 
   /** 1 コマ進める。 */
   update(viewport: Viewport, dt: number): void {
     if (viewport.width !== this.size.width || viewport.height !== this.size.height) this.arrange(viewport);
+    this.weather.update(viewport, dt);
     this.steam += dt;
     for (const d of this.dancers) this.dance(d, dt);
     if (this.steam > 0.5 && this.dancers.length > 0) {
@@ -91,14 +97,14 @@ export class ShopView {
     this.shop.clear();
     this.awning.resize(viewport, low ? 26 : clamp(height * 0.085, 44, 92));
     if (isTall) {
-      this.shop.put('shop/window', width * 0.5, floor - unit * 4.1, unit * 1.02, 0.95);
-      this.shop.put('shop/shelf0', width * 0.02, floor - unit * 2.1, unit * 0.62);
-      this.shop.put('shop/shelf1', width * 0.98, floor - unit * 2.1, unit * 0.62);
+      this.shop.put('window', width * 0.5, floor - unit * 4.1, unit * 1.02, 0.95);
+      this.shop.put('shelf0', width * 0.02, floor - unit * 2.1, unit * 0.62);
+      this.shop.put('shelf1', width * 0.98, floor - unit * 2.1, unit * 0.62);
     } else {
-      this.shop.put('shop/window', width * 0.5, floor - unit * 3.3, unit * 1.25, 0.95);
+      this.shop.put('window', width * 0.5, floor - unit * 3.3, unit * 1.25, 0.95);
       for (const [i, x] of [0.15, 0.85].entries()) {
-        this.shop.put(`shop/shelf${i}`, width * x, floor - unit * 2.4, unit * 0.86);
-        this.shop.put('shop/lamp', width * (i === 0 ? 0.3 : 0.7), unit * (low ? 1.1 : 1.9), unit * 0.72);
+        this.shop.put(i === 0 ? 'shelf0' : 'shelf1', width * x, floor - unit * 2.4, unit * 0.86);
+        this.shop.put('lamp', width * (i === 0 ? 0.3 : 0.7), unit * (low ? 1.1 : 1.9), unit * 0.72);
       }
     }
     this.lineUp(viewport, floor, isTall, low);

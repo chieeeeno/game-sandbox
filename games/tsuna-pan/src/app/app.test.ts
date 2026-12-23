@@ -10,6 +10,7 @@ import { clusters, longestPath } from '../game/links';
 import { VOICES } from '../game/voices';
 import type { Renderer } from '../gfx/renderer';
 import type { ShopView } from '../gfx/shopView';
+import { THEMES } from '../meta/themes';
 import { FakeStore, stubCanvas, stubFullscreen } from '../testing/fakes';
 import { App } from './app';
 import type { Play } from './play';
@@ -174,7 +175,7 @@ describe('App', () => {
     const canvas = document.querySelector('canvas')!;
     const { view } = (app as unknown as { scene: { view: ShopView } }).scene;
     view.update({ width: 390, height: 664 }, 1 / 60);
-    const line = view.root.children[2] as Container;
+    const line = view.root.children[3] as Container;
     const { x, y } = line.children[2]!.position;
     const poke = (): string => {
       canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y }));
@@ -265,6 +266,24 @@ describe('App', () => {
     pressText('けす');
     await vi.waitFor(() => expect(saved().coins).toBe(0));
     expect(saved().breads.berry).toBeUndefined();
+  });
+
+  it('模様を選ぶと、うしろのお店がすぐに変わる。遊ぶ画面も同じ模様になる', async () => {
+    seed({ coins: 1000, theme: 'asa' });
+    boot();
+    await app.openTitle();
+    pressText('もようがえ');
+    await appears('.theme-screen');
+    pressText('ほしぞら');
+    pressText('かう');
+    expect(saved()).toMatchObject({ coins: 1000 - THEMES.hoshi.price, theme: 'hoshi', themes: ['hoshi'] });
+    const scene = (): { theme?: string } => (app as unknown as { scene: { theme?: string } }).scene;
+    await vi.waitFor(() => expect(scene().theme).toBe('hoshi'));
+    expect(has('.theme-screen')).toBe(true);
+    // 前の模様の絵は残さない
+    expect([...store.keys].filter((key) => key.startsWith('shop/asa'))).toEqual([]);
+    await app.play([]);
+    expect(store.keys.has('cloth/hoshi/tall')).toBe(true);
   });
 
   it('注文を見て閉じると、題名に戻る', async () => {

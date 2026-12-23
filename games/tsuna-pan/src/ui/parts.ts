@@ -4,6 +4,7 @@ import type { IconName } from '../art/icons';
 import type { SaveStore, ToggleKey } from '../core/storage';
 import type { BoostId } from '../game/boosts';
 import type { BreadKind } from '../game/breads';
+import type { ThemeChoice, ThemeId } from '../meta/themes';
 import { h } from './dom';
 
 /** 画面から呼び出す操作。 */
@@ -15,6 +16,8 @@ export interface ScreenActions {
   readonly openPrep: () => void;
   /** パンずかん。 */
   readonly openBook: () => void;
+  /** おみせの もようがえ。 */
+  readonly openThemes: () => void;
   /** きょうの ちゅうもん。 */
   readonly openOrders: () => void;
   readonly openSettings: () => void;
@@ -25,6 +28,10 @@ export interface ScreenActions {
   readonly choose: (kind: BreadKind) => void;
   /** レシピを買う。 */
   readonly buy: (kind: BreadKind) => boolean;
+  /** 模様を選ぶ。 */
+  readonly decorate: (choice: ThemeChoice) => void;
+  /** 模様を買って、すぐに使う。 */
+  readonly buyTheme: (id: ThemeId) => boolean;
   readonly toggle: (key: ToggleKey) => boolean;
   /** 振動できる端末か。 */
   readonly canVibrate: boolean;

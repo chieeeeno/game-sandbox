@@ -64,6 +64,26 @@ describe('レシピを買う', () => {
   });
 });
 
+describe('もようがえ', () => {
+  it('買ったものだけが残り、使えない模様は選べない', () => {
+    const storage = memory();
+    const store = new SaveStore(storage);
+    expect([store.themeOn('2026-12-23'), store.themeOn('2026-05-01')]).toEqual(['xmas', 'asa']);
+    expect(store.decorate('hoshi', '2026-12-23')).toBe(false);
+    expect(store.buyTheme('hoshi')).toBe(false);
+    store.data.coins = 2000;
+    expect([store.buyTheme('hoshi'), store.buyTheme('hoshi'), store.buyTheme('asa')]).toEqual([true, false, false]);
+    expect(new SaveStore(storage).data).toMatchObject({ coins: 1100, theme: 'hoshi', themes: ['hoshi'] });
+    expect(store.decorate('auto', '2026-12-23')).toBe(true);
+    expect(store.themeOn('2026-12-23')).toBe('xmas');
+  });
+
+  it('知らない模様や、おかしな名前は取り除く', () => {
+    expect(sanitizeSave({ theme: 'uchu', themes: ['umi', 'uchu', 'umi', 3, 'toString'] })).toMatchObject({ theme: 'auto', themes: ['umi'] });
+    expect(sanitizeSave({ lead: 'toString', breads: { constructor: 5 } }).lead).toBe('tsuna');
+  });
+});
+
 describe('遊んだあと', () => {
   it('最高記録とコインが残り、消したパンが育つ', () => {
     const storage = memory();

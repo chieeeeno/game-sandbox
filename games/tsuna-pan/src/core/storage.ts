@@ -9,6 +9,8 @@ import type { BreadKind } from '../game/breads';
 import { growthOf } from '../meta/levels';
 import { advance, ordersOf } from '../meta/orders';
 import type { Order, PlayResult } from '../meta/orders';
+import { canUse, THEMES, themeOn } from '../meta/themes';
+import type { ThemeChoice, ThemeId } from '../meta/themes';
 import type { DateKey } from './calendar';
 
 /** 保存するデータ。 */
@@ -36,6 +38,10 @@ export interface SaveData {
   guests: number;
   /** きょうの注文の進み具合。 */
   orders: { date: DateKey; progress: number[] };
+  /** おみせの模様の選び方。 */
+  theme: ThemeChoice;
+  /** 買った模様。 */
+  themes: ThemeId[];
 }
 
 /** 入り切りできる設定。 */
@@ -65,7 +71,8 @@ export interface Summary {
 }
 
 const count = (raw: unknown): number => (typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0);
-const isKind = (raw: unknown): raw is BreadKind => typeof raw === 'string' && raw in BREADS;
+const isKind = (raw: unknown): raw is BreadKind => typeof raw === 'string' && Object.hasOwn(BREADS, raw);
+const isTheme = (raw: unknown): raw is ThemeId => typeof raw === 'string' && Object.hasOwn(THEMES, raw);
 const record = (raw: unknown): Record<string, unknown> => (typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {});
 
 /** 読み込んだ内容を検査し、おかしな部分を既定値に置き換える。 */
@@ -91,6 +98,8 @@ export function sanitizeSave(raw: unknown): SaveData {
       date: typeof orders.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(orders.date) ? orders.date : '',
       progress: [0, 1, 2].map((i) => count(Array.isArray(orders.progress) ? orders.progress[i] : 0)),
     },
+    theme: isTheme(source.theme) ? source.theme : 'auto',
+    themes: Array.isArray(source.themes) ? [...new Set(source.themes.filter(isTheme))] : [],
   };
 }
 
@@ -159,6 +168,33 @@ export class SaveStore {
     if (!this.owns(kind) || this.data.lead === kind) return;
     this.data.lead = kind;
     this.save();
+  }
+
+  /** 今日のお店の模様。 */
+  themeOn(date: DateKey): ThemeId {
+    return themeOn(this.data.theme, this.data.themes, date);
+  }
+
+  /** 今日、その模様を使えるか。 */
+  canUseTheme(id: ThemeId, date: DateKey): boolean {
+    return canUse(id, this.data.themes, date);
+  }
+
+  /** 模様を選ぶ。使えないものは選べない。 */
+  decorate(choice: ThemeChoice, date: DateKey): boolean {
+    if (choice !== 'auto' && !this.canUseTheme(choice, date)) return false;
+    this.data.theme = choice;
+    this.save();
+    return true;
+  }
+
+  /** 模様を買う。買ったら、すぐにその模様にする。 */
+  buyTheme(id: ThemeId): boolean {
+    if (THEMES[id].price === 0 || this.data.themes.includes(id) || !this.spend(THEMES[id].price)) return false;
+    this.data.themes.push(id);
+    this.data.theme = id;
+    this.save();
+    return true;
   }
 
   /** コインを使う。足りなければ何もしない。 */

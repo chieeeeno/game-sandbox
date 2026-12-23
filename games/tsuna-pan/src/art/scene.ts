@@ -1,6 +1,9 @@
-/** パン屋さんの中の絵。かご・棚・屋根。盤面の 1 単位を 100 目盛りとして描く。 */
+/** パン屋さんの中の絵。かご・棚・屋根・窓。形はここで描き、模様ごとの色と飾りは looks.ts から受け取る。盤面の 1 単位を 100 目盛りとして描く。 */
 import { outline } from '../game/board';
 import type { BoardShape } from '../game/board';
+import type { ThemeId } from '../meta/themes';
+import { LOOKS } from './looks';
+import type { Look } from './looks';
 import { INK, linear, radial, round, uid } from './svg';
 import type { Art } from './svg';
 
@@ -12,14 +15,14 @@ function rimPath(shape: BoardShape, top: number, grow = 0): string {
   return `M${outline(shape, top).map((p) => `${round((p.x + Math.sign(p.x) * grow) * 100)} ${round(-(p.y - (p.y < 1.3 ? grow : 0)) * 100)}`).join('L')}`;
 }
 
-/** かごの内側に敷いた、水色のチェックの布。パンの暖かい色が引き立つようにする。 */
-export function clothArt(shape: BoardShape, top: number): Art {
+/** かごの内側に敷いた、ななめチェックの布。 */
+export function clothArt(shape: BoardShape, top: number, { cloth: [base, check, shade], motif }: Look = LOOKS.asa): Art {
   const [g, p, s] = [uid('g'), uid('p'), uid('s')];
   const d = `${rimPath(shape, top)}Z`;
   const [w, h] = [shape.width * 100, top * 100];
   return {
-    body: `<defs><pattern id="${p}" width="88" height="88" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="88" height="88" fill="#d9eef8"/><rect width="44" height="88" fill="#a9d5ea" opacity="0.5"/><rect width="88" height="44" fill="#a9d5ea" opacity="0.5"/></pattern>
-${linear(g, [[0, '#4d88a8', 0.4], [0.22, '#4d88a8', 0.05], [0.78, '#4d88a8', 0], [1, '#3f7694', 0.3]])}${linear(s, [[0, '#3f7694', 0.36], [0.07, '#3f7694', 0], [0.93, '#3f7694', 0], [1, '#3f7694', 0.36]], 'x1="0" y1="0" x2="1" y2="0"')}</defs>
+    body: `<defs><pattern id="${p}" width="88" height="88" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="88" height="88" fill="${base}"/><rect width="44" height="88" fill="${check}" opacity="0.5"/><rect width="88" height="44" fill="${check}" opacity="0.5"/>${motif}</pattern>
+${linear(g, [[0, shade, 0.38], [0.22, shade, 0.05], [0.78, shade, 0], [1, shade, 0.3]])}${linear(s, [[0, shade, 0.36], [0.07, shade, 0], [0.93, shade, 0], [1, shade, 0.36]], 'x1="0" y1="0" x2="1" y2="0"')}</defs>
 <path d="${d}" fill="url(#${p})"/><path d="${d}" fill="url(#${g})"/><path d="${d}" fill="url(#${s})"/>`,
     box: { x: -w / 2, y: -h, w, h: h + 20 },
     unit: 100,
@@ -69,30 +72,40 @@ function loaf(kind: number, x: number, y: number): string {
   }
 }
 
-/** パンの並んだ棚。 */
-export function shelfArt(seed: number): Art {
+/** パンの並んだ棚。模様があれば、パンの間に季節の物を置く。縦長の画面では半分しか見えないので、どちらの半分にも 1 つずつ入れる。 */
+export function shelfArt(seed: number, { goods }: Look = LOOKS.asa): Art {
   const order = [[0, 2, 1, 3], [3, 1, 0, 2], [2, 0, 3, 1]][seed % 3]!;
   const id = uid('w');
+  const item = (kind: number, i: number): string => {
+    const x = -240 + i * 160;
+    return goods && (i + seed) % 2 === 1 ? `<g transform="translate(${x} 0)">${goods[i < 2 ? 0 : 1]}</g>` : loaf(kind, x, 0);
+  };
   return {
-    body: `<defs>${linear(id, [[0, '#e8b271'], [1, '#c98a48']])}</defs>${order.map((kind, i) => loaf(kind, -240 + i * 160, 0)).join('')}<path d="M-330 0H330V26H-330Z" fill="url(#${id})" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/><path d="M-270 26C-270 62 -238 66 -232 26M270 26C270 62 238 66 232 26" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round"/>`,
+    body: `<defs>${linear(id, [[0, '#e8b271'], [1, '#c98a48']])}</defs>${order.map(item).join('')}<path d="M-330 0H330V26H-330Z" fill="url(#${id})" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/><path d="M-270 26C-270 62 -238 66 -232 26M270 26C270 62 238 66 232 26" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round"/>`,
     box: { x: -342, y: -160, w: 684, h: 230 },
     unit: 100,
   };
 }
 
-/** 屋根のひらひら 1 枚ぶん。横に並べて使う。 */
-export function awningArt(tone: 'red' | 'white'): Art {
-  const [g, fill, shade] = [uid('a'), tone === 'red' ? '#ff7f86' : '#fffaf0', tone === 'red' ? '#e85c68' : '#f3e2c8'];
+/** 屋根のひらひら 1 枚ぶん。2 色を交互に、横に並べて使う。 */
+export function awningArt(tone: 0 | 1, { roof }: Look = LOOKS.asa): Art {
+  const g = uid('a');
+  const [fill, shade] = roof[tone];
   const d = 'M-60 -160H60V-20C60 34 -60 34 -60 -20Z';
   return { body: `<defs>${linear(g, [[0, shade], [0.35, fill], [1, fill]])}</defs><path d="${d}" fill="url(#${g})" stroke="${INK}" stroke-width="7" stroke-linejoin="round"/><path d="M-60 -28H60" stroke="${shade}" stroke-width="7"/>`, box: { x: -64, y: -160, w: 128, h: 186 }, unit: 100 };
 }
 
-/** 窓。外は、朝の町なみ。 */
-export function windowArt(): Art {
+/** ひらひらの間に下げる、小さな飾り。上の端が原点。 */
+export function charmArt(body: string): Art {
+  return { body, box: { x: -44, y: -16, w: 88, h: 84 }, unit: 100 };
+}
+
+/** 窓。 */
+export function windowArt({ sky, view }: Look = LOOKS.asa): Art {
   const [g, c] = [uid('g'), uid('c')];
   const frame = 'M-150 150V-60C-150 -190 150 -190 150 -60V150Z';
   return {
-    body: `<defs>${linear(g, [[0, '#8fd4f5'], [1, '#e8f8ff']])}<clipPath id="${c}"><path d="${frame}"/></clipPath></defs><path d="${frame}" fill="url(#${g})"/><g clip-path="url(#${c})"><circle cx="78" cy="-78" r="34" fill="#fff3b0"/><g fill="#fff" opacity="0.92"><ellipse cx="-70" cy="-58" rx="46" ry="16"/><ellipse cx="-48" cy="-72" rx="24" ry="18"/><ellipse cx="40" cy="-14" rx="40" ry="13"/></g><path d="M-160 96Q-90 40 -10 84T160 70V160H-160Z" fill="#a9dc84"/><g stroke="${INK}" stroke-width="5" stroke-linejoin="round"><path d="M-104 100V58L-76 34L-48 58V100Z" fill="#fff1d6"/><path d="M-112 60L-76 28L-40 60Z" fill="#ff8f8f"/><path d="M44 104V66L68 46L92 66V104Z" fill="#fff1d6"/><path d="M36 68L68 40L100 68Z" fill="#7fc4e8"/></g></g>
+    body: `<defs>${linear(g, [[0, sky[0]], [1, sky[1]]])}<clipPath id="${c}"><path d="${frame}"/></clipPath></defs><path d="${frame}" fill="url(#${g})"/><g clip-path="url(#${c})">${view}</g>
 <path d="M0 -158V150M-150 14H150" stroke="#fffaf0" stroke-width="16"/><path d="${frame}" fill="none" stroke="${INK}" stroke-width="30" stroke-linejoin="round"/><path d="${frame}" fill="none" stroke="#f0c48a" stroke-width="16" stroke-linejoin="round"/><path d="M-176 158H176V184H-176Z" fill="#f0c48a" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>`,
     box: { x: -186, y: -178, w: 372, h: 370 },
     unit: 100,
@@ -100,7 +113,29 @@ export function windowArt(): Art {
 }
 
 /** 天井から下がるランプ。 */
-export function lampArt(): Art {
+export function lampArt({ lamp }: Look = LOOKS.asa): Art {
   const id = uid('l');
-  return { body: `<defs>${radial(id, [[0, '#fff6c8', 0.95], [1, '#fff0a8', 0]])}</defs><circle cy="28" r="110" fill="url(#${id})"/><path d="M0 -150V-46" stroke="${INK}" stroke-width="8"/><path d="M-20 -48H20L56 18H-56Z" fill="#ff9c8a" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/><path d="M-20 18A20 20 0 0 0 20 18Z" fill="#fff6c8" stroke="${INK}" stroke-width="7"/><path d="M-22 -28L-38 4" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity="0.6"/>`, box: { x: -112, y: -150, w: 224, h: 290 }, unit: 100 };
+  return { body: `<defs>${radial(id, [[0, '#fff6c8', 0.95], [1, '#fff0a8', 0]])}</defs><circle cy="28" r="110" fill="url(#${id})"/><path d="M0 -150V-46" stroke="${INK}" stroke-width="8"/><path d="M-20 -48H20L56 18H-56Z" fill="${lamp}" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/><path d="M-20 18A20 20 0 0 0 20 18Z" fill="#fff6c8" stroke="${INK}" stroke-width="7"/><path d="M-22 -28L-38 4" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity="0.6"/>`, box: { x: -112, y: -150, w: 224, h: 290 }, unit: 100 };
+}
+
+const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
+
+/** 模様の見本。壁・窓・屋根・カウンターと、かごの布を 1 枚にまとめる。 */
+export function themeArt(id: ThemeId): Art {
+  const look = LOOKS[id];
+  const { wall, counter, goods, charms } = look;
+  const [frame, cloth] = [uid('f'), uid('p')];
+  const put = (x: number, y: number, size: number, body: string): string => `<g transform="translate(${x} ${y}) scale(${size})">${body}</g>`;
+  const stripes = [-140, -92, -44, 4, 52, 100].map((x) => `<rect x="${x}" y="-100" width="24" height="200"/>`).join('');
+  const flaps = [0, 1, 2, 3, 4, 5, 6].map((i) => put(-150 + i * 50, -72, 0.42, awningArt((i % 2) as 0 | 1, look).body)).join('');
+  const hung = charms ? [0, 1, 2, 3, 4, 5].map((i) => put(-125 + i * 50, -80, 0.62, charms[i % 2]!)).join('') : '';
+  const [left, right] = goods ?? [loaf(1, 0, 0), loaf(0, 0, 0)];
+  return {
+    body: `<defs><clipPath id="${frame}"><rect x="-150" y="-100" width="300" height="200" rx="26"/></clipPath><pattern id="${cloth}" width="88" height="88" patternUnits="userSpaceOnUse" patternTransform="rotate(45) scale(0.42)"><rect width="88" height="88" fill="${look.cloth[0]}"/><rect width="44" height="88" fill="${look.cloth[1]}" opacity="0.5"/><rect width="88" height="44" fill="${look.cloth[1]}" opacity="0.5"/>${look.motif}</pattern></defs>
+<g clip-path="url(#${frame})"><rect x="-150" y="-100" width="300" height="200" fill="${hex(wall[0])}"/><g fill="${hex(wall[1])}" opacity="0.6">${stripes}</g>${put(0, 2, 0.42, windowArt(look).body)}
+<rect x="-150" y="58" width="300" height="50" fill="${hex(counter[1])}"/><rect x="-150" y="58" width="300" height="13" fill="${hex(counter[0])}"/><path d="M-150 58H150" stroke="${INK}" stroke-width="5"/>${put(-99, 66, 0.68, left)}${put(99, 66, 0.68, right)}
+<path d="M-58 64H58L46 92Q34 84 23 92Q11 100 0 92Q-11 84 -23 92Q-34 100 -46 92Z" fill="url(#${cloth})" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>${flaps}${hung}</g>`,
+    box: { x: -150, y: -100, w: 300, h: 200 },
+    unit: 100,
+  };
 }

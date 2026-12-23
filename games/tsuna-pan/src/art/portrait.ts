@@ -1,7 +1,9 @@
 /** メニューなどで、画像としてそのまま使うパンの絵。 */
 import type { BreadKind } from '../game/breads';
+import type { ThemeId } from '../meta/themes';
 import { breadArt } from './breads';
 import type { BreadFace } from './breads';
+import { themeArt } from './scene';
 import { INK, toDataUrl } from './svg';
 import type { Art } from './svg';
 
@@ -28,4 +30,9 @@ export function chefArt(face: BreadFace = 'happy'): Art {
 /** 帽子をかぶったツナの URL。 */
 export function chefImage(face: BreadFace = 'happy'): string {
   return cached(`chef/${face}`, () => chefArt(face));
+}
+
+/** 模様の見本の URL。 */
+export function themeImage(id: ThemeId): string {
+  return cached(`theme/${id}`, () => themeArt(id));
 }

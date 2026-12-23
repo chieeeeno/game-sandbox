@@ -1,7 +1,7 @@
 /** 題名・遊ぶ準備・パンずかんの画面。 */
 import { icon } from '../art/icons';
 import type { IconName } from '../art/icons';
-import { breadImage, chefImage } from '../art/portrait';
+import { breadImage, chefImage, themeImage } from '../art/portrait';
 import type { DateKey } from '../core/calendar';
 import type { SaveStore } from '../core/storage';
 import { BOOST_IDS, BOOSTS } from '../game/boosts';
@@ -11,6 +11,8 @@ import type { BreadKind } from '../game/breads';
 import { describe, MAX_LEVEL } from '../game/skills';
 import { VOICES } from '../game/voices';
 import { growthOf } from '../meta/levels';
+import { choiceOn, seasonOf, THEME_IDS, THEMES } from '../meta/themes';
+import type { ThemeChoice, ThemeId } from '../meta/themes';
 import { formatScore, h } from './dom';
 import { logoSvg } from './logo';
 import { coinChip, dialog, iconButton, meter, picture, speech, textButton, wideButton } from './parts';
@@ -35,6 +37,7 @@ export function titleScreen(save: SaveStore, actions: ScreenActions, today: Date
     h('nav', { class: 'title-tiles' },
       tile('order', 'ちゅうもん', 'yellow', plays > 0 && isOrderLeft ? '！' : null, go(actions.openOrders)),
       tile('book', 'パンずかん', 'green', save.canBuy ? 'かえる' : null, go(actions.openBook)),
+      tile('paint', 'もようがえ', 'pink', null, go(actions.openThemes)),
       tile('help', 'あそびかた', 'blue', null, go(actions.openHelp))),
     h('div', { class: 'corner top-right' }, wideButton(actions), iconButton('gear', 'せってい', 'blue', go(actions.openSettings))),
     plays > 0 && h('div', { class: 'corner top-left' }, coinChip(save.data.coins)));
@@ -151,6 +154,66 @@ export function bookScreen(save: SaveStore, actions: ScreenActions): HTMLElement
   };
   root.append(
     h('header', { class: 'head' }, iconButton('back', 'もどる', 'pink', () => { actions.click(); actions.openTitle(); }), h('h1', { class: 'sign' }, 'パンずかん'), coins),
+    h('div', { class: 'book-pages' }, grid));
+  show();
+  return root;
+}
+
+/** '12-25' を「12がつ 25にち」にする。 */
+const dayName = (day: string): string => day.split('-').map(Number).map((n, i) => `${n}${i === 0 ? 'がつ' : 'にち'}`).join(' ');
+
+/** おみせの もようがえ。うしろのお店が、選んだとおりにすぐ変わる。 */
+export function themeScreen(save: SaveStore, actions: ScreenActions, today: DateKey): HTMLElement {
+  const coins = h('div', { class: 'coins' });
+  const grid = h('div', { class: 'cards themes' });
+  const root = h('section', { class: 'screen book-screen theme-screen' });
+  const isOwned = (id: ThemeId): boolean => THEMES[id].price === 0 || save.data.themes.includes(id);
+
+  const open = (choice: ThemeChoice): void => {
+    // おまかせなら、今日の季節の模様を見本にする
+    const id = choice === 'auto' ? seasonOf(today) ?? 'asa' : choice;
+    const { name, text, price, season } = THEMES[id];
+    const usable = choice === 'auto' || save.canUseTheme(id, today);
+    const isPoor = price > save.data.coins;
+    const close = (): void => detail.remove();
+    const buy = (): void => {
+      if (!actions.buyTheme(id)) return actions.denied();
+      show();
+      close();
+    };
+    const detail = dialog('theme-panel', choice === 'auto' ? 'きせつ まかせ' : name,
+      picture(themeImage(id), 'theme-photo'),
+      h('p', { class: 'bread-text' }, choice === 'auto' ? 'きせつが くると おみせが ひとりでに かわるよ。いまは この もよう' : text),
+      season !== undefined && choice !== 'auto' && !isOwned(id) && h('p', { class: 'panel-note' }, usable ? `${dayName(season[1])}までは むりょう！` : `${dayName(season[0])}から ${dayName(season[1])}までは むりょう`),
+      h('div', { class: 'panel-buttons row' },
+        textButton('back', 'もどる', 'blue', () => { actions.click(); close(); }),
+        usable
+          ? textButton('check', 'これに する', 'pink', () => { actions.click(); actions.decorate(choice); show(); close(); })
+          : textButton('coin', isPoor ? `あと ${formatScore(price - save.data.coins)}` : `${formatScore(price)}で かう`, isPoor ? 'gray' : 'pink', buy)),
+      // 季節の間は買わなくても使えるけれど、ずっと使いたい人のために
+      choice !== 'auto' && usable && !isOwned(id) && h('button', { class: 'quiet', onClick: buy }, `コイン ${formatScore(price)}で ずっと つかえるように する`));
+    root.append(detail);
+  };
+
+  const card = (choice: ThemeChoice): HTMLElement => {
+    const id = choice === 'auto' ? seasonOf(today) ?? 'asa' : choice;
+    const { name, price } = THEMES[id];
+    const isOn = choiceOn(save.data.theme, save.data.themes, today) === choice;
+    const title = choice === 'auto' ? 'きせつ まかせ' : name;
+    const button = h('button', { class: `card theme-card${isOn ? ' is-on' : ''}`, label: title, onClick: () => { actions.click(); open(choice); } }, picture(themeImage(id)), h('b', {}, title));
+    if (isOn) button.append(h('small', { class: 'theme-now' }, 'つかってるよ'));
+    else if (choice === 'auto') button.append(h('small', {}, 'じどうで かわる'));
+    else if (isOwned(id)) button.append(h('small', {}, 'もってる'));
+    else if (save.canUseTheme(id, today)) button.append(h('small', { class: 'theme-free' }, 'いまだけ むりょう'));
+    else button.append(h('span', { class: `price${price <= save.data.coins ? ' is-ready' : ''}`, html: icon('coin') }, h('b', {}, formatScore(price))));
+    return button;
+  };
+  const show = (): void => {
+    coins.replaceChildren(coinChip(save.data.coins));
+    grid.replaceChildren(...(['auto', ...THEME_IDS] as const).map(card));
+  };
+  root.append(
+    h('header', { class: 'head' }, iconButton('back', 'もどる', 'pink', () => { actions.click(); actions.openTitle(); }), h('h1', { class: 'sign' }, 'もようがえ'), coins),
     h('div', { class: 'book-pages' }, grid));
   show();
   return root;

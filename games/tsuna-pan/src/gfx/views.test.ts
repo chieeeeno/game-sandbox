@@ -7,15 +7,19 @@ import { BREAD_KINDS, BREADS, STARTERS } from '../game/breads';
 import type { BreadKind } from '../game/breads';
 import { clusters, longestPath } from '../game/links';
 import { Session } from '../game/session';
+import { THEME_IDS } from '../meta/themes';
+import type { ThemeId } from '../meta/themes';
 import { FakeStore, stubCanvas } from '../testing/fakes';
 import { BoardView } from './boardView';
 import { FLIGHT_TIME } from './flights';
-import { NO_INSETS } from './layout';
-import { bakeBreads, bakePlay, bakeShop, isUnused } from './library';
+import { layoutOf, NO_INSETS } from './layout';
+import type { Viewport } from './layout';
+import { bakeBreads, bakePlay, bakeShop, isOldLook, isUnused } from './library';
 import { blend } from './palette';
 import { CAST, ShopView } from './shopView';
 import { along } from './skillFx';
 import type { TextureStore } from './textures';
+import { Weather } from './weather';
 
 const PHONE = { width: 390, height: 664 };
 const LAND = { width: 844, height: 390 };
@@ -26,12 +30,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function open(lead: BreadKind = 'tsuna'): { session: Session; view: BoardView; run: (seconds: number, each?: () => void) => void } {
+function open(lead: BreadKind = 'tsuna', theme: ThemeId = 'asa', viewport: Viewport = PHONE): { session: Session; view: BoardView; run: (seconds: number, each?: () => void) => void } {
   const others = STARTERS.filter((kind) => kind !== lead).slice(0, 4);
-  const session = new Session({ lead, others, seed: 7, levelOf: () => 6, boosts: ['bombs'] });
+  const session = new Session({ lead, others, seed: 7, levelOf: () => 6, boosts: ['bombs'], shape: layoutOf(viewport).shape });
   const store = new FakeStore() as unknown as TextureStore;
-  void bakePlay(store, [lead, ...others], lead);
-  const view = new BoardView(store, session, PHONE, NO_INSETS);
+  void bakePlay(store, [lead, ...others], lead, theme);
+  const view = new BoardView(store, session, viewport, NO_INSETS, theme);
   const run = (seconds: number, each: () => void = () => undefined): void => {
     for (let t = 0; t < seconds; t += STEP) {
       session.step();
@@ -110,11 +114,11 @@ describe('遊んでいる画面', () => {
 describe('お店の背景', () => {
   it.each([['縦', PHONE], ['横', LAND], ['PC', { width: 1280, height: 720 }], ['小さい横', { width: 640, height: 280 }]] as const)('%s の画面で、パンが画面の中に並ぶ', (_name, viewport) => {
     const store = new FakeStore() as unknown as TextureStore;
-    void bakeShop(store);
+    void bakeShop(store, 'asa');
     void bakeBreads(store, [], CAST);
-    const view = new ShopView(store, true);
+    const view = new ShopView(store, true, 'asa');
     for (let i = 0; i < 200; i++) view.update(viewport, 1 / 60);
-    const line = view.root.children[2] as Container;
+    const line = view.root.children[3] as Container;
     expect(line.children).toHaveLength(CAST.length);
     for (const child of line.children) {
       expect(child.position.x).toBeGreaterThan(0);
@@ -126,6 +130,42 @@ describe('お店の背景', () => {
     expect(hit?.kind).toBe(CAST[0]);
     expect(hit!.y).toBeLessThan(first.position.y);
     expect(view.poke(viewport.width / 2, -400)).toBeNull();
+  });
+});
+
+describe('もようがえ', () => {
+  it.each(THEME_IDS)('%s の模様で、お店も、遊んでいる画面も描ける', (theme) => {
+    const store = new FakeStore() as unknown as TextureStore;
+    void bakeShop(store, theme);
+    const shop = new ShopView(store, false, theme);
+    for (let i = 0; i < 90; i++) shop.update({ width: 1280, height: 720 }, 1 / 60);
+    shop.destroy();
+    const { view, run } = open('moka', theme, LAND);
+    run(2);
+    view.resize(PHONE, NO_INSETS);
+    run(0.2);
+    view.destroy();
+  });
+
+  it('花びらや雪は、開いたときから舞っていて、増えすぎない', () => {
+    const count = (kind: 'petal' | 'snow' | 'spark' | null, viewport: Viewport, seconds: number): number => {
+      const store = new FakeStore() as unknown as TextureStore;
+      void bakeShop(store, 'asa');
+      const weather = new Weather(store, kind);
+      for (let t = 0; t < seconds; t += 1 / 30) weather.update(viewport, 1 / 30);
+      return weather.root.children.length;
+    };
+    const start = count('petal', PHONE, 0.1);
+    expect(start).toBeGreaterThan(10);
+    expect(Math.abs(count('petal', PHONE, 30) - start)).toBeLessThan(start * 0.4);
+    expect(count('snow', { width: 2560, height: 1440 }, 40)).toBeLessThan(320);
+    expect(count('spark', LAND, 5)).toBeGreaterThan(3);
+    expect(count(null, LAND, 5)).toBe(0);
+  });
+
+  it('前の模様の絵だけを捨てる', () => {
+    const old = (key: string): boolean => isOldLook(key, 'xmas');
+    expect(['shop/asa/window', 'cloth/asa/tall', 'shop/xmas/window', 'cloth/xmas/wide', 'basket/tall/rim', 'particle/snow', 'hero/tsuna/idle'].map(old)).toEqual([true, true, false, false, false, false, false]);
   });
 });
 
@@ -144,6 +184,6 @@ describe('細かな部品', () => {
 
   it('使わないパンの絵だけを捨てる', () => {
     const useless = (key: string): boolean => isUnused(key, ['tsuna', 'moka'], ['tsuna']);
-    expect(['bread/piyo/idle', 'bread/moka/idle', 'hero/moka/idle', 'hero/tsuna/wow', 'shop/lamp', 'bomb/corn'].map(useless)).toEqual([true, false, true, false, false, false]);
+    expect(['bread/piyo/idle', 'bread/moka/idle', 'hero/moka/idle', 'hero/tsuna/wow', 'shop/asa/lamp', 'bomb/corn'].map(useless)).toEqual([true, false, true, false, false, false]);
   });
 });

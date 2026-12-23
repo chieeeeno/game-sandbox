@@ -1,5 +1,6 @@
 /** 遊んでいる画面。かごと中のパン、つないだ印、消えるときの演出を描く。 */
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
+import { LOOKS } from '../art/looks';
 import { clamp, damp, distance } from '../core/math';
 import type { Vec } from '../core/math';
 import { createRandom } from '../core/random';
@@ -11,6 +12,7 @@ import type { BreadKind } from '../game/breads';
 import type { GameEvent, Popped } from '../game/events';
 import { canLink, isNear } from '../game/links';
 import type { Session } from '../game/session';
+import type { ThemeId } from '../meta/themes';
 import { FONT } from '../ui/font';
 import { prefersCalm } from './calm';
 import { Flights, FLIGHT_TIME } from './flights';
@@ -24,6 +26,7 @@ import { Popups } from './popups';
 import { Awning, Shop } from './shop';
 import { SkillFx } from './skillFx';
 import type { TextureStore } from './textures';
+import { Weather } from './weather';
 
 const INK = 0x5b3a2e;
 
@@ -42,6 +45,7 @@ export class BoardView {
   /** 今の割りつけ。画面の部品も、これに合わせて並べる。 */
   layout: Layout;
   private readonly shop: Shop;
+  private readonly weather: Weather;
   private readonly glow = new Graphics();
   /** 盤面の単位で描く入れ物。原点はかごの底のまんなか。 */
   private readonly world = new Container();
@@ -73,14 +77,15 @@ export class BoardView {
   private sprinkle = 0;
   private counterPop = 0;
 
-  constructor(private readonly store: TextureStore, private readonly session: Session, private viewport: Viewport, insets: Insets) {
+  constructor(private readonly store: TextureStore, private readonly session: Session, private viewport: Viewport, insets: Insets, private readonly theme: ThemeId = 'asa') {
     this.layout = layoutOf(viewport, insets);
-    this.shop = new Shop(store);
+    this.shop = new Shop(store, theme);
+    this.weather = new Weather(store, LOOKS[theme].weather);
     this.particles = new Particles(store);
     this.fx = new SkillFx(store, this.particles, (strength) => this.quake(strength));
-    this.awning = new Awning(store);
+    this.awning = new Awning(store, theme);
     this.flights = new Flights(store);
-    this.rays = store.sprite('shop/rays');
+    this.rays = store.sprite('particle/rays');
     this.rays.alpha = 0;
     this.rays.mask = this.stencils[0];
     this.fx.root.mask = this.stencils[1];
@@ -90,7 +95,7 @@ export class BoardView {
     this.counter.anchor.set(0.5);
     this.counter.visible = false;
     this.world.addChild(this.cloth, this.veil, ...this.stencils, this.rays, this.pieces, this.fx.root, this.particles.root, this.rim, this.gauge);
-    this.root.addChild(this.shop.root, this.glow, this.world, this.awning.root, this.flights.root, this.counter, this.popups.root);
+    this.root.addChild(this.shop.root, this.weather.root, this.glow, this.world, this.awning.root, this.flights.root, this.counter, this.popups.root);
     this.arrange();
   }
 
@@ -119,6 +124,8 @@ export class BoardView {
   update(dt: number, alpha: number): void {
     this.time += dt;
     this.timeline.update(dt);
+    // 縦長の画面ではかごでほとんど隠れるので、横に余りのあるときだけ降らせる
+    if (this.layout.shape === 'wide') this.weather.update(this.viewport, dt);
     this.updatePieces(dt, alpha);
     this.drawLinks();
     this.updateMood(dt);
@@ -237,7 +244,7 @@ export class BoardView {
     const { shape, scale, origin, frame, roof } = layout;
     this.world.scale.set(scale);
     this.world.position.set(origin.x, origin.y);
-    this.store.swap(this.cloth, `basket/${shape}/cloth`);
+    this.store.swap(this.cloth, `cloth/${this.theme}/${shape}`);
     this.store.swap(this.rim, `basket/${shape}/rim`);
     const inside = outline(this.shape, this.shape.height + BASKET_TOP).flatMap((p) => [p.x, -p.y]);
     for (const area of [this.veil, ...this.stencils]) area.clear().poly(inside).fill(0xffffff);
@@ -250,7 +257,7 @@ export class BoardView {
     // 横に余っているときは、棚を飾る。背の低い画面では、お客さんに重なるので出さない
     if (side > 170 && viewport.height > 480) {
       const unit = clamp(side / 7.2, 16, 60);
-      for (const [i, x] of [side / 2, viewport.width - side / 2].entries()) this.shop.put(`shop/shelf${i}`, x, frame.top + frame.height * 0.52, unit, 0.9);
+      for (const [i, x] of [side / 2, viewport.width - side / 2].entries()) this.shop.put(i === 0 ? 'shelf0' : 'shelf1', x, frame.top + frame.height * 0.52, unit, 0.9);
     }
     this.awning.resize(viewport, roof + 6);
   }
@@ -335,7 +342,7 @@ export class BoardView {
     this.rays.alpha = this.fever * 0.7;
     this.rays.rotation += dt * 0.35;
     this.rays.position.set(0, -shape.height * 0.45);
-    this.rays.scale.set((shape.width / 16) * 1.15 * this.store.get('shop/rays').metersPerPixel);
+    this.rays.scale.set((shape.width / 16) * 1.15 * this.store.get('particle/rays').metersPerPixel);
     this.rim.tint = blend(0xffffff, 0xfff0a8, this.fever * (0.6 + Math.sin(this.time * 12) * 0.4));
     this.glow.clear();
     if (this.fever > 0.02) this.glow.rect(0, 0, this.viewport.width, this.viewport.height).fill({ color: 0xff9a3c, alpha: this.fever * 0.42 });

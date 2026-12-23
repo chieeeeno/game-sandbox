@@ -4,6 +4,7 @@ import { MAX_LEVEL } from '../game/skills';
 import { growthOf, needAt } from './levels';
 import { advance, ordersOf } from './orders';
 import type { PlayResult } from './orders';
+import { canUse, seasonOf, THEME_IDS, themeOn, THEMES } from './themes';
 
 describe('レベル', () => {
   it('消した数だけ育ち、いちばん上で止まる', () => {
@@ -48,5 +49,25 @@ describe('きょうの ちゅうもん', () => {
       const step = order.read(result({ popped: Object.fromEntries(STARTERS.map((kind) => [kind, 10])) }));
       expect(step, order.text).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('もようがえ', () => {
+  const YEAR = Array.from({ length: 365 }, (_, i) => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10));
+
+  it('季節の始まりと終わりの日も、その季節の模様になる', () => {
+    expect(['2026-12-01', '2026-12-25', '2026-12-26', '2027-03-15', '2027-04-20', '2027-04-21', '2027-07-01', '2027-08-31', '2027-10-31', '2027-11-01'].map(seasonOf)).toEqual(['xmas', 'xmas', null, 'sakura', 'sakura', null, 'umi', 'umi', 'hallo', null]);
+  });
+
+  it('季節どうしは重ならない', () => {
+    for (const day of YEAR) expect(THEME_IDS.filter((id) => { const { season } = THEMES[id]; return season && season[0] <= day.slice(5) && day.slice(5) <= season[1]; }).length).toBeLessThanOrEqual(1);
+  });
+
+  it('おまかせなら季節に合わせ、選んだ模様が使えなくなったら、おまかせに戻る', () => {
+    expect([themeOn('auto', [], '2026-12-10'), themeOn('auto', [], '2027-02-10')]).toEqual(['xmas', 'asa']);
+    expect([themeOn('xmas', [], '2026-12-10'), themeOn('xmas', [], '2027-02-10'), themeOn('xmas', ['xmas'], '2027-02-10')]).toEqual(['xmas', 'asa', 'xmas']);
+    // 季節の間でも、いつもの模様を選べる
+    expect(themeOn('asa', [], '2026-12-10')).toBe('asa');
+    expect([canUse('hoshi', [], '2026-12-10'), canUse('hoshi', ['hoshi'], '2026-12-10')]).toEqual([false, true]);
   });
 });

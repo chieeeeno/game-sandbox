@@ -10,6 +10,7 @@ import type { Visit } from '../game/guests';
 import { Session } from '../game/session';
 import type { Stats } from '../game/session';
 import { VOICES } from '../game/voices';
+import { THEMES } from '../meta/themes';
 import { layoutOf } from '../gfx/layout';
 import { helpDialog, ordersDialog, pauseDialog, resultDialog, settingsDialog } from './dialogs';
 import { homeScreenDialog } from './guide';
@@ -17,13 +18,13 @@ import { Hud } from './hud';
 import { Partner } from './partner';
 import { quickButtons } from './parts';
 import type { ScreenActions } from './parts';
-import { bookScreen, prepScreen, titleScreen } from './screens';
+import { bookScreen, prepScreen, themeScreen, titleScreen } from './screens';
 import { canShare, share } from './share';
 
 const TODAY = '2026-12-23';
 const make = (save = new SaveStore(null), more: Partial<ScreenActions> = {}): ScreenActions => ({
-  openTitle: vi.fn(), start: vi.fn(), openPrep: vi.fn(), openBook: vi.fn(), openOrders: vi.fn(), openSettings: vi.fn(), openHelp: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(),
-  choose: vi.fn((kind) => save.choose(kind)), buy: vi.fn((kind) => save.buy(kind)), toggle: vi.fn((key) => save.toggle(key)), canVibrate: false, widen: null, ...more,
+  openTitle: vi.fn(), start: vi.fn(), openPrep: vi.fn(), openBook: vi.fn(), openThemes: vi.fn(), openOrders: vi.fn(), openSettings: vi.fn(), openHelp: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(),
+  choose: vi.fn((kind) => save.choose(kind)), buy: vi.fn((kind) => save.buy(kind)), decorate: vi.fn((choice) => void save.decorate(choice, TODAY)), buyTheme: vi.fn((id) => save.buyTheme(id)), toggle: vi.fn((key) => save.toggle(key)), canVibrate: false, widen: null, ...more,
 });
 const button = (root: HTMLElement, text: string): HTMLButtonElement => {
   const found = [...root.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').includes(text));
@@ -53,8 +54,8 @@ describe('題名', () => {
   it('それぞれの画面へ行ける', () => {
     const actions = make();
     const title = titleScreen(new SaveStore(null), actions, TODAY);
-    for (const name of ['あそぶ', 'ちゅうもん', 'パンずかん', 'あそびかた', 'せってい']) press(title, name);
-    for (const open of [actions.start, actions.openOrders, actions.openBook, actions.openHelp, actions.openSettings]) expect(open).toHaveBeenCalledOnce();
+    for (const name of ['あそぶ', 'ちゅうもん', 'パンずかん', 'もようがえ', 'あそびかた', 'せってい']) press(title, name);
+    for (const open of [actions.start, actions.openOrders, actions.openBook, actions.openThemes, actions.openHelp, actions.openSettings]) expect(open).toHaveBeenCalledOnce();
   });
 
   it('買えるパンがあるときや、注文が残っているときに印をつける', () => {
@@ -121,6 +122,52 @@ describe('パンずかん', () => {
     expect(actions.denied).toHaveBeenCalledOnce();
     expect(save.owns('berry')).toBe(false);
     press(book, 'もどる');
+  });
+});
+
+describe('もようがえ', () => {
+  const marks = (screen: HTMLElement): (string | null | undefined)[] => [...screen.querySelectorAll('.theme-card')].map((card) => card.lastElementChild?.textContent);
+
+  it('季節の模様は、その間だけ買わなくても使える', () => {
+    const save = rich(0);
+    const actions = make(save);
+    const screen = themeScreen(save, actions, TODAY);
+    expect(marks(screen)).toEqual(['つかってるよ', 'もってる', '600', '600', '600', 'いまだけ むりょう', '900']);
+    press(screen, 'クリスマス');
+    expect(screen.querySelector('.theme-panel')?.textContent).toContain('12がつ 25にちまでは むりょう');
+    press(screen, 'これに する');
+    expect(actions.decorate).toHaveBeenCalledWith('xmas');
+    expect(marks(screen)[5]).toBe('つかってるよ');
+    // 季節が過ぎたら、値段がつく
+    const after = marks(themeScreen(save, actions, '2026-12-26'));
+    expect([after[5], after[0]]).toEqual(['600', 'つかってるよ']);
+  });
+
+  it('買うとすぐに使える。足りなければ、あといくらかを教える', () => {
+    const save = rich(THEMES.hoshi.price);
+    const actions = make(save);
+    const screen = themeScreen(save, actions, '2026-05-10');
+    press(screen, 'ほしぞら');
+    press(screen, 'かう');
+    expect(save.data).toMatchObject({ coins: 0, theme: 'hoshi', themes: ['hoshi'] });
+    expect(screen.querySelector('.theme-panel')).toBeNull();
+    expect(marks(screen)[6]).toBe('つかってるよ');
+    press(screen, 'さくら');
+    press(screen, 'あと 600');
+    expect(actions.denied).toHaveBeenCalledOnce();
+    press(screen, 'もどる');
+    press(screen, 'きせつ まかせ');
+    press(screen, 'これに する');
+    expect(save.data.theme).toBe('auto');
+  });
+
+  it('季節の間でも、ずっと使えるように買っておける', () => {
+    const save = rich(THEMES.xmas.price);
+    const screen = themeScreen(save, make(save), TODAY);
+    press(screen, 'クリスマス');
+    press(screen, 'ずっと つかえるように');
+    expect(save.data.themes).toEqual(['xmas']);
+    expect(save.themeOn('2027-02-01')).toBe('xmas');
   });
 });
 

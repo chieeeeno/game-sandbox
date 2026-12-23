@@ -3,14 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { SHAPES } from '../game/board';
 import { BREAD_KINDS } from '../game/breads';
 import { GUEST_IDS } from '../game/guests';
+import { THEME_IDS } from '../meta/themes';
 import { logoSvg } from '../ui/logo';
 import { bombArt } from './bombs';
 import { BOARD_FACES, BREAD_FACES, breadArt } from './breads';
 import { PARTICLE_KINDS, particleArt } from './effects';
 import { GUEST_MOODS, guestArt, guestImage } from './guests';
 import { icon } from './icons';
-import { breadImage, chefArt, chefImage } from './portrait';
-import { awningArt, clothArt, lampArt, raysArt, rimArt, shelfArt, windowArt } from './scene';
+import { breadImage, chefArt, chefImage, themeImage } from './portrait';
+import { LOOKS } from './looks';
+import { awningArt, charmArt, clothArt, lampArt, raysArt, rimArt, shelfArt, themeArt, windowArt } from './scene';
 import { toDataUrl, toSvg } from './svg';
 import type { Art } from './svg';
 
@@ -77,10 +79,19 @@ describe('ボムとお店', () => {
   });
 
   it('背景・粒・アイコン・ロゴが描ける', () => {
-    for (const art of [awningArt('red'), awningArt('white'), windowArt(), lampArt(), raysArt(), ...[0, 1, 2].map(shelfArt)]) expectDrawable(art, 'shop');
+    expectDrawable(raysArt(), 'rays');
     for (const kind of PARTICLE_KINDS) expectDrawable(particleArt(kind), kind);
     for (const name of ['pause', 'shake', 'coin', 'order', 'clock', 'expand', 'shrink', 'musicOff', 'crown', 'help'] as const) expect(icon(name)).toMatch(/^<svg.*<\/svg>$/s);
     expect(logoSvg()).toContain('つなパン！');
+  });
+
+  it.each(THEME_IDS)('模様「%s」の、お店の部品と見本が描ける', (id) => {
+    const look = LOOKS[id];
+    const parts = [awningArt(0, look), awningArt(1, look), windowArt(look), lampArt(look), shelfArt(0, look), shelfArt(1, look), clothArt(SHAPES.wide, 7.5, look), ...(look.charms ?? []).map(charmArt)];
+    parts.forEach((art, i) => expectDrawable(art, `${id} の ${i} 番目`));
+    expectDrawable(themeArt(id), id);
+    expect(themeImage(id)).toBe(themeImage(id));
+    if (look.weather) expect(PARTICLE_KINDS).toContain(look.weather);
   });
 
   it('SVG を画像の URL にしても、中身は変わらない', () => {
