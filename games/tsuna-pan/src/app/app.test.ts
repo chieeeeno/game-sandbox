@@ -10,6 +10,7 @@ import { clusters, longestPath } from '../game/links';
 import { VOICES } from '../game/voices';
 import type { Renderer } from '../gfx/renderer';
 import type { ShopView } from '../gfx/shopView';
+import { CARDS } from '../meta/stamps';
 import { THEMES } from '../meta/themes';
 import { FakeStore, stubCanvas, stubFullscreen } from '../testing/fakes';
 import { App } from './app';
@@ -169,7 +170,7 @@ describe('App', () => {
   });
 
   it('題名でパンをつつくと、ひとこと話す。もう一度つつくと、ちがうことを言う', async () => {
-    seed();
+    seed({ lead: 'moka' });
     boot();
     await app.openTitle();
     const canvas = document.querySelector('canvas')!;
@@ -183,7 +184,8 @@ describe('App', () => {
       return ui.querySelector('.speech')!.textContent!;
     };
     const said = [poke(), poke(), poke()];
-    expect(said.slice(0, 2)).toEqual([...VOICES.tsuna.poke]);
+    // まんなかにいるのは、相棒のパン
+    expect(said.slice(0, 2)).toEqual([...VOICES.moka.poke]);
     expect(said[2]).toBe(said[0]);
     canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX: 5, clientY: -300 }));
     expect(ui.querySelectorAll('.speech')).toHaveLength(1);
@@ -284,6 +286,20 @@ describe('App', () => {
     expect([...store.keys].filter((key) => key.startsWith('shop/asa'))).toEqual([]);
     await app.play([]);
     expect(store.keys.has('cloth/hoshi/tall')).toBe(true);
+  });
+
+  it('スタンプカードがそろうと題名に印が出て、次のカードに替えられる', async () => {
+    seed({ stamps: { card: 0, progress: CARDS[0]!.missions.map(({ goal }) => goal) } });
+    boot();
+    await app.openTitle();
+    expect(ui.querySelector('.title-tiles')?.textContent).toContain('そろった');
+    pressText('スタンプ');
+    expect(ui.querySelectorAll('.stamp-mark')).toHaveLength(9);
+    pressText('つぎの カード');
+    expect(saved().stamps).toEqual({ card: 1, progress: [0, 0, 0, 0, 0, 0, 0, 0, 0] });
+    expect(ui.querySelector('.stamp-name')?.textContent).toContain(CARDS[1]!.name);
+    pressText('とじる');
+    expect(ui.querySelector('.title-tiles')?.textContent).not.toContain('そろった');
   });
 
   it('注文を見て閉じると、題名に戻る', async () => {

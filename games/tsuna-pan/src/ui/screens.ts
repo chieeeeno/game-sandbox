@@ -13,6 +13,7 @@ import { describe, MAX_LEVEL } from '../game/skills';
 import { VOICES } from '../game/voices';
 import { growthOf } from '../meta/levels';
 import { rankOf, RANKS } from '../meta/ranks';
+import { isComplete } from '../meta/stamps';
 import { choiceOn, seasonOf, THEME_IDS, THEMES } from '../meta/themes';
 import type { ThemeChoice, ThemeId } from '../meta/themes';
 import { formatScore, h } from './dom';
@@ -40,10 +41,10 @@ export function titleScreen(save: SaveStore, actions: ScreenActions, today: Date
     h('div', { class: 'title-menu' }, textButton('play', 'あそぶ', 'pink big', go(actions.start))),
     h('nav', { class: 'title-tiles' },
       tile('order', 'ちゅうもん', 'yellow', plays > 0 && isOrderLeft ? '！' : null, go(actions.openOrders)),
+      tile('stamp', 'スタンプ', 'violet', isComplete(save.data.stamps) ? 'そろった' : null, go(actions.openStamps)),
       tile('book', 'パンずかん', 'green', save.canBuy ? 'かえる' : null, go(actions.openBook)),
-      tile('paint', 'もようがえ', 'pink', null, go(actions.openThemes)),
-      tile('help', 'あそびかた', 'blue', null, go(actions.openHelp))),
-    h('div', { class: 'corner top-right' }, wideButton(actions), iconButton('gear', 'せってい', 'blue', go(actions.openSettings))),
+      tile('paint', 'もようがえ', 'orange', null, go(actions.openThemes))),
+    h('div', { class: 'corner top-right' }, wideButton(actions), iconButton('help', 'あそびかた', 'blue', go(actions.openHelp)), iconButton('gear', 'せってい', 'blue', go(actions.openSettings))),
     plays > 0 && h('div', { class: 'corner top-left' }, coinChip(save.data.coins)));
 }
 

@@ -15,6 +15,7 @@ import { breadImage, chefArt, chefImage, themeImage } from './portrait';
 import { LOOKS } from './looks';
 import { medalArt, medalImage } from './medals';
 import { awningArt, charmArt, clothArt, lampArt, raysArt, rimArt, shelfArt, themeArt, windowArt } from './scene';
+import { stampArt, stampImage } from './stamps';
 import { toDataUrl, toSvg } from './svg';
 import type { Art } from './svg';
 
@@ -83,7 +84,7 @@ describe('ボムとお店', () => {
   it('背景・粒・アイコン・ロゴが描ける', () => {
     expectDrawable(raysArt(), 'rays');
     for (const kind of PARTICLE_KINDS) expectDrawable(particleArt(kind), kind);
-    for (const name of ['pause', 'shake', 'coin', 'order', 'clock', 'expand', 'shrink', 'musicOff', 'crown', 'help'] as const) expect(icon(name)).toMatch(/^<svg.*<\/svg>$/s);
+    for (const name of ['pause', 'shake', 'coin', 'order', 'clock', 'expand', 'shrink', 'musicOff', 'crown', 'help', 'heart', 'sweat', 'bang', 'paint', 'link', 'bolt', 'spark', 'flame', 'stamp'] as const) expect(icon(name)).toMatch(/^<svg.*<\/svg>$/s);
     expect(logoSvg()).toContain('つなパン！');
   });
 
@@ -94,6 +95,11 @@ describe('ボムとお店', () => {
     expectDrawable(themeArt(id), id);
     expect(themeImage(id)).toBe(themeImage(id));
     if (look.weather) expect(PARTICLE_KINDS).toContain(look.weather);
+  });
+
+  it('スタンプの印が描ける', () => {
+    expectDrawable(stampArt(), 'stamp');
+    expect(stampImage()).toBe(stampImage());
   });
 
   it('ランクのメダルは、どれも描けて、見た目が違う', () => {

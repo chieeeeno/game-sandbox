@@ -156,6 +156,8 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 .yellow { --light: #ffe08a; --face: #ffc541; --shade: #e9a021; }
 .blue { --light: #a5e3fb; --face: #63c7ef; --shade: #3fa3cf; }
 .green { --light: #c5ec9b; --face: #8fd45f; --shade: #67b13c; }
+.violet { --light: #d9c2fb; --face: #b28cf0; --shade: #8f66d6; }
+.orange { --light: #ffd0a3; --face: #ffa25c; --shade: #e27f35; }
 .gray { --light: #e2dad0; --face: #c9beb1; --shade: #a99c8d; }
 .round.is-off { filter: grayscale(0.75) brightness(0.95); }
 
@@ -256,16 +258,20 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 .title-tagline .medal { width: 46px; height: 46px; margin-block: -4px; object-fit: contain; }
 .title-tagline span { display: block; }
 .title-tagline small { display: block; color: #b0653a; font-size: 0.74em; }
-.title-menu { margin-top: clamp(12px, 4vh, 40px); }
+/* 「あそぶ」は、カウンターの手前の面に置く。パンの並ぶ場所は、ここから測っている */
+.title-menu { position: absolute; bottom: calc(var(--bottom) + 3vh); left: 50%; translate: -50% 0; }
 
-/* 縦長の画面では「あそぶ」の下、横長の画面では右端に並ぶ */
+/* 横長の画面では左右に 2 つずつ、縦長の画面では「あそぶ」の下に 1 列で並ぶ */
 .title-tiles {
   position: absolute;
-  top: calc(var(--top) + var(--round-size) + 26px);
+  top: calc(var(--top) + var(--round-size) + 30px);
   right: var(--right);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  left: var(--left);
+  display: grid;
+  grid-template-rows: auto auto;
+  grid-auto-flow: column;
+  justify-content: space-between;
+  gap: 18px;
 }
 
 .tile {
@@ -592,6 +598,30 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 .order-reward b { font-size: 14px !important; }
 .orders .is-done { background: #e4f5cf; }
 
+/* スタンプカード */
+.stamp-name { display: flex; align-items: baseline; justify-content: center; gap: 10px; margin: 0 0 8px; font-size: 17px; }
+.stamp-name small { color: #a07a62; font-size: 11px; }
+.stamp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; padding: 8px; border: 4px solid var(--ink); border-radius: 23px; background: repeating-linear-gradient(45deg, #ffdca0 0 10px, #ffe6b8 10px 20px); }
+.stamp-cell { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 80px; padding: 5px 2px 7px; border: 3px solid var(--ink); border-radius: 16px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
+.stamp-cell i { display: grid; }
+.stamp-cell .icon, .stamp-cell > img { width: 40px; height: 40px; object-fit: contain; }
+.stamp-cell b { font-size: 13px; line-height: 1.2; white-space: nowrap; }
+.stamp-cell.is-line { background: #ffef9a; }
+.stamp-cell.is-done > :not(.stamp-mark):not(b) { opacity: 0.55; }
+.stamp-cell.is-done b { position: relative; z-index: 1; color: #8a5a48; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 4px #fff, 0 0 4px #fff; }
+/* はんこは絵の上に押し、下の言葉は読めるようにしておく */
+.stamp-cell .stamp-mark { position: absolute; top: calc(50% - 38px); left: calc(50% - 29px); width: 58px; height: 58px; rotate: -11deg; }
+.stamp-cell:nth-child(even) .stamp-mark { rotate: 9deg; }
+.stamp-cell.is-on { box-shadow: 0 0 0 3px #ff8493; }
+.stamp-detail { min-height: 46px; margin-top: 10px; padding: 0 4px; text-align: left; }
+.stamp-detail > b { font-size: 14px; word-break: keep-all; }
+.stamp-prizes { display: flex; justify-content: center; gap: 20px; margin: 7px 0 0; color: #a07a62; font-size: 13px; }
+.stamp-prizes span { display: inline-flex; align-items: center; gap: 3px; }
+.stamp-prizes i { display: grid; margin-left: 3px; }
+.stamp-prizes .icon { width: 20px; height: 20px; }
+.stamp-prizes b { color: var(--ink); font-size: 16px; }
+.stamps-panel .panel-buttons { margin-top: 12px; }
+
 /* 設定 */
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 54px; padding: 6px 10px; border: 0; border-bottom: 3px dotted #ecd3a8; background: none; color: var(--ink); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
 .switch { position: relative; flex: none; width: 64px; height: 36px; border: 4px solid var(--ink); border-radius: 20px; background: #cfc3b5; transition: background 0.15s; }
@@ -833,7 +863,9 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
   .cutin small { margin-bottom: 3px; font-size: 3.700vmin; }
   .prep-hero .speech { right: calc((230px - min(100vw, 520px)) / 2 + 14px); left: auto; font-size: 12px; }
   .title-logo { margin-top: clamp(92px, 15vh, 200px); }
-  .title-tiles { position: static; flex-direction: row; gap: 8px; margin-top: clamp(14px, 3.400vh, 34px); }
+  .title-tiles { top: auto; right: 0; bottom: calc(var(--bottom) + 2px); left: 0; grid-template-rows: auto; justify-content: center; gap: 0; }
+  .title-menu { bottom: calc(var(--bottom) + 114px); }
+  .tile { width: min(24.500vw, 108px); }
   .sign { padding: 7px 20px 10px; font-size: clamp(15px, 4.700vw, 26px); }
 }
 
@@ -887,7 +919,8 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
   .chip .icon { width: 24px; height: 24px; }
   .panel { padding-inline: 13px; }
   .ribbon { min-width: 54%; padding-inline: 14px; font-size: 21px; }
-  .tile { width: 94px; }
+  .tile { width: 24.500vw; }
+  .tile-name { font-size: 13px; }
   .is-tall { --score-size: 128px; }
   .is-tall .scoreboard { padding-inline: 8px; }
   .is-tall .combo b { font-size: 21px; }
@@ -912,9 +945,8 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 @media (orientation: portrait) and (max-height: 620px) {
   .title-logo { width: min(82vw, 300px); margin-top: 74px; }
   .title-tagline { padding: 2px 16px 5px; }
-  .title-menu { margin-top: 10px; }
+  .title-menu { bottom: calc(var(--bottom) + 88px); }
   .pill.big { min-height: 58px; font-size: 23px; }
-  .title-tiles { gap: 2px; margin-top: 12px; }
   .tile-face { width: 58px; height: 58px; border-radius: 19px; }
   .tile-face .icon { width: 36px; height: 36px; }
   .prep-body { gap: 6px; }
@@ -922,6 +954,16 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
   .panel { padding-top: 40px; padding-bottom: 14px; }
   .panel-buttons { margin-top: 10px; }
   .setting { min-height: 44px; }
+  .stamp-name { margin-bottom: 5px; font-size: 15px; }
+  .stamp-grid { gap: 5px; padding: 6px; }
+  .stamp-cell { min-height: 60px; padding: 2px 2px 4px; border-radius: 13px; }
+  .stamp-cell .icon, .stamp-cell > img { width: 31px; height: 31px; }
+  .stamp-cell b { font-size: 12px; }
+  .stamp-cell .stamp-mark { top: calc(50% - 30px); left: calc(50% - 23px); width: 46px; height: 46px; }
+  .stamp-detail { min-height: 40px; margin-top: 7px; }
+  .stamp-prizes { margin-top: 3px; }
+  .stamps-panel .panel-buttons { margin-top: 7px; }
+  .stamps-panel .pill { min-height: 48px; }
   .is-tall { --skill-size: 74px; }
   .is-tall .guest { --guest-size: 70px; }
   .is-tall .clock { top: calc(var(--frame-roof) - 48px); }
@@ -935,13 +977,13 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
   :root { --round-size: 44px; }
   .title-logo { width: min(50vw, 108vh); margin-top: 26px; }
   .title-tagline { padding: 2px 18px 4px; font-size: 13px; }
-  .title-menu { margin-top: 8px; }
+  .title-menu { bottom: calc(var(--bottom) - 3px); }
   .pill.big { min-height: 56px; font-size: 23px; }
-  .title-tiles { top: calc(var(--top) + var(--round-size) + 12px); gap: 5px; }
+  .title-tiles { top: calc(var(--top) + var(--round-size) + 20px); gap: 12px; }
   .tile { width: 92px; }
-  .tile-face { width: 48px; height: 48px; border-radius: 16px; }
-  .tile-face .icon { width: 30px; height: 30px; }
-  .tile-name { font-size: 11px; }
+  .tile-face { width: 58px; height: 58px; border-radius: 19px; }
+  .tile-face .icon { width: 36px; height: 36px; }
+  .tile-name { font-size: 12px; }
   .tile-badge { top: -6px; right: 8px; padding: 2px 6px 3px; font-size: 10px; }
   .sign { padding: 3px 26px 6px; font-size: 18px; }
   .chip { height: 36px; font-size: 15px; }
@@ -999,6 +1041,14 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
   .order-reward { flex-direction: row; gap: 3px; width: 62px; }
   .order-reward .icon { width: 24px; height: 24px; }
   .orders-panel .panel-note { margin: 0 0 3px; font-size: 12px; }
+  .stamps-panel { display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; column-gap: 16px; width: min(100%, 640px); padding-top: 34px; }
+  .stamp-grid { grid-row: 1 / span 4; grid-column: 1; gap: 5px; padding: 6px; }
+  .stamp-cell { min-height: min(82px, calc((100vh - 118px) / 3)); padding: 1px 2px 3px; border-radius: 13px; }
+  .stamp-cell .icon, .stamp-cell > img { width: 32px; height: 32px; }
+  .stamp-cell b { font-size: 12px; }
+  .stamp-cell .stamp-mark { top: calc(50% - 31px); left: calc(50% - 24px); width: 48px; height: 48px; }
+  .stamp-name { flex-direction: column; align-items: center; gap: 0; margin: 0; font-size: 16px; }
+  .stamp-detail { margin-top: 0; }
   .setting { min-height: 38px; font-size: 14px; }
   .eraser { margin-top: 4px; }
   .help-body { display: grid; grid-template-columns: 220px 1fr; align-items: center; column-gap: 12px; }
@@ -1051,12 +1101,18 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
   .is-side .combo { top: calc(var(--frame-roof) + 99px); flex-direction: row; align-items: baseline; gap: 3px; }
   .is-side .combo b { font-size: 24px; }
   .is-side .combo-bar { bottom: -8px; }
+  .title-logo { width: min(46vw, 82vh); margin-top: 22px; }
+  .title-tagline.has-medal { padding-block: 0 2px; }
+  .title-tagline .medal { width: 30px; height: 30px; margin-block: -3px; }
+  .title-tagline small { display: none; }
+  .title-tiles { top: calc(var(--top) + var(--round-size) + 10px); gap: 6px; }
 }
 
 @media (orientation: landscape) and (max-height: 300px) {
-  .title-tiles { gap: 1px; }
-  .tile-face { width: 43px; height: 43px; }
-  .tile-face .icon { width: 27px; height: 27px; }
+  .title-tiles { gap: 3px; }
+  .tile-face { width: 50px; height: 50px; }
+  .tile-face .icon { width: 31px; height: 31px; }
+  .title-menu .pill.big { min-height: 50px; font-size: 21px; }
   .boost { gap: 5px; }
   .boost-text { display: none; }
   .panel { margin-top: 17px; padding-top: 26px; padding-bottom: 9px; }

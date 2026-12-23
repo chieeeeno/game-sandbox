@@ -13,8 +13,17 @@ import { Awning, Shop } from './shop';
 import type { TextureStore } from './textures';
 import { Weather } from './weather';
 
-/** 題名に並ぶパン。初めから持っている 5 種類に、もう 1 匹。 */
-export const CAST: readonly BreadKind[] = ['kame', 'miru', 'tsuna', 'piyo', 'moka', 'berry'];
+/** パンが並べる所の、上と下の高さ（ピクセル）。 */
+export interface Stage {
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/** まんなかの相棒は、ほかのパンより大きく映す。 */
+const STAR = 1.3;
+
+/** となりのパンとの間。半径の何倍か。2 より小さいので、少しだけ重なる。 */
+const PITCH = 1.86;
 
 interface Dancer {
   readonly kind: BreadKind;
@@ -43,17 +52,20 @@ export class ShopView {
   private size: Viewport = { width: 0, height: 0 };
   private steam = 0;
 
-  /** @param withCast パンたちを並べるか */
-  constructor(private readonly store: TextureStore, withCast: boolean, theme: ThemeId) {
+  /**
+   * @param cast 並べるパン。まんなかが相棒。いなければ背景だけを映す
+   * @param stage パンが並べる所。題名の文字やボタンの置き場所に合わせる
+   */
+  constructor(private readonly store: TextureStore, cast: readonly BreadKind[], theme: ThemeId, private readonly stage: () => Stage | null = () => null) {
     this.shop = new Shop(store, theme);
     this.awning = new Awning(store, theme);
     this.weather = new Weather(store, LOOKS[theme].weather);
     this.particles = new Particles(store);
-    this.dancers = withCast ? CAST.map((kind, i) => {
+    this.dancers = cast.map((kind, i) => {
       const sprite = store.sprite(breadKey(kind, 'idle', true));
       this.line.addChild(sprite);
       return { kind, sprite, squash: new Spring(0, 320, 13), base: sprite.scale.x, x: 0, y: 0, size: 60, time: -i * 0.24, hop: 0, face: 'idle', faceLeft: 0 };
-    }) : [];
+    });
     this.root.addChild(this.shop.root, this.weather.root, this.particles.root, this.line, this.awning.root);
   }
 
@@ -82,6 +94,11 @@ export class ShopView {
     return { kind: hit.kind, x: hit.x, y: hit.y - hit.size * 2.3 };
   }
 
+  /** 上に重ねる部品が並び終わったので、次のコマでパンを並べ直す。 */
+  settle(): void {
+    this.size = { width: 0, height: 0 };
+  }
+
   destroy(): void {
     this.root.destroy({ children: true });
   }
@@ -91,15 +108,18 @@ export class ShopView {
     const { width, height } = viewport;
     const isTall = height > width;
     const low = !isTall && height <= 480;
-    const floor = isTall ? height * (height < 720 ? 0.86 : 0.82) : height * (low ? 0.74 : 0.83);
+    const hasCast = this.dancers.length > 0;
+    const stage = hasCast ? this.stage() : null;
+    // 題名では、ボタンがカウンターの手前の面に乗るようにする
+    const floor = stage ? stage.bottom - clamp(height * 0.035, 14, 34) : isTall ? height * (hasCast ? 0.68 : height < 720 ? 0.86 : 0.82) : height * (hasCast ? 0.72 : low ? 0.74 : 0.83);
     const unit = clamp(Math.min(width / 7.4, height / 9), 26, 96);
     this.shop.resize(viewport, floor, unit);
     this.shop.clear();
     this.awning.resize(viewport, low ? 26 : clamp(height * 0.085, 44, 92));
     if (isTall) {
-      this.shop.put('window', width * 0.5, floor - unit * 4.1, unit * 1.02, 0.95);
-      this.shop.put('shelf0', width * 0.02, floor - unit * 2.1, unit * 0.62);
-      this.shop.put('shelf1', width * 0.98, floor - unit * 2.1, unit * 0.62);
+      this.shop.put('window', width * 0.5, floor - unit * (hasCast ? 3.15 : 4.1), unit * 1.02, 0.95);
+      this.shop.put('shelf0', width * 0.02, floor - unit * (hasCast ? 2.35 : 2.1), unit * 0.62);
+      this.shop.put('shelf1', width * 0.98, floor - unit * (hasCast ? 2.35 : 2.1), unit * 0.62);
     } else {
       this.shop.put('window', width * 0.5, floor - unit * 3.3, unit * 1.25, 0.95);
       for (const [i, x] of [0.15, 0.85].entries()) {
@@ -107,20 +127,21 @@ export class ShopView {
         this.shop.put('lamp', width * (i === 0 ? 0.3 : 0.7), unit * (low ? 1.1 : 1.9), unit * 0.72);
       }
     }
-    this.lineUp(viewport, floor, isTall, low);
+    this.lineUp(viewport, floor, stage?.top ?? floor - height * 0.3);
   }
 
-  /** カウンターの上に並べる。横長の画面では、まんなかのボタンをよけて左右に分かれる。 */
-  private lineUp({ width, height }: Viewport, floor: number, isTall: boolean, low: boolean): void {
+  /** カウンターの上に並べる。まんなかの相棒だけ、大きくして前に出す。 */
+  private lineUp({ width }: Viewport, floor: number, top: number): void {
     const count = this.dancers.length;
-    const size = isTall ? Math.min(width / (count * 2.15), height * 0.05) : low ? Math.min(height * 0.095, width * 0.036) : Math.min(width * 0.046, height * 0.078);
+    const middle = (count - 1) / 2;
+    // 横にも縦にも収まる、いちばん大きな半径
+    const size = Math.min((width * 0.96) / ((count - 1) * PITCH + 2 * STAR), (floor - top) / (2.15 * STAR), 62);
     this.dancers.forEach((d, i) => {
-      d.size = size;
-      const middle = i - (count - 1) / 2;
-      // 低い画面では「あそぶ」のボタンと同じ高さに並ぶので、その幅だけ空ける
-      const gap = low ? Math.sign(middle) * (96 + size * 0.15) : 0;
-      d.x = width / 2 + middle * size * 2.08 + gap;
-      d.y = floor + size * (0.42 + (i % 2) * 0.3);
+      const side = i - middle;
+      const star = side === 0;
+      d.size = size * (star ? STAR : 1);
+      d.x = width / 2 + side * PITCH * size + Math.sign(side) * (STAR - 1) * size;
+      d.y = floor + size * (star ? 0.62 : 0.3 + (Math.abs(side) % 2) * 0.16);
       d.sprite.zIndex = d.y;
     });
     this.line.sortableChildren = true;

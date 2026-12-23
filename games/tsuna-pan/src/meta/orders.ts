@@ -9,20 +9,28 @@ import type { Stats } from '../game/session';
 
 /** 1 回遊んだ結果。 */
 export interface PlayResult {
+  /** 自分のパン。 */
+  readonly lead: BreadKind;
   readonly score: number;
+  /** 遊んでいる間に集めたコイン。 */
+  readonly coins: number;
   readonly stats: Stats;
 }
 
-/** 注文 1 つ。 */
-export interface Order {
+/** 目標 1 つ。 */
+export interface Goal {
   readonly text: string;
   readonly goal: number;
-  /** もらえるコイン。 */
-  readonly reward: number;
   /** true なら、何回かに分けて足していける。false なら、1 回でやりとげる。 */
   readonly adds: boolean;
   /** 1 回の結果から、どれだけ進んだかを読む。 */
   readonly read: (result: PlayResult) => number;
+}
+
+/** 注文 1 つ。 */
+export interface Order extends Goal {
+  /** もらえるコイン。 */
+  readonly reward: number;
 }
 
 const total = (stats: Stats): number => Object.values(stats.popped).reduce((a, b) => a + b, 0);
@@ -84,8 +92,8 @@ export function ordersOf(date: DateKey, owned: readonly BreadKind[]): readonly O
   });
 }
 
-/** 1 回遊んだあとの、注文の進み具合。 */
-export function advance(order: Order, before: number, result: PlayResult): number {
-  const step = order.read(result);
-  return Math.min(order.goal, order.adds ? before + step : Math.max(before, step));
+/** 1 回遊んだあとの、目標の進み具合。 */
+export function advance({ goal, adds, read }: Goal, before: number, result: PlayResult): number {
+  const step = read(result);
+  return Math.min(goal, adds ? before + step : Math.max(before, step));
 }

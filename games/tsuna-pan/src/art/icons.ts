@@ -3,7 +3,7 @@ import { INK } from './svg';
 
 /** アイコンの種類。 */
 export type IconName =
-  | 'pause' | 'play' | 'retry' | 'list' | 'next' | 'back' | 'home' | 'music' | 'musicOff' | 'sound' | 'soundOff' | 'vibration' | 'vibrationOff' | 'book' | 'lock' | 'star' | 'starEmpty' | 'close' | 'hand' | 'tap' | 'gear' | 'share' | 'check' | 'expand' | 'shrink' | 'addHome' | 'shake' | 'clock' | 'coin' | 'order' | 'crown' | 'help' | 'heart' | 'sweat' | 'bang' | 'paint' | 'calendar';
+  | 'pause' | 'play' | 'retry' | 'list' | 'next' | 'back' | 'home' | 'music' | 'musicOff' | 'sound' | 'soundOff' | 'vibration' | 'vibrationOff' | 'book' | 'lock' | 'star' | 'starEmpty' | 'close' | 'hand' | 'tap' | 'gear' | 'share' | 'check' | 'expand' | 'shrink' | 'addHome' | 'shake' | 'clock' | 'coin' | 'order' | 'crown' | 'help' | 'heart' | 'sweat' | 'bang' | 'paint' | 'link' | 'bolt' | 'spark' | 'flame' | 'stamp';
 
 const STAR = 'M24 4.5l5.9 12.3 13.5 1.8-9.9 9.4 2.5 13.4L24 34.9l-12 6.5 2.5-13.4-9.9-9.4 13.5-1.8z';
 
@@ -47,7 +47,11 @@ const SHAPES: Readonly<Record<IconName, string>> = {
   sweat: '<path d="M24 5Q42 28 36 37Q24 48 12 37Q6 28 24 5Z" fill="#8fdcff"/><path d="M18 32Q19 37 24 38" fill="none" stroke="#fff" stroke-width="4"/>',
   bang: '<path d="M18 6H30L27 28H21Z" fill="#ffd13d"/><circle cx="24" cy="39" r="4.500" fill="#ffd13d"/>',
   paint: '<path d="M10 6H34Q38 6 38 10V17Q38 21 34 21H10Q6 21 6 17V10Q6 6 10 6Z"/><path d="M38 12H41Q44 12 44 15V22Q44 26 40 26H24V32" fill="none" stroke-width="10"/><path d="M38 12H41Q44 12 44 15V22Q44 26 40 26H24V32" fill="none" stroke="#fff" stroke-width="4"/><rect x="19" y="30" width="10" height="14" rx="3" fill="#ffd13d"/>',
-  calendar: '<rect x="6" y="9" width="36" height="33" rx="6"/><path d="M8 19H40" stroke-width="4"/><path d="M15 5V13M33 5V13" fill="none" stroke-width="8"/><path d="M15 5V13M33 5V13" fill="none" stroke="#fff" stroke-width="3"/><path d="M15 27H20M24 27H29M33 27H35M15 35H20M24 35H29" fill="none" stroke-width="4"/>',
+  link: '<path d="M11 33L24 15L37 32" fill="none" stroke-width="13"/><path d="M11 33L24 15L37 32" fill="none" stroke="#fff3b0" stroke-width="6"/><g fill="#ffd13d"><circle cx="11" cy="33" r="7"/><circle cx="24" cy="15" r="7"/><circle cx="37" cy="32" r="7"/></g>',
+  bolt: '<path d="M29 4L9 27H21L17 44L39 19H26Z" fill="#ffd13d"/>',
+  spark: '<path d="M24 3Q27 21 45 24Q27 27 24 45Q21 27 3 24Q21 21 24 3Z" fill="#9fdcff"/><path d="M39 4Q40 9 45 10Q40 11 39 16Q38 11 33 10Q38 9 39 4Z" fill="#fff" stroke-width="4"/>',
+  flame: '<path d="M25 3C27 13 39 18 39 31C39 40 32 45 24 45C16 45 9 40 9 31C9 24 14 21 16 14C19 17 20 20 20 23C25 18 26 11 25 3Z" fill="#ff8a4c"/><path d="M24 27C29 32 31 34 31 38Q29 43 24 43Q19 43 17 38C17 34 21 32 24 27Z" fill="#ffe25c" stroke="none"/>',
+  stamp: '<path d="M18 22C16 16 14 14 14 11Q14 4 24 4Q34 4 34 11C34 14 32 16 30 22V27H37Q41 27 41 31V35H7V31Q7 27 11 27H18Z"/><path d="M9 43H39" stroke-width="9"/><path d="M9 43H39" stroke="#ff6b7c" stroke-width="4"/>',
   hand: '<path d="M17 6q3.5 0 3.5 3.500V21l2-.500q1.8-2.5 4.5-.8 2-1.7 4.3.4 2.7-1 4.3 1.3 5 3 3.4 10.6-1.2 7.5-5 11H18Q8.5 33 6.5 28.500q0-3.5 3.7-2.300l3.3 2.800V9.500Q13.5 6 17 6z"/>',
   tap: '<path d="M20 14q3.4 0 3.4 3.400V26l1.8-.5q1.7-2.3 4.3-.7 1.9-1.6 4 .4 2.6-1 4 1.3 4.7 2.8 3.2 9.7-1.1 5-3.6 8.800H20.600Q12 37 10 33q0-3.3 3.5-2.200l3.1 2.600V17.400Q16.6 14 20 14z"/><path d="M9 8l4 4M20 3v6M31 8l-4 4M5 18h6" fill="none" stroke-width="4"/>',
 };

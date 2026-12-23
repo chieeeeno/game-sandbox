@@ -1,7 +1,7 @@
 /** 画面の流れ。題名 → パン選び → 遊ぶ、を切り替える。 */
 import { GameAudio } from '../audio/audio';
 import * as sounds from '../audio/sounds';
-import { dateKey } from '../core/calendar';
+import { dateKey, dayNumber } from '../core/calendar';
 import type { DateKey } from '../core/calendar';
 import { clamp } from '../core/math';
 import { browserStorage, SaveStore } from '../core/storage';
@@ -13,10 +13,11 @@ import { layoutOf } from '../gfx/layout';
 import { LOOKS } from '../art/looks';
 import { bakeBreads, bakePlay, bakeShop, isOldLook, isUnused } from '../gfx/library';
 import type { Renderer } from '../gfx/renderer';
-import { CAST, ShopView } from '../gfx/shopView';
+import { ShopView } from '../gfx/shopView';
+import type { Stage } from '../gfx/shopView';
 import { TextureStore } from '../gfx/textures';
 import type { ThemeId } from '../meta/themes';
-import { helpDialog, ordersDialog, settingsDialog } from '../ui/dialogs';
+import { helpDialog, ordersDialog, settingsDialog, stampsDialog } from '../ui/dialogs';
 import { h } from '../ui/dom';
 import { homeScreenDialog } from '../ui/guide';
 import { readInsets } from '../ui/insets';
@@ -31,7 +32,7 @@ import { Play } from './play';
 import { companions } from './companions';
 
 /** 画面に映している物。 */
-type Scene = { readonly kind: 'shop'; readonly view: ShopView; readonly cast: boolean; readonly theme: ThemeId } | { readonly kind: 'play'; readonly play: Play };
+type Scene = { readonly kind: 'shop'; readonly view: ShopView; readonly cast: readonly BreadKind[]; readonly theme: ThemeId } | { readonly kind: 'play'; readonly play: Play };
 
 /** ゲーム全体。 */
 export class App {
@@ -60,6 +61,7 @@ export class App {
     openBook: () => void this.openBook(),
     openThemes: () => void this.openThemes(),
     openOrders: () => this.popUp((close) => ordersDialog(this.save, this.today, close)),
+    openStamps: () => this.popUp((close) => stampsDialog(this.save, this.actions, close)),
     openSettings: () => this.popUp((close) => settingsDialog(this.save, this.actions, close, () => { close(); void this.openTitle(); })),
     openHelp: () => this.popUp((close) => helpDialog(() => this.actions.click(), close)),
     play: (boosts) => { this.wide.restore(); void this.play(boosts); },
@@ -102,28 +104,28 @@ export class App {
 
   /** 題名の画面を開く。 */
   async openTitle(): Promise<void> {
-    if (!(await this.showShop(true))) return;
+    if (!(await this.showShop(this.cast()))) return;
     this.audio.playSong('title');
-    this.ui.replaceChildren(titleScreen(this.save, this.actions, this.today));
+    this.showTitle();
   }
 
   /** パンを選ぶ画面を開く。 */
   async openPrep(): Promise<void> {
-    if (!(await this.showShop(false))) return;
+    if (!(await this.showShop([]))) return;
     this.audio.playSong('title');
     this.ui.replaceChildren(prepScreen(this.save, this.actions));
   }
 
   /** パンずかんを開く。 */
   async openBook(): Promise<void> {
-    if (!(await this.showShop(false))) return;
+    if (!(await this.showShop([]))) return;
     this.audio.playSong('title');
     this.ui.replaceChildren(bookScreen(this.save, this.actions));
   }
 
   /** もようがえの画面を開く。 */
   async openThemes(): Promise<void> {
-    if (!(await this.showShop(false))) return;
+    if (!(await this.showShop([]))) return;
     this.audio.playSong('title');
     this.ui.replaceChildren(themeScreen(this.save, this.actions, this.today));
   }
@@ -135,7 +137,7 @@ export class App {
     if (!(await this.prepare(() => bakePlay(this.store, [lead, ...others], lead, theme)))) return null;
     this.save.spend(boosts.reduce((sum, id) => sum + BOOSTS[id].price, 0));
     this.closeScene();
-    this.store.release((key) => isUnused(key, [lead, ...others], [lead, ...CAST]) || isOldLook(key, theme));
+    this.store.release((key) => isUnused(key, [lead, ...others], [lead, ...this.cast()]) || isOldLook(key, theme));
     const play = new Play({ lead, others, seed }, {
       renderer: this.renderer, store: this.store, audio: this.audio, haptics: this.haptics, save: this.save, surface: this.canvas, ui: this.ui, actions: this.actions, boosts,
       insets: readInsets, today: this.today, theme,
@@ -168,7 +170,7 @@ export class App {
       this.actions.click();
       dialog.remove();
       // 設定や注文を見たあとは、題名の印も新しくする
-      if (this.scene?.kind === 'shop' && this.scene.cast) this.ui.replaceChildren(titleScreen(this.save, this.actions, this.today));
+      if (this.scene?.kind === 'shop' && this.scene.cast.length > 0) this.showTitle();
     });
     this.ui.append(dialog);
   }
@@ -232,14 +234,33 @@ export class App {
     setTimeout(() => element.remove(), 2400);
   }
 
+  /** 題名の画面の部品を並べる。 */
+  private showTitle(): void {
+    this.ui.replaceChildren(titleScreen(this.save, this.actions, this.today));
+    if (this.scene?.kind === 'shop') this.scene.view.settle();
+  }
+
+  /** 題名に並ぶパン。まんなかが相棒で、その両どなりに、持っているパンが日替わりで並ぶ。 */
+  private cast(): readonly BreadKind[] {
+    const { lead } = this.save.data;
+    const [a, b, c, d] = companions(lead, this.save.owned, dayNumber(this.today)) as [BreadKind, BreadKind, BreadKind, BreadKind];
+    return [a, b, lead, c, d];
+  }
+
+  /** 題名の文字とボタンの間の、パンが並べる所。ほかの画面では null。 */
+  private readonly stage = (): Stage | null => {
+    const [above, below] = ['.title-tagline', '.title-menu'].map((name) => this.ui.querySelector(name)?.getBoundingClientRect());
+    return above && below && below.top > above.bottom ? { top: above.bottom, bottom: below.top } : null;
+  };
+
   /** お店の背景を映す。同じ背景なら、動きを止めずにそのまま使う。 */
-  private async showShop(cast: boolean): Promise<boolean> {
+  private async showShop(cast: readonly BreadKind[]): Promise<boolean> {
     const { theme } = this;
-    if (this.scene?.kind === 'shop' && this.scene.cast === cast && this.scene.theme === theme) {
+    if (this.scene?.kind === 'shop' && this.scene.cast.join() === cast.join() && this.scene.theme === theme) {
       this.ticket++;
       return true;
     }
-    if (!(await this.prepare(() => Promise.all([bakeShop(this.store, theme), ...(cast ? [bakeBreads(this.store, [], CAST)] : [])])))) return false;
+    if (!(await this.prepare(() => Promise.all([bakeShop(this.store, theme), bakeBreads(this.store, [], cast)])))) return false;
     this.setShop(cast, theme);
     return true;
   }
@@ -252,9 +273,9 @@ export class App {
     if (this.scene?.kind === 'shop' && this.scene.theme !== theme && theme === this.theme) this.setShop(this.scene.cast, theme);
   }
 
-  private setShop(cast: boolean, theme: ThemeId): void {
+  private setShop(cast: readonly BreadKind[], theme: ThemeId): void {
     this.closeScene();
-    const view = new ShopView(this.store, cast, theme);
+    const view = new ShopView(this.store, cast, theme, this.stage);
     this.scene = { kind: 'shop', view, cast, theme };
     this.renderer.root.addChild(view.root);
     this.store.release((key) => isOldLook(key, theme));

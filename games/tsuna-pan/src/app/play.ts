@@ -279,7 +279,7 @@ export class Play {
     const { audio, actions, save, today, share } = this.context;
     const { score, coins, stats, lead } = this.session;
     const best = save.data.best.score;
-    const summary = save.finish({ score, coins, stats }, today);
+    const summary = save.finish({ lead, score, coins, stats }, today);
     if (stats.chain > 0) save.markTaught();
     audio.playSong('result');
     this.openDialog(resultDialog({ lead, score, best, coins, stats, summary }, {

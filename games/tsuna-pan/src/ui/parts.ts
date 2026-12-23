@@ -20,6 +20,8 @@ export interface ScreenActions {
   readonly openThemes: () => void;
   /** きょうの ちゅうもん。 */
   readonly openOrders: () => void;
+  /** スタンプカード。 */
+  readonly openStamps: () => void;
   readonly openSettings: () => void;
   readonly openHelp: () => void;
   /** 遊び始める。 */

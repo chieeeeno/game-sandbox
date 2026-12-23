@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { MEDAL_COUNT } from '../art/medals';
 import { BOTS, playThrough } from '../game/bot';
-import { STARTERS } from '../game/breads';
+import { BREADS, STARTERS } from '../game/breads';
+import type { BreadKind } from '../game/breads';
 import { MAX_LEVEL } from '../game/skills';
 import { growthOf, needAt } from './levels';
 import { advance, ordersOf } from './orders';
 import type { PlayResult } from './orders';
 import { rankOf, rankProgress, rankReward, RANKS } from './ranks';
+import { CARDS, doneLines, FIRST_STAMPS, isComplete, LINES, stampCard, turnCard } from './stamps';
+import type { StampState } from './stamps';
 import { canUse, seasonOf, THEME_IDS, themeOn, THEMES } from './themes';
 
 describe('レベル', () => {
@@ -24,7 +27,7 @@ describe('レベル', () => {
 
 describe('きょうの ちゅうもん', () => {
   const days = Array.from({ length: 60 }, (_, i) => new Date(Date.UTC(2026, 11, 1 + i)).toISOString().slice(0, 10));
-  const result = (more: Partial<PlayResult['stats']> = {}, score = 70_000): PlayResult => ({ score, stats: { chain: 6, combo: 16, fevers: 2, skills: 2, bombs: 2, guests: 2, popped: { tsuna: 30 }, ...more } });
+  const result = (more: Partial<PlayResult['stats']> = {}, score = 70_000): PlayResult => ({ lead: 'tsuna', score, coins: 50, stats: { chain: 6, combo: 16, fevers: 2, skills: 2, bombs: 2, guests: 2, popped: { tsuna: 30 }, ...more } });
 
   it('毎日 3 つ。同じ日なら同じ内容で、むずかしいほどコインが多い', () => {
     for (const day of days) {
@@ -103,5 +106,58 @@ describe('ランク', () => {
     expect(rank('beginner')).toBeGreaterThanOrEqual(1);
     expect(rank('beginner')).toBeLessThanOrEqual(4);
     expect(rank('skilled')).toBeGreaterThanOrEqual(6);
+  });
+});
+
+describe('スタンプカード', () => {
+  const play = (more: Partial<PlayResult> = {}, stats: Partial<PlayResult['stats']> = {}): PlayResult => ({ lead: 'tsuna', score: 0, coins: 0, ...more, stats: { chain: 0, combo: 0, fevers: 0, skills: 0, bombs: 0, guests: 0, popped: {}, ...stats } });
+  const full = (card: number): StampState => ({ card, progress: CARDS[card]!.missions.map(({ goal }) => goal) });
+  /** どの目標にも足りる、すごい回。 */
+  const great = (lead: BreadKind): PlayResult => play({ lead, score: 2e6, coins: 9999 }, { chain: 50, combo: 500, fevers: 99, skills: 99, bombs: 99, guests: 99, popped: Object.fromEntries(STARTERS.map((kind) => [kind, 9999])) });
+
+  it('どのカードも 9 ますで、初めから持っているパンだけで、すべて押せる', () => {
+    CARDS.forEach((card, index) => {
+      expect(card.missions, card.name).toHaveLength(9);
+      expect(new Set(card.missions.map(({ text }) => text)).size, card.name).toBe(9);
+      let state: StampState = { card: index, progress: FIRST_STAMPS.progress };
+      // plays のように、何回も遊ばないと終わらないものもある
+      for (let i = 0; i < 60 && !isComplete(state); i++) state = stampCard(state, great(STARTERS[i % STARTERS.length]!)).state;
+      expect(isComplete(state), card.name).toBe(true);
+    });
+  });
+
+  it('パンの名前は、図鑑の名前と同じ', () => {
+    for (const { picture, text } of CARDS.flatMap(({ missions }) => missions)) if (picture in BREADS) expect(text).toContain(BREADS[picture as BreadKind].name);
+  });
+
+  it('後のカードほど、もらえるコインが多い', () => {
+    CARDS.slice(1).forEach((card, i) => {
+      expect(card.line).toBeGreaterThan(CARDS[i]!.line);
+      expect(card.all).toBeGreaterThan(CARDS[i]!.all);
+    });
+  });
+
+  it('列がそろうごとにコインがもらえ、同じ列では 2 回もらえない', () => {
+    const first = stampCard(FIRST_STAMPS, play({ score: 45_000 }, { chain: 5, combo: 12 }));
+    expect(first.news).toEqual({ stamped: [0, 1, 2], lines: 1, complete: false, reward: CARDS[0]!.line });
+    expect(stampCard(first.state, play({ score: 45_000 }, { chain: 5, combo: 12 })).news).toMatchObject({ stamped: [], lines: 0, reward: 0 });
+    expect(doneLines(first.state)).toEqual([LINES[0]]);
+  });
+
+  it('最後の 1 ますで、列とカード全部のぶんがまとめてもらえる', () => {
+    const almost: StampState = { card: 0, progress: full(0).progress.map((goal, i) => (i === 4 ? goal - 1 : goal)) };
+    // まんなかのますは、縦・横・ななめの 4 列にふくまれる
+    expect(stampCard(almost, play()).news).toEqual({ stamped: [4], lines: 4, complete: true, reward: CARDS[0]!.line * 4 + CARDS[0]!.all });
+  });
+
+  it('そろったあとに遊んだぶんは、次のカードに押される。最後のカードでは止まる', () => {
+    expect(turnCard(FIRST_STAMPS)).toBe(FIRST_STAMPS);
+    expect(turnCard(full(0))).toEqual({ card: 1, progress: FIRST_STAMPS.progress });
+    const next = stampCard(full(0), play({}, { chain: 7 }));
+    expect(next.state.card).toBe(1);
+    expect(next.news.stamped).toEqual([2]);
+    const last = full(CARDS.length - 1);
+    expect(turnCard(last)).toBe(last);
+    expect(stampCard(last, great('tsuna')).news).toMatchObject({ stamped: [], complete: false, reward: 0 });
   });
 });

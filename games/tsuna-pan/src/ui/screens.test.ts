@@ -12,7 +12,7 @@ import type { Stats } from '../game/session';
 import { VOICES } from '../game/voices';
 import { THEMES } from '../meta/themes';
 import { layoutOf } from '../gfx/layout';
-import { helpDialog, ordersDialog, pauseDialog, resultDialog, settingsDialog } from './dialogs';
+import { helpDialog, ordersDialog, pauseDialog, resultDialog, settingsDialog, stampsDialog } from './dialogs';
 import { homeScreenDialog } from './guide';
 import { Hud } from './hud';
 import { Partner } from './partner';
@@ -23,7 +23,7 @@ import { canShare, share } from './share';
 
 const TODAY = '2026-12-23';
 const make = (save = new SaveStore(null), more: Partial<ScreenActions> = {}): ScreenActions => ({
-  openTitle: vi.fn(), start: vi.fn(), openPrep: vi.fn(), openBook: vi.fn(), openThemes: vi.fn(), openOrders: vi.fn(), openSettings: vi.fn(), openHelp: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(),
+  openTitle: vi.fn(), start: vi.fn(), openPrep: vi.fn(), openBook: vi.fn(), openThemes: vi.fn(), openOrders: vi.fn(), openStamps: vi.fn(), openSettings: vi.fn(), openHelp: vi.fn(), play: vi.fn(), click: vi.fn(), denied: vi.fn(),
   choose: vi.fn((kind) => save.choose(kind)), buy: vi.fn((kind) => save.buy(kind)), decorate: vi.fn((choice) => void save.decorate(choice, TODAY)), buyTheme: vi.fn((id) => save.buyTheme(id)), toggle: vi.fn((key) => save.toggle(key)), canVibrate: false, widen: null, ...more,
 });
 const button = (root: HTMLElement, text: string): HTMLButtonElement => {
@@ -45,7 +45,7 @@ describe('題名', () => {
     const first = titleScreen(save, make(save), TODAY);
     expect(first.textContent).toContain('なぞって');
     expect(first.querySelector('.chip')).toBeNull();
-    save.finish({ score: 12_345, coins: 60, stats: { chain: 4, combo: 3, fevers: 0, skills: 0, bombs: 0, guests: 0, popped: {} } }, TODAY);
+    save.finish({ lead: 'tsuna', score: 12_345, coins: 60, stats: { chain: 4, combo: 3, fevers: 0, skills: 0, bombs: 0, guests: 0, popped: {} } }, TODAY);
     const again = titleScreen(save, make(save), TODAY);
     expect(again.textContent).toContain('12,345');
     expect(again.querySelector('.title-tagline')?.textContent).toContain('みならい');
@@ -55,8 +55,8 @@ describe('題名', () => {
   it('それぞれの画面へ行ける', () => {
     const actions = make();
     const title = titleScreen(new SaveStore(null), actions, TODAY);
-    for (const name of ['あそぶ', 'ちゅうもん', 'パンずかん', 'もようがえ', 'あそびかた', 'せってい']) press(title, name);
-    for (const open of [actions.start, actions.openOrders, actions.openBook, actions.openThemes, actions.openHelp, actions.openSettings]) expect(open).toHaveBeenCalledOnce();
+    for (const name of ['あそぶ', 'ちゅうもん', 'スタンプ', 'パンずかん', 'もようがえ', 'あそびかた', 'せってい']) press(title, name);
+    for (const open of [actions.start, actions.openOrders, actions.openStamps, actions.openBook, actions.openThemes, actions.openHelp, actions.openSettings]) expect(open).toHaveBeenCalledOnce();
   });
 
   it('買えるパンがあるときや、注文が残っているときに印をつける', () => {
@@ -347,7 +347,7 @@ describe('遊んでいる間の表示', () => {
 
 describe('結果', () => {
   const stats: Stats = { chain: 9, combo: 30, fevers: 3, skills: 2, bombs: 1, guests: 2, popped: {} };
-  const summary: Summary = { isBest: true, rankUp: 80, levelUps: [{ kind: 'moka', level: 3 }], orders: [{ text: '3かい あそぶ', goal: 3, reward: 60, adds: true, read: () => 1 }], reward: 60 };
+  const summary: Summary = { isBest: true, rankUp: 80, stamps: { stamped: [0, 1, 2], lines: 1, complete: false, reward: 40 }, levelUps: [{ kind: 'moka', level: 3 }], orders: [{ text: '3かい あそぶ', goal: 3, reward: 60, adds: true, read: () => 1 }], reward: 60 };
   const buttons = { retry: vi.fn(), leave: vi.fn(), share: null, onCoin: vi.fn(), onLevelUp: vi.fn() };
   beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); });
   afterEach(() => vi.useRealTimers());
@@ -362,6 +362,7 @@ describe('結果', () => {
     expect(dialog.querySelector('.level-up')?.getAttribute('aria-label')).toBe('モカ レベル 3');
     expect(dialog.querySelector('.news')?.textContent).toContain('3かい あそぶ');
     expect(dialog.querySelector('.rank-up')?.textContent).toBe('ランクアップ！+80');
+    expect(dialog.querySelector('.stamp-news')?.textContent).toBe('スタンプ 3こ・1れつ そろった！+40');
     expect(dialog.querySelector('.result-rank')?.textContent).toContain('オーブン がかり');
     expect(dialog.querySelector('.result-rank')?.textContent).toContain('あと 31,240');
     // ボタンは、スクロールする所の外に置く
@@ -370,7 +371,7 @@ describe('結果', () => {
   });
 
   it('更新しなかったときは、ベストを見せる。知らせがなければ欄を出さない', () => {
-    const dialog = resultDialog({ lead: 'miru', score: 100, best: 5000, coins: 0, stats, summary: { isBest: false, rankUp: null, levelUps: [], orders: [], reward: 0 } }, buttons);
+    const dialog = resultDialog({ lead: 'miru', score: 100, best: 5000, coins: 0, stats, summary: { isBest: false, rankUp: null, stamps: { stamped: [], lines: 0, complete: false, reward: 0 }, levelUps: [], orders: [], reward: 0 } }, buttons);
     document.body.replaceChildren(dialog);
     expect(dialog.textContent).toContain('ベスト 5,000');
     expect(dialog.querySelector('.news')).toBeNull();
@@ -408,14 +409,31 @@ describe('そのほかの小窓', () => {
     expect(dialog.querySelectorAll('.is-done')).toHaveLength(1);
   });
 
+  it('スタンプカードは、ますを押すと説明と進み具合が出る', () => {
+    const save = rich();
+    save.data.stamps = { card: 0, progress: [5, 10, 40_000, 1, 0, 0, 2, 0, 0] };
+    const actions = make(save);
+    const dialog = stampsDialog(save, actions, vi.fn());
+    const detail = (): string | null | undefined => dialog.querySelector('.stamp-detail')?.textContent;
+    expect(dialog.querySelectorAll('.stamp-cell')).toHaveLength(9);
+    expect([dialog.querySelectorAll('.is-done').length, dialog.querySelectorAll('.is-line').length]).toEqual([3, 3]);
+    // 初めは、まだできていない最初のますを見せる
+    expect(detail()).toBe('スキルを 3かい つかう1/3');
+    press(dialog, 'ボムを 5こ');
+    expect(detail()).toBe('ボムを 5こ はじけさせる2/5');
+    press(dialog, 'いっぺんに 5つ');
+    expect(detail()).toContain('できた！');
+    expect(() => button(dialog, 'つぎの カード')).toThrow();
+  });
+
   it('遊び方は、最後までめくって閉じられる', () => {
     const [turn, close] = [vi.fn(), vi.fn()];
     const dialog = helpDialog(turn, close);
-    for (let i = 0; i < 3; i++) press(dialog, 'つぎへ');
+    for (let i = 0; i < 4; i++) press(dialog, 'つぎへ');
     press(dialog, 'まえへ');
     press(dialog, 'つぎへ');
     press(dialog, 'わかった');
-    expect([turn.mock.calls.length, close.mock.calls.length]).toEqual([5, 1]);
+    expect([turn.mock.calls.length, close.mock.calls.length]).toEqual([6, 1]);
   });
 
   it('記録は、もう一度たしかめてから消す', () => {

@@ -1,8 +1,11 @@
 /** 一時停止・結果・注文・設定・遊び方の小窓。 */
 import { icon } from '../art/icons';
+import type { IconName } from '../art/icons';
 import { breadImage, chefImage } from '../art/portrait';
 import { bombArt } from '../art/bombs';
+import { guestImage } from '../art/guests';
 import { medalImage } from '../art/medals';
+import { stampImage } from '../art/stamps';
 import { toDataUrl } from '../art/svg';
 import type { DateKey } from '../core/calendar';
 import type { SaveStore, Summary, ToggleKey } from '../core/storage';
@@ -12,6 +15,8 @@ import type { BreadKind } from '../game/breads';
 import type { Stats } from '../game/session';
 import { VOICES } from '../game/voices';
 import { rankOf, rankProgress, RANKS } from '../meta/ranks';
+import { CARDS, doneLines, isComplete, isStamped } from '../meta/stamps';
+import type { StampPicture } from '../meta/stamps';
 import { formatScore, h } from './dom';
 import { dialog, iconButton, meter, picture, textButton } from './parts';
 import type { ScreenActions } from './parts';
@@ -64,10 +69,11 @@ export function resultDialog({ lead, score, best, coins, stats, summary }: Resul
   const purse = h('span', { class: 'result-coins', html: icon('coin') });
   const coinText = h('b', {}, '+0');
   purse.append(coinText);
-  const { levelUps, rankUp, orders } = summary;
+  const { levelUps, rankUp, orders, stamps } = summary;
   const ranks = rankRow(score);
   const news = [
     rankUp !== null && h('li', { class: 'rank-up' }, picture(medalImage(rankOf(score))), h('span', {}, 'ランクアップ！'), h('b', {}, `+${rankUp}`)),
+    stamps.stamped.length > 0 && h('li', { class: 'stamp-news' }, picture(stampImage()), h('span', {}, stamps.complete ? 'カードが ぜんぶ そろった！' : `スタンプ ${stamps.stamped.length}こ${stamps.lines > 0 ? `・${stamps.lines}れつ そろった！` : ' ゲット！'}`), stamps.reward > 0 && h('b', {}, `+${stamps.reward}`)),
     levelUps.length > 0 && h('li', { class: 'level-ups' }, h('span', {}, 'レベルアップ！'), ...levelUps.map(({ kind, level }) => h('span', { class: 'level-up', label: `${BREADS[kind].name} レベル ${level}` }, picture(breadImage(kind, 'happy')), h('b', {}, String(level))))),
     ...orders.map((order) => h('li', {}, h('i', { html: icon('order') }), h('span', {}, `${order.text} できた！`), h('b', {}, `+${order.reward}`))),
   ].filter((item) => item !== false);
@@ -129,6 +135,72 @@ export function ordersDialog(save: SaveStore, today: DateKey, onClose: () => voi
       return h('li', { class: done ? 'is-done' : '' }, h('div', {}, h('b', {}, order.text), h('div', { class: 'order-line' }, meter(progress / order.goal), h('small', {}, done ? 'できた！' : `${formatScore(progress)}/${formatScore(order.goal)}`))), reward);
     })),
     h('div', { class: 'panel-buttons' }, textButton('check', 'とじる', 'pink', onClose)));
+}
+
+/** スタンプカードのます目の絵。 */
+function stampPicture(name: StampPicture): HTMLElement {
+  const sign = (icons: IconName): HTMLElement => h('i', { html: icon(icons) });
+  switch (name) {
+    case 'chain':
+      return sign('link');
+    case 'combo':
+      return sign('bolt');
+    case 'score':
+      return sign('star');
+    case 'skill':
+      return sign('spark');
+    case 'fever':
+      return sign('flame');
+    case 'basket':
+      return sign('shake');
+    case 'play':
+    case 'coin':
+      return sign(name);
+    case 'bomb':
+      return picture(toDataUrl(bombArt('corn'), 160));
+    case 'guest':
+      return picture(guestImage('risu', 'wait'));
+    default:
+      return picture(breadImage(name));
+  }
+}
+
+/** スタンプカード。ます目を押すと、下に説明が出る。 */
+export function stampsDialog(save: SaveStore, actions: Pick<ScreenActions, 'click'>, onClose: () => void): HTMLElement {
+  const name = h('p', { class: 'panel-note stamp-name' });
+  const grid = h('div', { class: 'stamp-grid' });
+  const detail = h('div', { class: 'stamp-detail' });
+  const prizes = h('p', { class: 'stamp-prizes' });
+  const buttons = h('div', { class: 'panel-buttons row' });
+  // 初めは、まだ押されていない最初のますを選んでおく
+  let selected = Math.max(0, save.data.stamps.progress.findIndex((_, i) => !isStamped(save.data.stamps, i)));
+
+  const show = (): void => {
+    const { stamps } = save.data;
+    const card = CARDS[stamps.card]!;
+    const lines = doneLines(stamps).flat();
+    name.replaceChildren(card.name, h('small', {}, `${stamps.card + 1}まいめ／${CARDS.length}まい`));
+    grid.replaceChildren(...card.missions.map((mission, i) => {
+      const done = isStamped(stamps, i);
+      const cell = h('button', {
+        class: `stamp-cell${done ? ' is-done' : ''}${lines.includes(i) ? ' is-line' : ''}${i === selected ? ' is-on' : ''}`, label: `${mission.text}${done ? ' できた' : ''}`,
+        onClick: () => { actions.click(); selected = i; show(); },
+      }, stampPicture(mission.picture), h('b', {}, mission.label));
+      if (done) cell.append(picture(stampImage(), 'stamp-mark'));
+      return cell;
+    }));
+    const { text, goal } = card.missions[selected]!;
+    const progress = stamps.progress[selected]!;
+    detail.replaceChildren(h('b', {}, text), h('div', { class: 'order-line' }, meter(progress / goal), h('small', {}, isStamped(stamps, selected) ? 'できた！' : `${formatScore(progress)}/${formatScore(goal)}`)));
+    const prize = (label: string, coins: number): HTMLElement => h('span', {}, label, h('i', { html: icon('coin') }), h('b', {}, String(coins)));
+    prizes.replaceChildren(prize('1れつ', card.line), prize('ぜんぶ', card.all));
+    const canTurn = isComplete(stamps) && stamps.card + 1 < CARDS.length;
+    buttons.replaceChildren(
+      textButton('check', 'とじる', canTurn ? 'blue' : 'pink', onClose),
+      ...(canTurn ? [textButton('next', 'つぎの カード', 'pink', () => { actions.click(); save.turnCard(); selected = 0; show(); })] : []));
+  };
+  show();
+  return dialog('stamps-panel', 'スタンプ カード', name, grid, detail, prizes, buttons);
 }
 
 /** 入り切りの札。 */
@@ -197,6 +269,10 @@ const HELP: readonly HelpPage[] = [
   {
     title: 'スキル', text: 'えらんだ パンを けすと ひだりの ボタンが たまるよ。ひかったら おして ひっさつスキル！',
     image: () => h('div', { class: 'help-chain' }, h('span', { class: 'skill is-ready', style: '--charge:360deg' }, h('i', { class: 'skill-ring' }), picture(breadImage('tsuna', 'happy'), 'skill-face'))),
+  },
+  {
+    title: 'おきゃくさん', text: 'ほしい パンを ちゅうもんしに くるよ。その パンを けすと とどいて おれいが もらえる。まちきれないと かえっちゃうけど だいじょうぶ！',
+    image: () => h('div', { class: 'help-chain help-guest' }, picture(guestImage('risu', 'glad')), picture(breadImage('piyo', 'happy')), picture(breadImage('piyo', 'happy'))),
   },
   {
     title: 'フィーバー', text: `どんどん けすと かごの ふちが ひかるよ。いっぱいに なると フィーバー！ てんすうが ${FEVER.rate}ばいに なる`,

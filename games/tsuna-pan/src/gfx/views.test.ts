@@ -16,7 +16,8 @@ import { layoutOf, NO_INSETS } from './layout';
 import type { Viewport } from './layout';
 import { bakeBreads, bakePlay, bakeShop, isOldLook, isUnused } from './library';
 import { blend } from './palette';
-import { CAST, ShopView } from './shopView';
+import { ShopView } from './shopView';
+import type { Stage } from './shopView';
 import { along } from './skillFx';
 import type { TextureStore } from './textures';
 import { Weather } from './weather';
@@ -113,13 +114,14 @@ describe('遊んでいる画面', () => {
 
 describe('お店の背景', () => {
   it.each([['縦', PHONE], ['横', LAND], ['PC', { width: 1280, height: 720 }], ['小さい横', { width: 640, height: 280 }]] as const)('%s の画面で、パンが画面の中に並ぶ', (_name, viewport) => {
+    const cast: readonly BreadKind[] = ['kame', 'miru', 'leo', 'piyo', 'moka'];
     const store = new FakeStore() as unknown as TextureStore;
     void bakeShop(store, 'asa');
-    void bakeBreads(store, [], CAST);
-    const view = new ShopView(store, true, 'asa');
+    void bakeBreads(store, [], cast);
+    const view = new ShopView(store, cast, 'asa');
     for (let i = 0; i < 200; i++) view.update(viewport, 1 / 60);
     const line = view.root.children[3] as Container;
-    expect(line.children).toHaveLength(CAST.length);
+    expect(line.children).toHaveLength(cast.length);
     for (const child of line.children) {
       expect(child.position.x).toBeGreaterThan(0);
       expect(child.position.x).toBeLessThan(viewport.width);
@@ -127,9 +129,57 @@ describe('お店の背景', () => {
     }
     const first = line.children[0]!;
     const hit = view.poke(first.position.x, first.position.y);
-    expect(hit?.kind).toBe(CAST[0]);
+    expect(hit?.kind).toBe('kame');
+    // まんなかの相棒が、いちばん手前に来る
+    const order = line.children.map((child) => child.zIndex);
+    expect(Math.max(...order)).toBe(order[2]);
     expect(hit!.y).toBeLessThan(first.position.y);
     expect(view.poke(viewport.width / 2, -400)).toBeNull();
+  });
+});
+
+describe('題名のパンの並ぶ場所', () => {
+  const spots = (stage: Stage | null, viewport: Viewport): { x: number; y: number }[] => {
+    const cast: readonly BreadKind[] = ['kame', 'miru', 'leo', 'piyo', 'moka'];
+    const store = new FakeStore() as unknown as TextureStore;
+    void bakeShop(store, 'asa');
+    void bakeBreads(store, [], cast);
+    const view = new ShopView(store, cast, 'asa', () => stage);
+    view.update(viewport, 0);
+    return (view.root.children[3] as Container).children.map((child) => ({ x: child.position.x, y: child.position.y }));
+  };
+
+  it('題名の文字とボタンの間に収まる。場所が狭ければ、小さくなる', () => {
+    const roomy = spots({ top: 280, bottom: 470 }, PHONE);
+    for (const { y } of roomy) {
+      expect(y).toBeGreaterThan(280);
+      expect(y).toBeLessThan(470);
+    }
+    const tight = spots({ top: 170, bottom: 250 }, LAND);
+    const width = (list: readonly { x: number }[]): number => list.at(-1)!.x - list[0]!.x;
+    expect(width(tight)).toBeLessThan(width(spots({ top: 100, bottom: 300 }, LAND)));
+  });
+
+  it('部品がまだ並んでいなくても、画面の中に収まる。並び終わったら、合わせ直す', () => {
+    for (const { x, y } of spots(null, PHONE)) {
+      expect(x).toBeGreaterThan(0);
+      expect(y).toBeLessThan(PHONE.height);
+    }
+    let stage: Stage | null = null;
+    const store = new FakeStore() as unknown as TextureStore;
+    void bakeShop(store, 'asa');
+    void bakeBreads(store, [], ['tsuna']);
+    const view = new ShopView(store, ['tsuna'], 'asa', () => stage);
+    view.update(PHONE, 0);
+    const y = (): number => (view.root.children[3] as Container).children[0]!.position.y;
+    const before = y();
+    stage = { top: 200, bottom: 360 };
+    view.update(PHONE, 0);
+    expect(y()).toBe(before);
+    view.settle();
+    view.update(PHONE, 0);
+    expect(y()).toBeLessThan(360);
+    expect(y()).not.toBe(before);
   });
 });
 
@@ -137,7 +187,7 @@ describe('もようがえ', () => {
   it.each(THEME_IDS)('%s の模様で、お店も、遊んでいる画面も描ける', (theme) => {
     const store = new FakeStore() as unknown as TextureStore;
     void bakeShop(store, theme);
-    const shop = new ShopView(store, false, theme);
+    const shop = new ShopView(store, [], theme);
     for (let i = 0; i < 90; i++) shop.update({ width: 1280, height: 720 }, 1 / 60);
     shop.destroy();
     const { view, run } = open('moka', theme, LAND);

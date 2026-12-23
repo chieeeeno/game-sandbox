@@ -18,7 +18,7 @@ function veteran(): StorageLike {
   const save = new SaveStore(storage);
   save.data.coins = 99_999;
   for (const kind of BREAD_KINDS) save.buy(kind);
-  save.finish({ score: 654_321, coins: 321, stats: { chain: 14, combo: 88, fevers: 5, skills: 6, bombs: 9, guests: 7, popped: { tsuna: 900, moka: 250 } } }, '2026-12-23');
+  save.finish({ lead: 'tsuna', score: 654_321, coins: 321, stats: { chain: 14, combo: 88, fevers: 5, skills: 6, bombs: 9, guests: 7, popped: { tsuna: 900, moka: 250 } } }, '2026-12-23');
   save.markTaught();
   return storage;
 }

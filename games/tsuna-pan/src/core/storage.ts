@@ -10,6 +10,8 @@ import { growthOf } from '../meta/levels';
 import { advance, ordersOf } from '../meta/orders';
 import type { Order, PlayResult } from '../meta/orders';
 import { rankOf, rankReward } from '../meta/ranks';
+import { CARDS, FIRST_STAMPS, stampCard, turnCard } from '../meta/stamps';
+import type { StampNews, StampState } from '../meta/stamps';
 import { canUse, THEMES, themeOn } from '../meta/themes';
 import type { ThemeChoice, ThemeId } from '../meta/themes';
 import type { DateKey } from './calendar';
@@ -39,6 +41,8 @@ export interface SaveData {
   guests: number;
   /** きょうの注文の進み具合。 */
   orders: { date: DateKey; progress: number[] };
+  /** スタンプカードの進み具合。 */
+  stamps: StampState;
   /** おみせの模様の選び方。 */
   theme: ThemeChoice;
   /** 買った模様。 */
@@ -69,7 +73,9 @@ export interface Summary {
   readonly rankUp: number | null;
   /** 今回こなした注文。 */
   readonly orders: readonly Order[];
-  /** 注文やランクアップでもらった、コインの合計。 */
+  /** スタンプカードに起きたこと。 */
+  readonly stamps: StampNews;
+  /** 注文・ランクアップ・スタンプでもらった、コインの合計。 */
   readonly reward: number;
 }
 
@@ -85,6 +91,7 @@ export function sanitizeSave(raw: unknown): SaveData {
   for (const [kind, exp] of Object.entries(record(source.breads))) if (isKind(kind)) breads[kind] = count(exp);
   const best = record(source.best);
   const orders = record(source.orders);
+  const stamps = record(source.stamps);
   return {
     music: source.music !== false,
     sound: source.sound !== false,
@@ -100,6 +107,10 @@ export function sanitizeSave(raw: unknown): SaveData {
     orders: {
       date: typeof orders.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(orders.date) ? orders.date : '',
       progress: [0, 1, 2].map((i) => count(Array.isArray(orders.progress) ? orders.progress[i] : 0)),
+    },
+    stamps: {
+      card: Math.min(CARDS.length - 1, count(stamps.card)),
+      progress: FIRST_STAMPS.progress.map((_, i) => count(Array.isArray(stamps.progress) ? stamps.progress[i] : 0)),
     },
     theme: isTheme(source.theme) ? source.theme : 'auto',
     themes: Array.isArray(source.themes) ? [...new Set(source.themes.filter(isTheme))] : [],
@@ -214,8 +225,16 @@ export class SaveStore {
     return ordersOf(date, STARTERS).map((order, i) => ({ order, progress: Math.min(order.goal, progress[i] ?? 0) }));
   }
 
+  /** 全部そろったスタンプカードを、次の 1 枚に替える。 */
+  turnCard(): void {
+    const next = turnCard(this.data.stamps);
+    if (next === this.data.stamps) return;
+    this.data.stamps = next;
+    this.save();
+  }
+
   /** 1 回遊んだ結果を記録する。 */
-  finish(result: PlayResult & { readonly coins: number }, date: DateKey): Summary {
+  finish(result: PlayResult, date: DateKey): Summary {
     const { data } = this;
     const { score, stats, coins } = result;
     const isBest = score > data.best.score;
@@ -235,11 +254,13 @@ export class SaveStore {
     const today = this.ordersOn(date);
     const progress = today.map(({ order, progress: before }) => advance(order, before, result));
     const orders = today.filter(({ order, progress: before }, i) => before < order.goal && progress[i]! >= order.goal).map(({ order }) => order);
-    const reward = (rankUp ?? 0) + orders.reduce((sum, order) => sum + order.reward, 0);
+    const { state, news: stamps } = stampCard(data.stamps, result);
+    data.stamps = state;
+    const reward = (rankUp ?? 0) + stamps.reward + orders.reduce((sum, order) => sum + order.reward, 0);
     data.orders = { date, progress };
     data.coins += coins + reward;
     this.save();
-    return { isBest, levelUps, rankUp, orders, reward };
+    return { isBest, levelUps, rankUp, orders, stamps, reward };
   }
 
   /** 進み具合を、最初の状態に戻す。音などの設定は残す。 */
