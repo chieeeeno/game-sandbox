@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PLAIN_AIR } from '../game/air';
 import { GRAVITY, STEP } from '../game/balance';
 import { MOCHI } from '../game/mochi';
 import { replay } from '../game/replay';
@@ -48,7 +49,7 @@ describe('特別な決まり', () => {
     const moon = session('moon');
     moon.aim(pull);
     moon.launch();
-    const path = predictPath(pull, 60, gravity);
+    const path = predictPath(pull, 60, { ...PLAIN_AIR, gravity: gravity! });
     for (let i = 1; i <= 60; i++) {
       moon.step();
       const { pose } = moon.world.mochis[0]!;

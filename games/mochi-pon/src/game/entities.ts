@@ -2,6 +2,7 @@
 import type { Body } from 'planck';
 import type { MaterialId } from './materials';
 import type { MochiKind } from './mochi';
+import type { BouncerLook } from './stages/types';
 import type { TanukiKind } from './tanuki';
 
 /** 位置と傾き。 */
@@ -49,6 +50,8 @@ export interface Tanuki extends Base {
   readonly radius: number;
   readonly maxHp: number;
   hp: number;
+  /** まだ宙に浮いているか。何かが当たると落ちる。 */
+  floating: boolean;
 }
 
 /** 花火玉。 */
@@ -79,16 +82,40 @@ export interface Balloon extends Base {
   readonly hue: number;
 }
 
-/** 太鼓。 */
+/** 枝からの糸。たぬきをつるしている。 */
+export interface Thread extends Base {
+  readonly kind: 'thread';
+  readonly load: Tanuki;
+  /** つるしているたぬきの、結び目。中心から見た位置。 */
+  readonly knot: Readonly<{ x: number; y: number }>;
+}
+
+/** 太鼓・きのこ・くらげ。当たった物をはね返す。 */
 export interface Drum extends Base {
   readonly kind: 'drum';
+  readonly look: BouncerLook;
+}
+
+/** 温泉の噴き出し口。 */
+export interface Geyser extends Base {
+  readonly kind: 'geyser';
+  /** 噴き出し始めてからの時間。静かなときは null。 */
+  erupting: number | null;
+  /** もう噴き出したか。次のもちうさを飛ばすまでは、もう噴き出さない。 */
+  spent: boolean;
+}
+
+/** かみなり雲。触れると雷を落として消える。 */
+export interface Thunder extends Base {
+  readonly kind: 'thunder';
 }
 
 /** 飛んでいるもちうさ。 */
 export interface Mochi extends Base {
   readonly kind: 'mochi';
   readonly type: MochiKind;
-  readonly radius: number;
+  /** 半径。大きくなる技で変わる。 */
+  radius: number;
   /** 飛び始めてからの時間。 */
   age: number;
   /** ゴムを抜けたか。抜けるまでは重力がかからない。 */
@@ -101,11 +128,11 @@ export interface Mochi extends Base {
   sinceAbility: number | null;
   /** 技が使えるか。分かれたあとの小さなもちうさは使えない。 */
   readonly hasAbility: boolean;
-  /** 真下に落ちる技で、もう着地したか。 */
+  /** 真下に落ちる技や引きよせる技の、最後の一撃をもう出したか。 */
   stomped: boolean;
   /** くるっと戻る技で、あと何ラジアン回るか。 */
   turning: number;
 }
 
 /** 世界にいる物。 */
-export type Entity = Block | Tanuki | Firework | Bell | Balloon | Drum | Mochi;
+export type Entity = Block | Tanuki | Firework | Bell | Balloon | Thread | Drum | Geyser | Thunder | Mochi;

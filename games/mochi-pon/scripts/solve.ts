@@ -13,7 +13,9 @@
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
+import { airOf } from '../src/game/air';
 import { GRAVITY, MAX_SPEED, SLING } from '../src/game/balance';
+import { MATERIALS } from '../src/game/materials';
 import { ABILITY, MOCHI } from '../src/game/mochi';
 import { fly, replay } from '../src/game/replay';
 import type { Shot } from '../src/game/replay';
@@ -52,7 +54,9 @@ function angleTo(x: number, y: number, speed: number, high: boolean, gravity: nu
 function think(session: Session, random: Random, sloppiness: number): Shot {
   const kind = session.waiting[0]!;
   const { ability } = MOCHI[kind];
-  const candidates = [...session.world.tanukis, ...session.world.entities.filter((e) => e.kind === 'firework' || e.kind === 'bell' || e.kind === 'drum' || e.kind === 'balloon')];
+  const { gates, streams, planets } = airOf(session.stage.layout);
+  const gimmicks = session.world.entities.filter((e) => ['firework', 'bell', 'drum', 'balloon', 'geyser', 'thunder'].includes(e.kind));
+  const candidates = [...session.world.tanukis, ...gimmicks, ...gates.map((gate) => ({ pose: gate }))];
   // たまに積み木そのものを狙って、崩そうとする
   const blocks = session.world.blocks;
   const target = blocks.length > 0 && random() < 0.35 ? pick(random, blocks) : pick(random, candidates);
@@ -63,10 +67,17 @@ function think(session: Session, random: Random, sloppiness: number): Shot {
   const above = ability === 'turn' && random() < 0.8 ? ABILITY.turn.radius * 2 + range(random, 0, 1.2) : 0;
   const angle = angleTo(target.pose.x, target.pose.y + above + range(random, -0.3, 0.8), speed, high, GRAVITY * (session.stage.rule?.gravity ?? 1)) + gaussian(random) * sloppiness;
 
-  const flightTime = (target.pose.x - SLING.x) / Math.max(1, Math.cos(angle) * speed);
-  const timing = { none: null, split: range(random, 0.4, 0.8), dash: range(random, 0.25, 0.7), puff: random() < 0.5 ? null : range(random, 0.75, 1.2), stomp: range(random, 0.85, 1.05), turn: above > 0 ? range(random, 1.05, 1.6) : null }[ability];
+  // 風や鳥居があると、まっすぐ狙っても届かない。いろいろな向きを試してみる
+  const isTricky = gates.length + streams.length + planets.length > 0;
+  const tried = isTricky && random() < 0.3 ? range(random, -0.15, 1.3) : angle;
+
+  const flightTime = (target.pose.x - SLING.x) / Math.max(1, Math.cos(tried) * speed);
+  const timing = {
+    none: null, split: range(random, 0.4, 0.8), dash: range(random, 0.25, 0.7), puff: random() < 0.5 ? null : range(random, 0.75, 1.2), stomp: range(random, 0.85, 1.05), turn: above > 0 ? range(random, 1.05, 1.6) : null,
+    grow: range(random, 0.5, 0.95), hop: random() < 0.5 ? range(random, 0.55, 0.95) : range(random, 1.05, 1.7), pull: range(random, 0.9, 1.3), glide: range(random, 0.3, 0.8),
+  }[ability];
   const lead = ability === 'puff' ? ABILITY.puff.swellTime : 0;
-  return { angle, power: power * (1 - Math.abs(gaussian(random)) * 0.01), ability: timing === null ? null : Math.max(0.15, flightTime * timing - lead) };
+  return { angle: tried, power: power * (1 - Math.abs(gaussian(random)) * 0.01), ability: timing === null ? null : Math.max(0.15, flightTime * timing - lead) };
 }
 
 /** いくつかの手を思い浮かべ、いちばん良さそうなものを選ぶ。実際に飛ばすときは狙いが少しずれる。 */
@@ -94,17 +105,20 @@ function playOnce(stage: StageDef, random: Random, sloppiness: number, ideas: nu
   return { shots, cleared: session.result?.cleared ?? false, score: session.result?.score ?? 0, gimmicks: usedGimmicks(stage, session) };
 }
 
-/** 花火・太鼓・鐘・雪玉のうち、実際に働いたもの。 */
+/** 花火・太鼓・鐘・雪玉などのうち、実際に働いたもの。 */
 function usedGimmicks(stage: StageDef, session: Session): Set<string> {
   const used = new Set<string>();
   for (const event of session.drainEvents()) {
     if (event.type === 'blast' && event.cause === 'firework') used.add('花火');
     if (event.type === 'drum') used.add('太鼓');
     if (event.type === 'pop') used.add('風船');
+    if (event.type === 'warp') used.add('鳥居');
+    if (event.type === 'erupt') used.add('温泉');
+    if (event.type === 'zap') used.add('雷');
   }
   for (const piece of stage.layout.pieces) {
     if (piece.type === 'bell' && session.world.entities.some((e) => e.kind === 'bell' && e.pose.y < piece.y - 1)) used.add('鐘');
-    if (piece.type === 'ball' && !session.world.entities.some((e) => e.kind === 'block' && e.shape.form === 'ball' && e.pose.x < piece.x + 3)) used.add(piece.material === 'melon' ? 'スイカ' : '雪玉');
+    if (piece.type === 'ball' && !session.world.entities.some((e) => e.kind === 'block' && e.shape.form === 'ball' && e.pose.x < piece.x + 3)) used.add(MATERIALS[piece.material].name);
   }
   return used;
 }

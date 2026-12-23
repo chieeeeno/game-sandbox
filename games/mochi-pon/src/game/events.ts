@@ -1,5 +1,6 @@
 /** ゲームの中で起きたこと。描画と音は、これを受け取って演出する。 */
-import type { Balloon, Block, Drum, Firework, Mochi, Tanuki } from './entities';
+import type { Vec } from '../core/math';
+import type { Balloon, Block, Drum, Firework, Geyser, Mochi, Tanuki } from './entities';
 import type { MaterialId } from './materials';
 import type { Ability } from './mochi';
 
@@ -7,7 +8,7 @@ import type { Ability } from './mochi';
 export type Surface = MaterialId | 'ground' | 'tanuki' | 'mochi' | 'drum' | 'bell' | 'firework';
 
 /** 爆発のもと。 */
-export type BlastCause = 'firework' | 'puff' | 'stomp';
+export type BlastCause = 'firework' | 'puff' | 'stomp' | 'squeeze';
 
 /** 起きたこと。 */
 export type GameEvent =
@@ -35,8 +36,14 @@ export type GameEvent =
   | { readonly type: 'pop'; readonly balloon: Balloon; readonly points: number }
   /** つるしていた物がなくなって、風船が空へ飛んでいった。 */
   | { readonly type: 'drift'; readonly balloon: Balloon }
-  /** 太鼓に当たった。 */
+  /** 太鼓やきのこに当たって、はね返った。 */
   | { readonly type: 'drum'; readonly drum: Drum; readonly strength: number }
+  /** 鳥居をくぐって、もう片方の鳥居から出てきた。 */
+  | { readonly type: 'warp'; readonly mochi: Mochi; readonly from: Vec; readonly to: Vec }
+  /** 温泉が噴き出した。 */
+  | { readonly type: 'erupt'; readonly geyser: Geyser }
+  /** 雷が、top から bottom の高さまで落ちた。 */
+  | { readonly type: 'zap'; readonly x: number; readonly top: number; readonly bottom: number; readonly points: number }
   /** もちうさが消えた。 */
   | { readonly type: 'vanish'; readonly mochi: Mochi }
   /** 次のもちうさの番になった。 */

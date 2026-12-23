@@ -1,6 +1,8 @@
 /** パチンコ。引っぱった量から、飛び出す速さと通り道を計算する。 */
 import { length, limitLength } from '../core/math';
 import type { Vec } from '../core/math';
+import { drift, passTorii, PLAIN_AIR } from './air';
+import type { Air } from './air';
 import { GRAVITY, MAX_PULL, MAX_SPEED, MIN_POWER, SLING, STEP } from './balance';
 
 /**
@@ -43,18 +45,23 @@ export function pullFrom(angle: number, power: number): Vec {
  * ゴムを抜けるまではまっすぐ進み、抜けたところから落ち始める。
  * @param pull 引き
  * @param steps 何コマ先まで計算するか
- * @param gravity 重力の倍率
+ * @param air 空の様子。風や鳥居があれば、その分も計算に入れる
  * @returns 1 コマごとの位置。先頭は引いた位置
  */
-export function predictPath(pull: Vec, steps: number, gravity = 1): Vec[] {
-  const velocity = launchVelocity(pull);
-  const position = { x: SLING.x + pull.x, y: SLING.y + pull.y };
+export function predictPath(pull: Vec, steps: number, air: Air = PLAIN_AIR): Vec[] {
+  let velocity = launchVelocity(pull);
+  let position = { x: SLING.x + pull.x, y: SLING.y + pull.y };
   const path: Vec[] = [{ ...position }];
   let released = hasPassedSling(position, velocity);
   for (let i = 0; i < steps; i++) {
-    if (released) velocity.y -= GRAVITY * gravity * STEP;
-    position.x += velocity.x * STEP;
-    position.y += velocity.y * STEP;
+    const before = position;
+    if (released) {
+      const push = drift(air, position, velocity);
+      velocity = { x: velocity.x + push.x * STEP, y: velocity.y + (push.y - GRAVITY * air.gravity) * STEP };
+    }
+    position = { x: position.x + velocity.x * STEP, y: position.y + velocity.y * STEP };
+    const passage = released ? passTorii(air, before, position, velocity) : null;
+    if (passage) ({ position, velocity } = passage);
     released ||= hasPassedSling(position, velocity);
     path.push({ ...position });
   }

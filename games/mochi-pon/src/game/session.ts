@@ -177,7 +177,7 @@ export class Session {
 function isSpent(mochi: Mochi): boolean {
   if (mochi.age > PACE.maxFlight) return true;
   if (mochi.sinceHit === null) return false;
-  // ふくらんでいる途中で消えると、不発に見えてしまう
-  if (mochi.type === 'yaki') return false;
+  // ふくらんだり引きよせたりしている途中で消えると、不発に見えてしまう
+  if (mochi.type === 'yaki' || (mochi.type === 'mitarashi' && mochi.sinceAbility !== null && !mochi.stomped)) return false;
   return mochi.sinceHit > PACE.restAfterHit || mochi.still > PACE.restWhenStill;
 }

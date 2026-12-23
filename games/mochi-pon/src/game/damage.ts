@@ -27,6 +27,33 @@ export const FIREWORK = {
   blast: { radius: 3.8, push: 12, damage: 26 } satisfies BlastSpec,
 } as const;
 
+/** かみなり雲が落とす雷。 */
+export const THUNDER = {
+  /** いちばん上の物が受ける威力。 */
+  power: 30,
+  /** 1 つ貫くごとに、残る威力の割合。 */
+  keep: 0.8,
+  /** 雷の太さの半分。 */
+  reach: 0.55,
+  /** 打たれた物が、下へ押される速さ。 */
+  push: 5,
+  points: 500,
+} as const;
+
+/** 温泉の噴き出し方。 */
+export const JET = {
+  /** これより強く当たると噴き出す。上に積んだ物の重さでは噴き出さない。 */
+  trigger: 2.2,
+  /** 噴き出している時間。 */
+  time: 1.5,
+  /** 届く高さ。 */
+  height: 7,
+  /** 噴き出し口での速さ。 */
+  speed: 15,
+  /** 物を押し上げる勢い。大きいほど、すぐにお湯と同じ速さになる。 */
+  grip: 14,
+} as const;
+
 /** ぶつかった衝撃から、受ける傷を計算する。 */
 export function impactDamage(impulse: number, armor: number, power = 1): number {
   return Math.max(0, impulse * power - armor);
