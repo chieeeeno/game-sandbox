@@ -6,6 +6,8 @@
 
 ## 遊ぶ
 
+公開中のページは https://tsuna-pan.www-tomoki-jp.workers.dev/ です。手元で動かすときは、次のようにします。
+
 ```bash
 pnpm install
 pnpm dev
