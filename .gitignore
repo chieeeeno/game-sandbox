@@ -4,6 +4,7 @@ dist
 coverage
 .cloudflare
 *.log
+__pycache__
 .DS_Store
 
 # 作業用のワークツリー

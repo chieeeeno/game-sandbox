@@ -22,6 +22,8 @@ Claude Code で、`/studio` のあとに依頼を書きます。
 QA に、つなパンを小さなスマホの大きさで確かめてもらって
 ```
 
+プルリクエストは `/create-pr` で作ります。分岐元を自動で探し、差分の要約をひな形に沿って書いて、ドラフトで出します。分岐元を決めきれないときは、候補を見せて質問します。
+
 画面を見て確かめる仕事には、Claude Code の Chrome 連携が必要です。`claude --chrome` で起動するか、`/chrome` でいつもオンにしておきます。オフのままだと、画面の確認は「未確認」になります。
 
 ## ファイルの役割
@@ -31,6 +33,8 @@ QA に、つなパンを小さなスマホの大きさで確かめてもらっ�
 | `AGENTS.md` | 全員が守る社内ルール | 共通 |
 | `.agents/skills/studio/` | ディレクターの手引き。仕事の流れ | 共通 |
 | `.agents/skills/role-*/` | 職種ごとの手引きと、書類のひな形 | 共通 |
+| `.agents/skills/create-pr/` | プルリクエストの作り方と、分岐元を探すスクリプト | 共通 |
+| `.github/pull_request_template.md` | プルリクエストのひな形。GitHub の画面から作るときにも使われる | 共通 |
 | `docs/work/` | 仕様書や QA の報告。担当どうしの引き継ぎに使う | 共通 |
 | `.claude/agents/*.md` | 社員の薄い定義。使える道具もここで絞る | Claude Code |
 | `.claude/skills/*` | `.agents/skills/` へのリンク | Claude Code |

@@ -29,7 +29,7 @@
 次のことは、頼まれるか、承認をもらうまで行いません。
 
 - 本番への公開（`cf:deploy`）。実行すると、誰でも開ける URL の内容がすぐに入れ替わる
-- コミット、プッシュ、プルリクエストの作成
+- コミット、プッシュ、プルリクエストの作成。プルリクエストは `create-pr` の手引きで、ドラフトとして作る
 - 依存パッケージの追加と、バージョンの変更
 - `package.json` の `name` の変更。公開先の URL が変わり、遊んでいる人の記録も引き継がれなくなる
 
@@ -43,6 +43,7 @@ pnpm --filter <ゲーム名> test        # ユニットテスト
 pnpm --filter <ゲーム名> typecheck   # 型の検査
 pnpm --filter <ゲーム名> build       # 配布用のファイルを作る
 pnpm test                            # 全部のゲームのテスト
+python3 -m unittest discover -s .agents/skills/create-pr/scripts   # create-pr の道具のテスト
 ```
 
 ## 作り方の決まり
@@ -67,4 +68,4 @@ pnpm test                            # 全部のゲームのテスト
 
 ## このしくみを直すとき
 
-Claude Code のほかに、Codex や Antigravity も併用する可能性があります。社員の仕事の中身は `.agents/skills/` にだけ書き、特定のツールの機能や道具の名前を前提にしません。詳しくは [docs/ai-company.md](docs/ai-company.md) を見てください。
+Claude Code のほかに、Codex や Antigravity も併用する可能性があります。社員の仕事の中身は `.agents/skills/` にだけ書き、特定のツールの機能や道具の名前を前提にしません。手引きに付ける道具は、シェルではなく Python で書き（3.9 以上、標準ライブラリだけ）、同じ場所に `test_*.py` のテストを置きます。詳しくは [docs/ai-company.md](docs/ai-company.md) を見てください。
