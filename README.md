@@ -29,6 +29,18 @@ pnpm --filter "...[origin/main]" test      # main から変わったゲームだ
 
 企画・開発・デザイン・QA の AI が分担して作ります。Claude Code で `/studio` のあとに依頼を書くと始まります。頼み方と、Codex や Antigravity を併用するときの考え方は [docs/ai-company.md](docs/ai-company.md)、全員が守るルールは [AGENTS.md](AGENTS.md) にあります。
 
+## 秘匿情報のチェック
+
+プルリクエストと `main` への変更のたびに、GitHub Actions が、API キーやパスワード、秘密鍵、`.env` が紛れていないかを調べます。途中のコミットで消した物も見つけます。
+
+見つかったら、次の順で対応します。
+
+1. **その鍵を無効にして、作り直す。** このリポジトリは公開なので、プッシュした時点で漏れたものとして扱います。コードから消すだけでは足りません。
+2. コミットの履歴からも取り除く。消すコミットを足しただけでは、チェックは通りません。
+3. 本物の鍵ではないときは、その行の終わりに `gitleaks:allow` とコメントを書く。コミット済みなら、ログに出る `Fingerprint` を `.gitleaksignore` に書く。
+
+検査の決まりは [.gitleaks.toml](.gitleaks.toml)、動かし方は [secret-scan.yml](.github/workflows/secret-scan.yml) にあります。手元でも、[gitleaks](https://github.com/gitleaks/gitleaks) を入れれば `gitleaks git --redact .` で調べられます。
+
 ## 決まりごと
 
 - ゲームは `games/` に、複数のゲームで使うコードは `packages/` に置きます。
