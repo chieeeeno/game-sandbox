@@ -132,15 +132,17 @@ def left_from(log: Sequence[LogEntry], names: Sequence[str], cut_at: int) -> Opt
 
     switch -c などは、切った記録と移った記録を同じ時刻で残す。時刻の違う移動は、
     前にあった同じ名前のブランチの物か、あとの寄り道なので、切った元の手がかりにならない。
+    同じ時刻に何度も移っていたら、切ったときの物は、いちばん古い記録。
     """
+    source = None
     for entry in log:
         if entry.time != cut_at or not entry.message.startswith(CHECKOUT_FROM):
             continue
         for name in names:
             tail = f' to {name}'
             if entry.message.endswith(tail):
-                return entry.message[len(CHECKOUT_FROM) : -len(tail)]
-    return None
+                source = entry.message[len(CHECKOUT_FROM) : -len(tail)]
+    return source
 
 
 def last_cut(log: Sequence[LogEntry]) -> Optional[int]:
@@ -325,7 +327,8 @@ class BaseFinder:
         log = self.repo.reflog(f'refs/heads/{self.branch}')
         parent = find_parent(self.branch, self.repo.remote, log, self.repo.reflog('HEAD'))
         if parent in self.heads:
-            return self.decide_by_parent(parent, nearest, was_rebased(log), was_reset(log))
+            cut_at = self.repo.read('rev-parse', f'refs/heads/{self.branch}@{{{last_cut(log)}}}')
+            return self.decide_by_parent(parent, nearest, was_rebased(log), was_reset(log), cut_at)
         return self.decide_by_history(parent, nearest)
 
     def decide_by_config(self, fixed: str) -> Decision:
@@ -334,8 +337,10 @@ class BaseFinder:
             return Decision(fixed, SURE, '設定 gh-merge-base で指定されている')
         return Decision(None, UNSURE, f'設定 gh-merge-base の {fixed} が、リモートにない')
 
-    def decide_by_parent(self, parent: str, nearest: str, rebased: bool, reset: bool) -> Decision:
-        """切った元が分かっていて、リモートにもある場合。"""
+    def decide_by_parent(
+        self, parent: str, nearest: str, rebased: bool, reset: bool, cut_at: str
+    ) -> Decision:
+        """切った元が分かっていて、リモートにもある場合。cut_at は、切ったときのコミット。"""
         default = self.default
         straight = Decision(parent, SURE, f'操作の記録では、{parent} から切っている')
         if parent == default:
@@ -351,7 +356,9 @@ class BaseFinder:
             return Decision(
                 default, SURE, f'{parent} から切ったが、{parent} は {default} に取り込み済み'
             )
-        if (rebased or reset) and self.forked_inside_default(ref):
+        # 切ったときに親だけのコミットがなければ、今も含んでいないのは当たり前で、付け替えた証拠にならない
+        had_parent = not self.in_default(cut_at)
+        if (rebased or reset) and had_parent and self.forked_inside_default(ref):
             if rebased:
                 return Decision(
                     default, LIKELY, f'{parent} から切ったあと、{default} へ付け替えた（rebase）跡がある'

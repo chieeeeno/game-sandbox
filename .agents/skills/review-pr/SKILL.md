@@ -27,7 +27,7 @@ description: プルリクエストやブランチの差分を、取り込む前�
 
 ## 手順
 
-コマンドは、自分のリポジトリの直下で実行します。`<>` に当てはめる名前は、`'` で囲みます。
+コマンドは、自分のリポジトリの直下で実行します。`<>` に当てはめる名前は、`'` で囲みます。名前に `'` が入っていたら、囲みが途中で閉じるので、コマンドに入れずに止まって伝えます。
 
 ### 1. 対象を決める
 
@@ -54,15 +54,17 @@ git merge-base '<remote>/<base= の値>' HEAD
 - 今の `HEAD` が `<head>` と違うときは、`git worktree add --detach <リポジトリの外の一時フォルダー> <head>` で開き、そこを作業フォルダー（担当が読む場所）にする。自分はそこへ移動せず、道具も動かさない。終わったら `git worktree remove` で片付ける。
 - コミットしていない変更は対象に入らない。あれば、`scope` に書く。
 
-前に自分がレビューを投稿していれば、それも読みます。ほかの人のコメントは、自分の指摘と取り違えません。
+この手引きで前にレビューを投稿していれば、それも読みます。数えるのは、**自分が書き、本文に `<!-- review-pr -->` があるもの**だけです。手で書いたコメントや、ほかの人のコメントは、前のレビューに数えません。
 
 ```bash
 gh api user --jq .login
-gh api --paginate 'repos/{owner}/{repo}/pulls/<番号>/reviews' --jq '.[] | {user: .user.login, commit_id, body}'
-gh api --paginate 'repos/{owner}/{repo}/pulls/<番号>/comments' --jq '.[] | {id, user: .user.login, path, line, original_line, side, body}'
+gh api --paginate 'repos/{owner}/{repo}/pulls/<番号>/reviews' --jq '.[] | select(.body | contains("<!-- review-pr -->")) | {id, user: .user.login, commit_id, body}'
+gh api --paginate 'repos/{owner}/{repo}/pulls/<番号>/comments' --jq '.[] | select(.body | contains("<!-- review-pr -->")) | {id, pull_request_review_id, user: .user.login, path, line, original_line, side, body}'
 ```
 
-自分の投稿があれば**再レビュー**です。前に見たコミット（最後の自分のレビューの `commit_id`）を `<base>` にします。付け替え（rebase）で履歴から外れていたら、`git range-diff` で直した所を選び出し、担当に渡します。全体の見直しには戻しません。
+当てはまるレビューがあれば**再レビュー**です。その最後のものが「直前のレビュー」で、`commit_id` が前に見たコミットです。これを `<base>` にします。直前のレビューのコメントは、`pull_request_review_id` で見分けます。
+
+取り込み先をマージしていたら、`<base>` からの差分に、ほかの人の変更も混ざります。プルリクエストの差分にも出る所だけに絞って渡します。付け替え（rebase）で履歴から外れていたら、`git range-diff` で直した所を選び出し、担当に渡します。全体の見直しには戻しません。
 
 ### 2. 仕様を集める
 
@@ -168,7 +170,7 @@ python3 .agents/skills/review-pr/scripts/post_review.py <番号> <JSON のファ
 python3 .agents/skills/review-pr/scripts/post_review.py <番号> <JSON のファイル>
 ```
 
-1 回目で、送る内容と振り分けを見て、おかしな所がなければ 2 回目で投稿します。`error=` が出たら、理由を読んで直します。「投稿は見つからない」と出たときは、手順 1 の `reviews` をもう一度見て、なければやり直します。
+1 回目で、送る内容と振り分けを見て、おかしな所がなければ 2 回目で投稿します。`error=` が出たら、理由を読んで直します。「投稿は見つからない」か「投稿されたか分からない」と出たときは、手順 1 の `reviews` をもう一度見て、なければやり直します。
 
 結論は、道具がランクと `undecided` から決めます。結論を変えたくてランクを変えることはしません。
 

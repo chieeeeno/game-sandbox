@@ -169,10 +169,11 @@ class BuildPostTest(unittest.TestCase):
         self.assertIn('high の問題', post.body)
 
     def test_only_posted_findings_are_listed_as_remaining(self) -> None:
-        body = self.build(finding('high', posted=True), finding('low')).body
+        body = self.build(finding('high', posted=True, viewpoints=('互換性',)), finding('low')).body
         section = body.split('### 前のレビューから残っている指摘')[1].split('<details>')[0]
         self.assertIn('high の問題', section)
         self.assertIn('src/a.js:2', section)
+        self.assertIn('観点: 互換性', section)
         self.assertNotIn('low の問題', section)
         self.assertNotIn('残っている指摘', self.build(finding('low')).body)
 
@@ -308,11 +309,11 @@ class SendTest(unittest.TestCase):
     URL = f'{PULL.url}#review-1'
 
     def post(
-        self, error: str, listed: list[list[Any]], again: bool = False
+        self, error: str, listed: list[Optional[list[Any]]], again: bool = False
     ) -> tuple[Any, 'FakeGitHub']:
-        """投稿すると error になる GitHub に投稿する。listed は、一覧を見るたびの答え。"""
+        """投稿すると error になる GitHub に投稿する。listed は、一覧を見るたびの答えで、None なら失敗。"""
         github = FakeGitHub(error, listed)
-        with mock.patch.object(post_review.time, 'sleep'):
+        with mock.patch.object(post_review.time, 'sleep') as self.sleep:
             try:
                 return post_review.post_review(github, 7, review(), again=again), github
             except PostError as caught:
@@ -338,6 +339,19 @@ class SendTest(unittest.TestCase):
         self.assertIn('HTTP 502', result)
         self.assertIn('投稿は見つからない', result)
         self.assertEqual(github.sent, 1)
+        self.assertEqual([call.args[0] for call in self.sleep.call_args_list], [0, 3, 6])
+
+    def test_checking_also_fails_for_a_while(self) -> None:
+        result, github = self.post('HTTP 502', [[], None, [self.mine()]])
+        self.assertEqual(result[-1], f'url={self.URL}')
+        self.assertEqual(github.sent, 1)
+
+    def test_cannot_tell_when_last_check_fails(self) -> None:
+        for listed in ([[], None], [[], [], [], None]):
+            with self.subTest(listed=listed):
+                result, github = self.post('HTTP 502', listed)
+                self.assertIn('投稿されたか分からない', result)
+                self.assertEqual((github.sent, github.looked), (1, 4))
 
     def test_earlier_review_is_not_mistaken(self) -> None:
         result, _ = self.post('HTTP 502', [[self.mine()]], again=True)
@@ -356,7 +370,7 @@ class SendTest(unittest.TestCase):
 class FakeGitHub(post_review.GitHub):
     """投稿だけが失敗する GitHub。"""
 
-    def __init__(self, error: str, listed: list[list[Any]]) -> None:
+    def __init__(self, error: str, listed: list[Optional[list[Any]]]) -> None:
         self.error, self.listed = error, listed
         self.sent = self.looked = 0
 
@@ -371,7 +385,10 @@ class FakeGitHub(post_review.GitHub):
         if '/files' in args[-1]:
             return [[]]
         self.looked += 1
-        return [self.listed[min(self.looked, len(self.listed)) - 1]]
+        answer = self.listed[min(self.looked, len(self.listed)) - 1]
+        if answer is None:
+            raise PostError('GitHub に断られた（gh: HTTP 503）')
+        return [answer]
 
 
 # 呼ばれ方を記録し、決まった答えを返す gh。answers.json に、引数の全文と答えを書いておく。

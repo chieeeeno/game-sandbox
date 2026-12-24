@@ -7,7 +7,7 @@
 
 使い方: python3 post_review.py <番号> <結果の JSON> [--dry-run] [--again]
 出力:   verdict / inline / outside / carried / url（--dry-run では、送る内容の JSON も出す）
-終了コード: 0 = 投稿した（または確かめた）、1 = 投稿していない
+終了コード: 0 = 投稿した（または確かめた）、1 = 投稿していないか、投稿されたか分からない（error= に書く）
 
 Python 3.9 以上で動く。標準ライブラリのほかは使わない。GitHub には gh（2.48 以上）で接続する。
 """
@@ -305,7 +305,11 @@ def summary_text(review: Review, outside: Sequence[Finding], pull: PullRequest) 
         parts.append('### 確かめられなかったこと\n\n' + '\n'.join(f'- {each}' for each in review.undecided))
     carried = [each for each in by_rank(review.findings) if each.posted]
     if carried:
-        rows = [f'- {RANKS[each.rank].icon} {each.title}（{location(each, pull)}）' for each in carried]
+        rows = [
+            f'- {RANKS[each.rank].icon} {each.title}（{location(each, pull)}）'
+            + (f' 観点: {"、".join(each.viewpoints)}' if each.viewpoints else '')
+            for each in carried
+        ]
         parts.append('### 前のレビューから残っている指摘\n\n' + '\n'.join(rows))
     if outside:
         parts.append('### 差分の外の指摘')
@@ -428,11 +432,18 @@ def send_once(
             raise
         for wait in WAITS:
             time.sleep(wait)
-            added = {key: url for key, url in github.own_reviews(pull).items() if key not in before}
+            try:
+                found = github.own_reviews(pull)
+            except PostError:
+                # 確認も失敗することがある。次の回でもう一度見る
+                found = None
+                continue
+            added = [url for key, url in found.items() if key not in before]
             if added:
-                return next(iter(added.values()))
+                return added[0]
+        state = '投稿されたか分からない' if found is None else '投稿は見つからない'
         raise PostError(
-            f'{error}。投稿は見つからない。少し待ってプルリクエストを見て、なければやり直す'
+            f'{error}。{state}。少し待ってプルリクエストを見て、なければやり直す'
         ) from error
 
 

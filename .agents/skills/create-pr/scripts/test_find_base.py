@@ -79,6 +79,15 @@ class ReflogTest(unittest.TestCase):
             LogEntry(50, 'checkout: moving from old to b'),
         ]
         self.assertEqual(self.parent('branch: Created from HEAD', head), 'a')
+        self.assertIsNone(self.parent('branch: Created from HEAD', head[1:]))
+
+    def test_oldest_of_same_second_wins(self) -> None:
+        head = [
+            LogEntry(100, 'checkout: moving from child to b'),
+            LogEntry(100, 'checkout: moving from b to child'),
+            LogEntry(100, 'checkout: moving from main to b'),
+        ]
+        self.assertEqual(self.parent('branch: Created from HEAD', head), 'main')
 
     def test_ignores_checkout_after_creation(self) -> None:
         head = [LogEntry(150, 'checkout: moving from other to b')]
@@ -381,6 +390,26 @@ class CutFromAnotherBranchTest(GitTestCase):
         self.commit('b1')
         self.assert_base('main', SURE)
 
+    def test_moves_before_cutting_again_do_not_count(self) -> None:
+        for move in (('rebase', '-q', '--force-rebase', 'HEAD~1'), ('reset', '-q', '--hard', 'HEAD~1')):
+            with self.subTest(move=move[0]):
+                name = f'b-{move[0]}'
+                self.switch('main')
+                self.branch(name, f'{name}-1', f'{name}-2')
+                self.git(*move)
+                self.git('switch', '-q', '-C', name, 'origin/main')
+                self.commit(f'{name}-3')
+                self.branch(f'child-{name}', f'{name}-4', push=True)
+                self.switch(name)
+                self.commit(f'{name}-5')
+                self.assert_base('main', SURE)
+
+    def test_unpushed_parent_that_follows_default(self) -> None:
+        self.git('switch', '-q', '-c', 'a', 'origin/main')
+        self.commit('a1')
+        self.branch('b', 'b1')
+        self.assert_base(None, UNSURE, 'まだプッシュされていない')
+
     def test_reset_to_default(self) -> None:
         self.branch('a', 'a1', push=True)
         self.branch('b', 'x1')
@@ -438,6 +467,17 @@ class CutFromAnotherBranchTest(GitTestCase):
         self.branch('b', 'b1')
         self.git('rebase', '-q', '--onto', 'main', 'develop', 'b')
         self.assert_base('main', LIKELY, '付け替えた')
+
+    def test_tidied_up_after_cut_from_long_lived(self) -> None:
+        """切ったときに親だけのコミットがなければ、含んでいなくても付け替えた証拠にならない。"""
+        self.branch('develop', push=True)
+        self.branch('b', 'b1', 'b2')
+        self.git('rebase', '-q', '--force-rebase', 'HEAD~1')
+        self.switch('develop')
+        self.commit('d1')
+        self.push()
+        self.switch('b')
+        self.assert_base('develop', SURE)
 
     def test_main_is_not_default(self) -> None:
         self.branch('develop', 'd1', push=True)
