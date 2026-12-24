@@ -1,0 +1,14 @@
+# gitleaks の設定。公式の決まり（各社の API キー、秘密鍵、トークンなど）に、下の決まりを足す
+title = "game-sandbox"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "env-file"
+description = "環境変数のファイル。中身によらず、コミットしない"
+path = '''(^|/)\.env(\.[^/]+)?$'''
+
+  [[rules.allowlists]]
+  description = "値を書かない見本"
+  paths = ['''\.env\.(example|sample|template)$''']
