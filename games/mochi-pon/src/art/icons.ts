@@ -1,0 +1,53 @@
+/** ボタンのアイコン。白い形に焦げ茶のふちをつけて、シールのように見せる。 */
+import { INK } from './svg';
+
+/** アイコンの種類。 */
+export type IconName =
+  | 'pause' | 'play' | 'retry' | 'list' | 'next' | 'back' | 'home' | 'music' | 'musicOff' | 'sound' | 'soundOff' | 'vibration' | 'vibrationOff' | 'book' | 'lock' | 'star' | 'starEmpty' | 'close' | 'hand' | 'tap' | 'gear' | 'dress' | 'calendar' | 'share' | 'check' | 'expand' | 'shrink' | 'addHome';
+
+const STAR = 'M24 4.5l5.9 12.3 13.5 1.8-9.9 9.4 2.5 13.4L24 34.9l-12 6.5 2.5-13.4-9.9-9.4 13.5-1.8z';
+
+/** 斜めに向き合う 2 本の矢印。線だけなので、ふちの分だけ太い線を先に引く。 */
+function arrows(path: string): string {
+  return `<path d="${path}" fill="none" stroke-width="13"/><path d="${path}" fill="none" stroke="#fff" stroke-width="6.500"/>`;
+}
+
+const SHAPES: Readonly<Record<IconName, string>> = {
+  pause: '<rect x="11" y="9" width="10" height="30" rx="4"/><rect x="27" y="9" width="10" height="30" rx="4"/>',
+  play: '<path d="M14 9.5q0-4 3.6-2.2l22 14q3 2.7 0 5.4l-22 14q-3.6 1.8-3.6-2.200z"/>',
+  retry: '<path d="M38.5 13V5.500l-4.8 4.400A17 17 0 1 0 41 25.500h-7.400a9.7 9.7 0 1 1-4.9-9.900L24.5 20H38.500z"/>',
+  list: '<rect x="7" y="7" width="14.5" height="14.5" rx="4.5"/><rect x="26.5" y="7" width="14.5" height="14.5" rx="4.5"/><rect x="7" y="26.5" width="14.5" height="14.5" rx="4.5"/><rect x="26.5" y="26.5" width="14.5" height="14.5" rx="4.5"/>',
+  next: '<path d="M8 18.500h14V10q0-3.5 3-1.200l15.5 13q2.6 2.2 0 4.400L25 39.200q-3 2.3-3-1.200v-8.500H8q-3 0-3-3v-5q0-3 3-3z"/>',
+  back: '<path d="M40 18.500H26V10q0-3.5-3-1.200l-15.5 13q-2.6 2.2 0 4.400L23 39.200q3 2.3 3-1.200v-8.500h14q3 0 3-3v-5q0-3-3-3z"/>',
+  home: '<path d="M22 6.500q2-1.7 4 0L42.5 21q2.2 3-1.5 3.500h-2V38q0 3.5-3.5 3.500H29V30.500q0-2-2-2h-6q-2 0-2 2v11h-6.500Q9 41.5 9 38V24.500H7q-3.7-.5-1.5-3.500z"/>',
+  music: '<path d="M18 9.500q0-2.3 2.3-2.800L38 3.400q2.5-.3 2.5 2.200v26.200a6.8 5.9 0 1 1-6-5.900V14.700l-10.5 2V36a6.8 5.9 0 1 1-6-5.900z"/>',
+  musicOff: '<path d="M18 9.500q0-2.3 2.3-2.800L38 3.400q2.5-.3 2.5 2.200v26.200a6.8 5.9 0 1 1-6-5.900V14.700l-10.5 2V36a6.8 5.9 0 1 1-6-5.900z" opacity=".55"/>',
+  sound: '<path d="M6.5 18H14l9.5-8.700q3-2.3 3 1.200v27q0 3.5-3 1.200L14 30H6.500q-2.5 0-2.5-2.500v-7Q4 18 6.5 18z"/><path d="M31 16.500q6 7.5 0 15l3 2.700q9-10.2 0-20.400z"/><path d="M36.5 11.200q9.5 12.8 0 25.600l3 2.700q13-15.5 0-31z"/>',
+  soundOff: '<path d="M6.5 18H14l9.5-8.700q3-2.3 3 1.200v27q0 3.5-3 1.200L14 30H6.500q-2.5 0-2.5-2.500v-7Q4 18 6.5 18z" opacity=".55"/>',
+  vibration: '<rect x="15" y="5" width="18" height="38" rx="5"/><path d="M20.5 12h7" stroke-width="3"/><path d="M8 15v18M40 15v18M2.500 20v8M45.500 20v8" fill="none" stroke-width="9"/><path d="M8 15v18M40 15v18M2.500 20v8M45.500 20v8" fill="none" stroke="#fff" stroke-width="4"/>',
+  vibrationOff: '<g opacity=".55"><rect x="15" y="5" width="18" height="38" rx="5"/><path d="M20.5 12h7" stroke-width="3"/></g>',
+  book: '<path d="M22.3 11.500Q14 5.5 5.5 8q-1.5.5-1.5 2v26q0 2 2 1.6 8.5-2 16.3 3.400z"/><path d="M25.7 11.500Q34 5.5 42.5 8q1.5.5 1.5 2v26q0 2-2 1.6-8.5-2-16.3 3.400z"/>',
+  lock: '<path d="M13 21v-5.500a11 11 0 0 1 22 0V21h1.500q3.5 0 3.5 3.500V37q0 4-4 4H12q-4 0-4-4V24.500Q8 21 11.5 21zm6.5 0h9v-5.300a4.5 4.5 0 0 0-9 0z"/>',
+  star: `<path d="${STAR}" fill="#ffd13d"/><path d="M24 9.500l3.7 8.5 4 .8L24 20z" fill="#fff3b8" stroke="none"/>`,
+  starEmpty: `<path d="${STAR}" fill="#d8c8b4"/>`,
+  close: '<path d="M12.5 6.500L24 18 35.5 6.500l6 6L30 24l11.5 11.5-6 6L24 30 12.5 41.500l-6-6L18 24 6.5 12.500z"/>',
+  gear: '<path d="M20.500 4.500h7l1.200 5 4 1.700 4.400-2.700 4.900 4.900-2.700 4.400 1.700 4 5 1.200v0l-5 1.200v5.800l-1.700 4 2.700 4.400-4.900 4.900-4.400-2.700-4 1.700-1.200 5h-7l-1.200-5-4-1.700-4.400 2.700L5.500 38.400l2.700-4.400-1.700-4-5-1.200v-7l5-1.200 1.700-4-2.700-4.400 4.900-4.900 4.400 2.700 4-1.700zM24 17a7.500 7.500 0 1 0 0 15 7.500 7.500 0 0 0 0-15z" fill-rule="evenodd" transform="translate(.5 -.5)"/>',
+  dress: '<path d="M24 22C17 10 5 8 4 17c-1 10 10 13 20 9 10 4 21 1 20-9-1-9-13-7-20 5z"/><path d="M19 26l-7 16 7-3 5 5 5-5 7 3-7-16z"/><rect x="18.500" y="18" width="11" height="11" rx="4"/>',
+  calendar: '<path d="M10 9h28q4 0 4 4v24q0 4-4 4H10q-4 0-4-4V13q0-4 4-4z"/><path d="M6.500 18.500h35" stroke-width="4"/><path d="M15 5v8M33 5v8" fill="none" stroke-width="9"/><path d="M15 5v8M33 5v8" fill="none" stroke="#fff" stroke-width="3.500"/><circle cx="24" cy="30" r="6" fill="#ff7b7b" stroke-width="3"/>',
+  share: '<path d="M24 4l10.500 11h-6.500v15h-8V15h-6.500z"/><path d="M12 21H8.500q-2.500 0-2.500 2.500V40q0 3 3 3h30q3 0 3-3V23.500Q42 21 39.500 21H36v6h.5v10.500h-25V27h.5z"/>',
+  check: '<path d="M8 24.500L13.500 19l7 7L35 10.500l5.500 5.500L20.500 37z"/>',
+  expand: arrows('M28 7.500h12.500V20M40 8L29 19M20 40.500H7.500V28M8 40L19 29'),
+  shrink: arrows('M41 19.500H28.500V7M29 19L41 7M7 28.500h12.500V41M19 29L7 41'),
+  addHome: '<rect x="6" y="6" width="36" height="36" rx="9"/><path d="M24 14.500v19M14.500 24h19" stroke-width="6"/>',
+  hand: '<path d="M17 6q3.5 0 3.5 3.500V21l2-.500q1.8-2.5 4.5-.8 2-1.7 4.3.4 2.7-1 4.3 1.3 5 3 3.4 10.6-1.2 7.5-5 11H18Q8.5 33 6.5 28.500q0-3.5 3.7-2.300l3.3 2.800V9.500Q13.5 6 17 6z"/>',
+  tap: '<path d="M20 14q3.4 0 3.4 3.400V26l1.8-.5q1.7-2.3 4.3-.7 1.9-1.6 4 .4 2.6-1 4 1.3 4.7 2.8 3.2 9.7-1.1 5-3.6 8.800H20.600Q12 37 10 33q0-3.3 3.5-2.200l3.1 2.600V17.400Q16.6 14 20 14z"/><path d="M9 8l4 4M20 3v6M31 8l-4 4M5 18h6" fill="none" stroke-width="4"/>',
+};
+
+/** 斜めの打ち消し線。切ってあることを表す。 */
+const SLASH = '<path d="M7 7L41 41" stroke-width="9"/><path d="M7 7L41 41" stroke="#ff7b7b" stroke-width="4.5"/>';
+
+/** アイコンの SVG。 */
+export function icon(name: IconName): string {
+  const slash = name.endsWith('Off') ? SLASH : '';
+  return `<svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><g fill="#fff" stroke="${INK}" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke">${SHAPES[name]}${slash}</g></svg>`;
+}
