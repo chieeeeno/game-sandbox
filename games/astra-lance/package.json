@@ -4,7 +4,6 @@
   "private": true,
   "description": "ブラウザで動く3Dスペースシューティング「アストラ・ランス」",
   "type": "module",
-  "packageManager": "pnpm@12.28.0",
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
@@ -20,13 +19,13 @@
     "three": "0.187.0"
   },
   "devDependencies": {
-    "@types/node": "26.6.12",
+    "@types/node": "catalog:",
     "@types/three": "0.187.0",
-    "cf": "1.2.0",
-    "happy-dom": "21.0.4",
-    "typescript": "7.1.2",
-    "vite": "8.4.2",
-    "vite-plugin-singlefile": "2.3.4",
-    "vitest": "5.1.2"
+    "cf": "catalog:",
+    "happy-dom": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plugin-singlefile": "catalog:",
+    "vitest": "catalog:"
   }
 }

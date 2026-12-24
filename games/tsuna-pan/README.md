@@ -13,6 +13,8 @@ pnpm install
 pnpm dev
 ```
 
+この README のコマンドは、`games/tsuna-pan` の中で実行します。
+
 表示された `Local` のアドレスを開きます。同じ Wi-Fi につないだスマホからは、`Network` のアドレスで遊べます。
 
 配布用のファイルは `pnpm build` で作ります。`dist/index.html` の 1 ファイルにゲームのすべてが入り、外部との通信はありません。Web に置いた場合は、一度開いたページを端末に写しておくので、2 回目からは電波がなくても遊べます（`public/sw.js`）。

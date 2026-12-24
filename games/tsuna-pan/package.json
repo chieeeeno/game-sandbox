@@ -4,7 +4,6 @@
   "private": true,
   "description": "どうぶつパンをなぞってつなげる、ブラウザで動く60秒パズル「つなパン！」",
   "type": "module",
-  "packageManager": "pnpm@12.28.0",
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
@@ -24,14 +23,14 @@
   },
   "devDependencies": {
     "@fontsource/mochiy-pop-one": "5.3.1",
-    "@types/node": "26.6.12",
-    "@vitest/coverage-v8": "5.1.2",
-    "cf": "1.2.0",
-    "happy-dom": "21.0.4",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "cf": "catalog:",
+    "happy-dom": "catalog:",
     "subset-font": "2.10.0",
-    "typescript": "7.1.2",
-    "vite": "8.4.5",
-    "vite-plugin-singlefile": "2.3.4",
-    "vitest": "5.1.2"
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plugin-singlefile": "catalog:",
+    "vitest": "catalog:"
   }
 }

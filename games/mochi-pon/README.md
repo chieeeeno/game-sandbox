@@ -26,6 +26,8 @@ pnpm install
 pnpm dev
 ```
 
+この README のコマンドは、`games/mochi-pon` の中で実行します。
+
 表示された `Local` のアドレスを開きます。同じ Wi-Fi につないだスマホからは、`Network` のアドレスで遊べます。
 
 配布用のファイルは次のコマンドで作ります。

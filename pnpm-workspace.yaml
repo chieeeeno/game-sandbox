@@ -1,0 +1,25 @@
+packages:
+  - games/*
+  - packages/*
+
+# 複数のゲームで使う道具のバージョンは、ここで決める。
+# 各ゲームの package.json では "catalog:" と書く
+catalog:
+  '@types/node': 26.6.12
+  '@vitest/coverage-v8': 5.1.2
+  cf: 1.2.0
+  happy-dom: 21.0.4
+  typescript: 7.1.2
+  vite: 8.4.5
+  vite-plugin-singlefile: 2.3.4
+  vitest: 5.1.2
+
+# どちらの後処理スクリプトも、なくても動くので実行しない
+allowBuilds:
+  pixi.js: false
+  workerd: false
+
+# モノレポ化でゲームの動きを変えないため、統合前と同じ版に固定している。
+# 新しい版で見た目を確かめたら、この指定は消してよい
+overrides:
+  earcut: 3.2.5

@@ -1,7 +1,0 @@
-# 依存パッケージとビルド結果は管理しない
-node_modules
-dist
-coverage
-.cloudflare
-*.log
-.DS_Store
