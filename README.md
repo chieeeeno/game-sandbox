@@ -25,6 +25,10 @@ pnpm cf:check                              # 全部のゲームの公開を、�
 pnpm --filter "...[origin/main]" test      # main から変わったゲームだけテストする
 ```
 
+## AI の社員と作る
+
+企画・開発・デザイン・QA の AI が分担して作ります。Claude Code で `/studio` のあとに依頼を書くと始まります。頼み方と、Codex や Antigravity を併用するときの考え方は [docs/ai-company.md](docs/ai-company.md)、全員が守るルールは [AGENTS.md](AGENTS.md) にあります。
+
 ## 決まりごと
 
 - ゲームは `games/` に、複数のゲームで使うコードは `packages/` に置きます。
