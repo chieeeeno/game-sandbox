@@ -19,6 +19,7 @@
 | エンジニア | 実装とユニットテスト | `role-engineer` |
 | デザイナー | イラスト、画面、演出 | `role-designer` |
 | QA | テスト、実際に遊んでの確認、不具合の報告 | `role-qa` |
+| レビュアー | 差分を観点ごとに分担して読み、問題を報告する | `review-pr` |
 
 手引きは `.agents/skills/<名前>/SKILL.md` にあります。「社長」は、このリポジトリの持ち主のことです。
 
@@ -44,6 +45,7 @@ pnpm --filter <ゲーム名> typecheck   # 型の検査
 pnpm --filter <ゲーム名> build       # 配布用のファイルを作る
 pnpm test                            # 全部のゲームのテスト
 python3 -m unittest discover -s .agents/skills/create-pr/scripts   # create-pr の道具のテスト
+python3 -m unittest discover -s .agents/skills/review-pr/scripts   # review-pr の道具のテスト
 ```
 
 ## 作り方の決まり
