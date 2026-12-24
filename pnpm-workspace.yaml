@@ -23,3 +23,12 @@ allowBuilds:
 # 新しい版で見た目を確かめたら、この指定は消してよい
 overrides:
   earcut: 3.2.5
+
+# 「変わったゲームだけテストする」ときに、変わったとみなさないファイル。
+# 直下のファイルが 1 つでも変わると、全部のゲームが選ばれてしまうため
+changedFilesIgnorePattern:
+  - 'docs/**'
+  - '.agents/**'
+  - '.claude/**'
+  - '.github/**'
+  - '*.md'

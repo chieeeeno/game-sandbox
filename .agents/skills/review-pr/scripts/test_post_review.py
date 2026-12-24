@@ -14,7 +14,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
+from unittest import mock
 
 import post_review
 from post_review import FIX_FIRST, LGTM, MARK, UNDECIDED, Finding, PostError, PullRequest, Review
@@ -167,6 +168,33 @@ class BuildPostTest(unittest.TestCase):
         self.assertIn('### 前のレビューから残っている指摘', post.body)
         self.assertIn('high の問題', post.body)
 
+    def test_only_posted_findings_are_listed_as_remaining(self) -> None:
+        body = self.build(finding('high', posted=True), finding('low')).body
+        section = body.split('### 前のレビューから残っている指摘')[1].split('<details>')[0]
+        self.assertIn('high の問題', section)
+        self.assertIn('src/a.js:2', section)
+        self.assertNotIn('low の問題', section)
+        self.assertNotIn('残っている指摘', self.build(finding('low')).body)
+
+    def test_counts_each_rank(self) -> None:
+        body = self.build(
+            finding('medium'), finding('medium'), finding('low'), finding('high', posted=True)
+        ).body
+        for name, count in (('High', 1), ('Medium', 2), ('Low', 1)):
+            self.assertRegex(body, rf'\| \S+ {name} \| {count} \|')
+        self.assertNotIn('Critical', body)
+
+    def test_undecided_is_shown_even_when_blocked(self) -> None:
+        self.assertIn('- 本番の設定', self.build(finding('high'), undecided=('本番の設定',)).body)
+
+    def test_summary_tells_which_commit_was_seen(self) -> None:
+        self.assertIn('見たコミット: `aaaaaaa`', self.build().body)
+
+    def test_file_name_cannot_add_text_to_summary(self) -> None:
+        body = self.build(finding(path='a`\n## LGTM\n@someone `b', line=1)).body
+        self.assertNotIn('\n## LGTM', body)
+        self.assertIn('[`` a` ## LGTM @someone `b:1 ``](', body)
+
     def test_heavier_comes_first(self) -> None:
         post = self.build(finding('low'), finding('critical'), finding('medium'))
         self.assertEqual(
@@ -198,7 +226,9 @@ class ParseReviewTest(unittest.TestCase):
     """結果の JSON。"""
 
     def data(self, **changes: Any) -> dict[str, Any]:
-        return {'head': HEAD, 'summary': 'まとめ', 'findings': [], 'scope': '範囲', **changes}
+        return {
+            'head': HEAD, 'summary': 'まとめ', 'findings': [], 'undecided': [], 'scope': '範囲', **changes
+        }
 
     def one(self, **changes: Any) -> dict[str, Any]:
         values = {'rank': 'high', 'title': '題', 'detail': '詳細', 'fix': '直し方', **changes}
@@ -219,15 +249,33 @@ class ParseReviewTest(unittest.TestCase):
             (Finding('high', '2 行の 題', '詳細', '直し方', 'a.js', 3, 'LEFT', ('規約',), True),),
         )
 
+    def test_undecided_is_read(self) -> None:
+        parsed = self.parse(self.data(undecided=[' 本番の設定 ', '速さ']))
+        self.assertEqual(parsed.undecided, ('本番の設定', '速さ'))
+
+    def test_undecided_must_be_written(self) -> None:
+        data = self.data()
+        del data['undecided']
+        with self.assertRaisesRegex(PostError, 'undecided がない'):
+            self.parse(data)
+
+    def test_place_can_be_left_out(self) -> None:
+        self.assertEqual(self.parse(self.one()).findings[0].path, None)
+        only_path = self.parse(self.one(path='a.js')).findings[0]
+        self.assertEqual((only_path.path, only_path.line), ('a.js', None))
+
     def test_rejects(self) -> None:
         for data, message in (
             ([], 'いちばん外側'),
-            (self.data(head=''), 'head に文章がない'),
+            (self.data(head=''), 'head は、コミットの 40 文字'),
+            (self.data(head='a' * 7), 'head は、コミットの 40 文字'),
             (self.data(findings=None), 'findings は並び'),
             (self.data(findings=['x']), '指摘 1: 項目の集まり'),
             (self.data(undecided='x'), 'undecided は、文章の並び'),
             (self.data(result='x'), '知らない項目 result'),
             (self.one(rank='高'), '指摘 1: rank は critical / high / medium / low'),
+            (self.one(rank=['high']), '指摘 1: rank は critical / high / medium / low'),
+            (self.one(side=['LEFT']), 'side は RIGHT か LEFT'),
             (self.one(severity='high'), '指摘 1: 知らない項目 severity'),
             (self.one(fix=' '), '指摘 1: fix に文章がない'),
             (self.one(path='/tmp/a.js'), 'path は、リポジトリの直下から'),
@@ -254,22 +302,95 @@ class ParseReviewTest(unittest.TestCase):
             post_review.parse_review('{')
 
 
-# 呼ばれ方を記録し、決まった答えを返す gh。answers.json に、引数の一部と答えを書いておく
+class SendTest(unittest.TestCase):
+    """投稿の返事が乱れたときの扱い。GitHub は、受け付けたのに失敗と返すことがある。"""
+
+    URL = f'{PULL.url}#review-1'
+
+    def post(
+        self, error: str, listed: list[list[Any]], again: bool = False
+    ) -> tuple[Any, 'FakeGitHub']:
+        """投稿すると error になる GitHub に投稿する。listed は、一覧を見るたびの答え。"""
+        github = FakeGitHub(error, listed)
+        with mock.patch.object(post_review.time, 'sleep'):
+            try:
+                return post_review.post_review(github, 7, review(), again=again), github
+            except PostError as caught:
+                return str(caught), github
+
+    def mine(self, number: int = 1, commit: str = HEAD, login: str = 'me') -> dict[str, Any]:
+        return {
+            'id': number, 'commit_id': commit, 'body': MARK, 'user': {'login': login}, 'html_url': self.URL
+        }
+
+    def test_error_but_posted(self) -> None:
+        result, github = self.post('HTTP 502', [[], [self.mine()]])
+        self.assertEqual(result[-1], f'url={self.URL}')
+        self.assertEqual(github.sent, 1)
+
+    def test_posted_review_appears_late(self) -> None:
+        result, github = self.post('HTTP 502', [[], [], [self.mine()]])
+        self.assertEqual(result[-1], f'url={self.URL}')
+        self.assertEqual(github.sent, 1)
+
+    def test_error_and_not_posted(self) -> None:
+        result, github = self.post('HTTP 502', [[]])
+        self.assertIn('HTTP 502', result)
+        self.assertIn('投稿は見つからない', result)
+        self.assertEqual(github.sent, 1)
+
+    def test_earlier_review_is_not_mistaken(self) -> None:
+        result, _ = self.post('HTTP 502', [[self.mine()]], again=True)
+        self.assertIn('投稿は見つからない', result)
+
+    def test_review_by_others_is_not_mistaken(self) -> None:
+        result, _ = self.post('HTTP 502', [[], [self.mine(login='stranger')]])
+        self.assertIn('投稿は見つからない', result)
+
+    def test_refused_request_is_not_searched(self) -> None:
+        result, github = self.post('HTTP 422', [[], [self.mine()]])
+        self.assertIn('HTTP 422', result)
+        self.assertEqual(github.looked, 1)
+
+
+class FakeGitHub(post_review.GitHub):
+    """投稿だけが失敗する GitHub。"""
+
+    def __init__(self, error: str, listed: list[list[Any]]) -> None:
+        self.error, self.listed = error, listed
+        self.sent = self.looked = 0
+
+    def run(self, *args: str, send: Optional[str] = None) -> Any:
+        if args[:2] == ('pr', 'view'):
+            return {'number': 7, 'url': PULL.url, 'headRefOid': HEAD, 'state': 'OPEN'}
+        if 'POST' in args:
+            self.sent += 1
+            raise PostError(f'GitHub に断られた（gh: {self.error}）')
+        if args[-1] == 'user':
+            return {'login': 'me'}
+        if '/files' in args[-1]:
+            return [[]]
+        self.looked += 1
+        return [self.listed[min(self.looked, len(self.listed)) - 1]]
+
+
+# 呼ばれ方を記録し、決まった答えを返す gh。answers.json に、引数の全文と答えを書いておく。
+# 本物と同じく、断られた理由は標準出力に、短い説明は標準エラーに出す
 FAKE_GH = """#!{python}
-import json, pathlib, sys
+import json, os, pathlib, sys
 here = pathlib.Path(__file__).parent
 args = ' '.join(sys.argv[1:])
-sent = sys.stdin.read()
+sent = sys.stdin.buffer.read().decode('utf-8')
 with open(here / 'calls.jsonl', 'a', encoding='utf-8') as calls:
     calls.write(json.dumps([args, sent]) + '\\n')
-for part, answer in json.loads((here / 'answers.json').read_text(encoding='utf-8')):
-    if part in args:
-        if isinstance(answer, str):
-            sys.exit(answer)
-        print(json.dumps(answer))
-        break
-else:
-    sys.exit('unexpected: ' + args)
+for expected, answer in json.loads((here / 'answers.json').read_text(encoding='utf-8')):
+    if expected == args:
+        text = answer if isinstance(answer, str) else json.dumps(answer, ensure_ascii=False)
+        if os.environ.get('CLICOLOR_FORCE', '0') != '0' or os.environ.get('GH_FORCE_TTY'):
+            text = '\\x1b[1m' + text
+        sys.stdout.buffer.write(text.encode('utf-8'))
+        sys.exit('gh: Unprocessable Entity (HTTP 422)' if isinstance(answer, str) else 0)
+sys.exit('unexpected: ' + args)
 """
 
 
@@ -287,11 +408,13 @@ class CommandTest(unittest.TestCase):
         # 一覧は、2 ページに分かれて返ってくる
         self.files: Any = [[{'filename': 'logo.png'}], [{'filename': 'src/a.js', 'patch': PATCH}]]
         self.reviews: Any = [[]]
+        self.environment: dict[str, str] = {}
         self.posted: Any = {'html_url': f'{PULL.url}#review-1'}
         self.result: Any = {
             'head': HEAD,
             'summary': 'まとめ',
             'scope': '範囲',
+            'undecided': [],
             'findings': [
                 {'rank': 'high', 'title': '題 1', 'detail': 'd', 'fix': 'f', 'path': 'src/a.js', 'line': 3},
                 {'rank': 'low', 'title': '題 2', 'detail': 'd', 'fix': 'f', 'path': 'logo.png', 'line': 1},
@@ -299,19 +422,29 @@ class CommandTest(unittest.TestCase):
         }
 
     def call(self, *options: str) -> tuple[int, str]:
+        api, pull = 'api --hostname github.com', 'repos/me/shop/pulls/7'
         answers = [
-            ['pr view 7', self.pull],
-            ['--method POST', self.posted],
-            ['pulls/7/files', self.files],
-            ['pulls/7/reviews', self.reviews],
+            ['pr view 7 --json number,url,headRefOid,state', self.pull],
+            ['api --hostname github.com user', {'login': 'me', 'name': '持ち主'}],
+            [f'{api} --method POST {pull}/reviews --input -', self.posted],
+            [f'{api} --paginate --slurp {pull}/files?per_page=100', self.files],
+            [f'{api} --paginate --slurp {pull}/reviews?per_page=100', self.reviews],
         ]
         (self.root / 'answers.json').write_text(json.dumps(answers), encoding='utf-8')
         (self.root / 'calls.jsonl').write_text('', encoding='utf-8')
         file = self.root / 'result.json'
-        file.write_text(json.dumps(self.result), encoding='utf-8')
+        file.write_text(json.dumps(self.result, ensure_ascii=False), encoding='utf-8')
         done = subprocess.run(
             [sys.executable, str(SCRIPT), '7', str(file), *options],
-            env={**os.environ, 'PATH': f'{self.root}{os.pathsep}{os.environ["PATH"]}', 'LC_ALL': 'C'},
+            # 日本語を扱わない端末でも動くことも確かめる
+            env={
+                **os.environ,
+                'PATH': f'{self.root}{os.pathsep}{os.environ["PATH"]}',
+                'LC_ALL': 'C',
+                'PYTHONUTF8': '0',
+                'PYTHONCOERCECLOCALE': '0',
+                **self.environment,
+            },
             capture_output=True,
             encoding='utf-8',
             check=False,
@@ -351,8 +484,23 @@ class CommandTest(unittest.TestCase):
         code, output = self.call('--dry-run')
         self.assertEqual(code, 0)
         self.assertEqual(self.sent(), [])
-        self.assertIn('"path": "src/a.js"', output)
-        self.assertIn('題 2', output)
+        lines = output.splitlines()
+        self.assertEqual(lines[:4], ['verdict=要対応', 'inline=1', 'outside=1', 'carried=0'])
+        self.call()
+        self.assertEqual(json.loads('\n'.join(lines[4:])), self.sent()[0])
+
+    def test_undecided_reaches_the_verdict(self) -> None:
+        self.result.update(findings=[], undecided=['本番の設定'])
+        code, output = self.call()
+        self.assertEqual((code, output.splitlines()[0]), (0, 'verdict=判断できない'))
+        self.assertNotIn('LGTM', self.sent()[0]['body'])
+        self.assertIn('本番の設定', self.sent()[0]['body'])
+
+    def test_forced_color_does_not_break_reading(self) -> None:
+        for name in ('CLICOLOR_FORCE', 'GH_FORCE_TTY'):
+            with self.subTest(name=name):
+                self.environment = {name: '1'}
+                self.assertEqual(self.call()[0], 0)
 
     def assert_stops(self, message: str, *options: str) -> None:
         code, output = self.call(*options)
@@ -371,7 +519,7 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(self.sent(), [])
 
     def test_does_not_post_twice_to_same_commit(self) -> None:
-        self.reviews = [[{'commit_id': HEAD, 'body': f'{MARK}\n\nLGTM'}]]
+        self.reviews = [[{'id': 1, 'commit_id': HEAD, 'body': f'{MARK}\n\nLGTM', 'user': {'login': 'me'}}]]
         self.assert_stops('もう投稿してある')
         self.assertEqual(self.sent(), [])
         self.assertEqual(self.call('--again')[0], 0)
@@ -379,15 +527,35 @@ class CommandTest(unittest.TestCase):
 
     def test_other_reviews_do_not_stop(self) -> None:
         self.reviews = [
-            [{'commit_id': 'b' * 40, 'body': MARK}, {'commit_id': HEAD, 'body': None}],
-            [{'commit_id': HEAD, 'body': '人が書いた感想'}],
+            [
+                {'id': 1, 'commit_id': 'b' * 40, 'body': MARK, 'user': {'login': 'me'}},
+                {'id': 2, 'commit_id': HEAD, 'body': None, 'user': {'login': 'me'}},
+            ],
+            [
+                {'id': 3, 'commit_id': HEAD, 'body': '人が書いた感想', 'user': {'login': 'me'}},
+                # 印は、だれでも書ける
+                {'id': 4, 'commit_id': HEAD, 'body': MARK, 'user': {'login': 'stranger'}},
+                {'id': 5, 'commit_id': HEAD, 'body': MARK, 'user': None},
+            ],
         ]
         self.assertEqual(self.call()[0], 0)
         self.assertEqual(len(self.sent()), 1)
 
     def test_tells_why_github_refused(self) -> None:
-        self.posted = 'HTTP 422: line must be part of the diff'
-        self.assert_stops('GitHub に断られた（HTTP 422: line must be part of the diff）')
+        self.posted = 'line must be part of the diff'
+        self.assert_stops('line must be part of the diff')
+        self.assertEqual(len(self.sent()), 1)
+
+    def test_stops_when_file_is_missing(self) -> None:
+        code = post_review.main  # 読めないファイルは、GitHub に接続する前に分かる
+        with mock.patch('builtins.print') as shown:
+            self.assertEqual(code(['7', str(self.root / 'none.json')]), 1)
+        self.assertIn('を読めない', shown.call_args[0][0])
+
+    def test_stops_when_gh_is_missing(self) -> None:
+        with mock.patch.dict(os.environ, {'PATH': str(self.root / 'none')}):
+            with self.assertRaisesRegex(PostError, 'gh が見つからない'):
+                post_review.GitHub().run('api', 'user')
 
     def test_stops_before_connecting_when_result_is_wrong(self) -> None:
         self.result['findings'][0]['rank'] = '高'

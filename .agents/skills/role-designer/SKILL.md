@@ -22,7 +22,7 @@ description: デザイナー担当の手引き。キャラクターや背景の�
 | tsuna-pan | `src/art`、もようがえは `src/art/looks.ts`（名前と値段は `src/meta/themes.ts`）、動きと演出は `src/gfx`、画面は `src/ui` と `src/style.css` |
 | astra-lance | `src/gfx`、人物は `src/ui/portraits.ts`、画面は `src/ui` と `src/style.css` |
 
-アプリのアイコンとリンク用の画像は、mochi-pon と tsuna-pan では `public/`、astra-lance では `index.html` にあります。もようがえの値段は、仕様書で決まったものを使います。
+アプリのアイコンは、mochi-pon と tsuna-pan では `public/`、astra-lance では `index.html` にあります。リンク用の画像（`public/ogp.jpg`）があるのは、mochi-pon と tsuna-pan だけです。もようがえの値段は、仕様書で決まったものを使います。
 
 ## 進め方
 

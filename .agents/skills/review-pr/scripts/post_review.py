@@ -3,22 +3,24 @@
 
 指摘は、差分の該当する行へのコメントにする。GitHub は、差分に出ていない行への
 コメントが 1 件でもあると全体を断るので、差分の外の指摘はまとめのほうに書く。
-取り込んでよいかは、指摘のランクだけから決める。
+取り込んでよいかは、指摘のランクと、確かめられずに残ったこと（undecided）から決める。
 
 使い方: python3 post_review.py <番号> <結果の JSON> [--dry-run] [--again]
 出力:   verdict / inline / outside / carried / url（--dry-run では、送る内容の JSON も出す）
 終了コード: 0 = 投稿した（または確かめた）、1 = 投稿していない
 
-Python 3.9 以上で動く。標準ライブラリのほかは使わない。GitHub には gh で接続する。
+Python 3.9 以上で動く。標準ライブラリのほかは使わない。GitHub には gh（2.48 以上）で接続する。
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
+import time
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,6 +29,9 @@ from urllib.parse import quote, urlsplit
 
 # 投稿したものを、あとから見分けるための印。画面には出ない
 MARK = '<!-- review-pr -->'
+
+# 投稿の返事が乱れたとき、投稿されたかを見に行くまでの秒数
+WAITS = (0, 3, 6)
 
 LGTM = 'LGTM'
 FIX_FIRST = '要対応'
@@ -143,7 +148,7 @@ class Reader:
             return None
         self.known(where, data, list(Finding.__dataclass_fields__))
         rank = data.get('rank')
-        if rank not in RANKS:
+        if not isinstance(rank, str) or rank not in RANKS:
             self.problems.append(f'{where}: rank は {" / ".join(RANKS)} のどれかにする')
         path, line = data.get('path'), data.get('line')
         if path is not None and not (isinstance(path, str) and path and not path.startswith('/')):
@@ -181,13 +186,18 @@ def parse_review(text: str) -> Review:
         raise PostError('JSON のいちばん外側は、項目の集まりにする')
     reader = Reader()
     reader.known('全体', data, list(Review.__dataclass_fields__))
+    head = data.get('head')
+    if not isinstance(head, str) or not re.fullmatch(r'[0-9a-f]{40}', head):
+        reader.problems.append('全体: head は、コミットの 40 文字で書く')
+    if 'undecided' not in data:
+        reader.problems.append('全体: undecided がない。確かめられなかったことがなければ [] と書く')
     listed = data.get('findings')
     if not isinstance(listed, list):
         reader.problems.append('全体: findings は並びにする。指摘がなければ [] と書く')
         listed = []
     found = [reader.finding(f'指摘 {index}', each) for index, each in enumerate(listed, 1)]
     review = Review(
-        head=reader.text('全体', data, 'head'),
+        head=str(head),
         summary=reader.text('全体', data, 'summary'),
         findings=tuple(each for each in found if each),
         undecided=reader.texts('全体', data, 'undecided'),
@@ -249,16 +259,24 @@ def finding_text(finding: Finding) -> str:
     return '\n\n'.join(parts)
 
 
+def code(text: str) -> str:
+    """文字をそのまま見せる。名前に改行や記号があっても、見出しや通知にならないようにする。"""
+    text = ' '.join(text.split())
+    fence = '`' * (max(map(len, re.findall('`+', text)), default=0) + 1)
+    space = ' ' if '`' in text else ''
+    return f'{fence}{space}{text}{space}{fence}'
+
+
 def location(finding: Finding, pull: PullRequest) -> str:
     """指摘の場所へのリンク。"""
     if finding.path is None:
         return '全体'
-    shown = finding.path if finding.line is None else f'{finding.path}:{finding.line}'
+    shown = code(finding.path if finding.line is None else f'{finding.path}:{finding.line}')
     # 消した行は、変更後のファイルにはない
     if finding.side == 'LEFT':
-        return f'`{shown}`（変更前）'
+        return f'{shown}（変更前）'
     anchor = '' if finding.line is None else f'#L{finding.line}'
-    return f'[`{shown}`]({pull.repository_url}/blob/{pull.head}/{quote(finding.path)}{anchor})'
+    return f'[{shown}]({pull.repository_url}/blob/{pull.head}/{quote(finding.path)}{anchor})'
 
 
 def summary_text(review: Review, outside: Sequence[Finding], pull: PullRequest) -> str:
@@ -269,7 +287,8 @@ def summary_text(review: Review, outside: Sequence[Finding], pull: PullRequest) 
         FIX_FIRST: '## マージの前に対応が必要です',
         UNDECIDED: '## マージしてよいか、まだ判断できません',
     }[result]
-    parts = [MARK, heading, review.summary]
+    # あとから足されたコミットは見ていないことが、読む人に分かるようにする
+    parts = [MARK, heading, f'見たコミット: `{pull.head[:7]}`', review.summary]
 
     counts = Counter(each.rank for each in review.findings)
     if counts:
@@ -345,6 +364,8 @@ class GitHub:
                 capture_output=True,
                 encoding='utf-8',
                 check=False,
+                # 色の記号が混ざると、JSON として読めない
+                env={**os.environ, 'GH_FORCE_TTY': '', 'CLICOLOR_FORCE': '0', 'NO_COLOR': '1'},
             )
         except FileNotFoundError as error:
             raise PostError('gh が見つからない') from error
@@ -368,12 +389,19 @@ class GitHub:
         """ファイルごとの差分。大きすぎる物と画像などには、差分が付いてこない。"""
         return {each['filename']: each.get('patch') or '' for each in self.pages(pull, 'files')}
 
-    def reviewed(self, pull: PullRequest) -> bool:
-        """今のコミットに、この道具で投稿したことがあるか。"""
-        return any(
-            each.get('commit_id') == pull.head and MARK in (each.get('body') or '')
+    def own_reviews(self, pull: PullRequest) -> dict[int, str]:
+        """今のコミットに、自分がこの道具で投稿したもの。番号とアドレス。
+
+        印はだれでも書けるので、書いた人も確かめる。
+        """
+        me = self.run('api', '--hostname', pull.host, 'user')['login']
+        return {
+            each['id']: str(each.get('html_url'))
             for each in self.pages(pull, 'reviews')
-        )
+            if (each.get('user') or {}).get('login') == me
+            and each.get('commit_id') == pull.head
+            and MARK in (each.get('body') or '')
+        }
 
     def send(self, pull: PullRequest, payload: Mapping[str, Any]) -> str:
         """投稿して、そのアドレスを返す。"""
@@ -382,6 +410,30 @@ class GitHub:
             send=json.dumps(payload),
         )
         return str(done['html_url'])
+
+
+def send_once(
+    github: GitHub, pull: PullRequest, payload: Mapping[str, Any], before: Mapping[int, str]
+) -> str:
+    """1 回だけ投稿し、そのアドレスを返す。
+
+    GitHub は、受け付けたのに失敗と返すことがある。もう一度送ると二重になるので、
+    送り直さずに、投稿が増えたかを見に行く。
+    """
+    try:
+        return github.send(pull, payload)
+    except PostError as error:
+        # 4xx は、内容を見て断られたとき。投稿はされていない
+        if re.search(r'HTTP 4\d\d', str(error)):
+            raise
+        for wait in WAITS:
+            time.sleep(wait)
+            added = {key: url for key, url in github.own_reviews(pull).items() if key not in before}
+            if added:
+                return next(iter(added.values()))
+        raise PostError(
+            f'{error}。投稿は見つからない。少し待ってプルリクエストを見て、なければやり直す'
+        ) from error
 
 
 def post_review(
@@ -396,7 +448,8 @@ def post_review(
             f'レビューしたコミット {review.head[:7]} が、今の先頭 {pull.head[:7]} と違う。'
             '新しい差分を見てから投稿する'
         )
-    if not again and github.reviewed(pull):
+    before = github.own_reviews(pull)
+    if before and not again:
         raise PostError(f'コミット {pull.head[:7]} には、もう投稿してある。重ねるなら --again を付ける')
 
     post = build_post(review, pull, github.patches(pull))
@@ -415,7 +468,7 @@ def post_review(
     ]
     if dry_run:
         return [*lines, json.dumps(payload, ensure_ascii=False, indent=2)]
-    return [*lines, f'url={github.send(pull, payload)}']
+    return [*lines, f'url={send_once(github, pull, payload, before)}']
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

@@ -80,13 +80,26 @@ class ReflogTest(unittest.TestCase):
         ]
         self.assertEqual(self.parent('branch: Created from HEAD', head), 'a')
 
+    def test_ignores_checkout_after_creation(self) -> None:
+        head = [LogEntry(150, 'checkout: moving from other to b')]
+        self.assertIsNone(self.parent('branch: Created from HEAD', head))
+
+    def test_newest_cut_wins(self) -> None:
+        log = [
+            LogEntry(300, 'commit: b2'),
+            LogEntry(200, 'branch: Reset to a'),
+            LogEntry(100, 'branch: Created from main'),
+        ]
+        self.assertEqual(find_base.find_parent('b', 'origin', log, []), 'a')
+
     def test_does_not_mix_up_similar_names(self) -> None:
         head = [LogEntry(100, 'checkout: moving from main to feat-b')]
         self.assertIsNone(self.parent('branch: Created from HEAD', head))
 
     def test_no_clue(self) -> None:
         self.assertIsNone(find_base.find_parent('b', 'origin', [], []))
-        self.assertIsNone(self.parent('commit: 途中からの記録'))
+        # 「branch: Created from 」より長い説明でも、その切れ端を名前とみなさない
+        self.assertIsNone(self.parent('commit: 雨の日のステージを足して、難しさを調整する'))
         self.assertIsNone(self.parent('branch: Created from refs/remotes/origin/b'))
 
     def test_past_names(self) -> None:
@@ -230,6 +243,23 @@ class CutFromDefaultTest(GitTestCase):
         report = self.assert_base('main', SURE)
         self.assertEqual([each.name for each in report.candidates], ['main', 'a'])
 
+    def test_rebased_onto_newer_default(self) -> None:
+        self.branch('a', 'a1')
+        self.switch('main')
+        self.commit('m3')
+        self.push()
+        self.switch('a')
+        self.git('rebase', '-q', 'main')
+        self.assert_base('main', SURE)
+
+    def test_reset_onto_another_branch(self) -> None:
+        self.branch('a', 'a1', push=True)
+        self.switch('main')
+        self.branch('b', 'b1')
+        self.git('reset', '-q', '--hard', 'origin/a')
+        self.commit('b2')
+        self.assert_base(None, UNSURE, '付け替えた')
+
     def test_moved_onto_another_branch(self) -> None:
         self.branch('a', 'a1', push=True)
         self.switch('main')
@@ -261,6 +291,23 @@ class CutFromAnotherBranchTest(GitTestCase):
         self.switch('b')
         self.assert_base('main', SURE, '取り込み済み')
 
+    def test_parent_is_merged_elsewhere(self) -> None:
+        """GitHub の画面でマージしたときのように、手元の控えが古い。"""
+        self.branch('a', 'a1', push=True)
+        self.branch('b', 'b1')
+        first = self.work
+        self.clone_elsewhere('main')
+        self.git('merge', '-q', '--no-ff', '-m', 'a を取り込む', 'origin/a')
+        self.push()
+        self.work = first
+        self.assert_base('main', SURE, '取り込み済み')
+
+    def test_no_commits_since_parent(self) -> None:
+        self.branch('a', 'a1', push=True)
+        self.branch('b')
+        with self.assertRaisesRegex(FindBaseError, 'a に対して、新しいコミットがない'):
+            find_base.find_base(self.work)
+
     def test_parent_is_not_pushed(self) -> None:
         self.branch('a', 'a1')
         self.branch('b', 'b1')
@@ -274,6 +321,12 @@ class CutFromAnotherBranchTest(GitTestCase):
         self.git('branch', '-q', '-D', 'a')
         self.switch('b')
         self.assert_base('main', LIKELY, 'a がリモートにない')
+
+    def test_parent_was_pushed_and_is_gone(self) -> None:
+        self.branch('a', 'a1', push=True)
+        self.branch('b', 'b1')
+        self.git('push', '-q', 'origin', '--delete', 'a')
+        self.assert_base(None, UNSURE, 'リモートから消えている')
 
     def test_default_was_merged_in(self) -> None:
         self.branch('a', 'a1', push=True)
@@ -290,6 +343,50 @@ class CutFromAnotherBranchTest(GitTestCase):
         self.branch('b', 'b1')
         self.git('rebase', '-q', '--onto', 'main', 'a', 'b')
         self.assert_base('main', LIKELY, '付け替えた')
+
+    def test_rebased_onto_newer_parent(self) -> None:
+        self.branch('a', 'a1', push=True)
+        self.branch('b', 'b1')
+        self.switch('a')
+        self.commit('a2')
+        self.push()
+        self.switch('b')
+        self.git('rebase', '-q', 'a')
+        self.assertEqual(self.assert_base('a', SURE).commits, 1)
+
+    def test_only_parent_was_rebased(self) -> None:
+        self.branch('a', 'a1', push=True)
+        self.branch('b', 'b1')
+        self.switch('main')
+        self.commit('m3')
+        self.push()
+        self.switch('a')
+        self.git('rebase', '-q', 'main')
+        self.git('push', '-q', '--force', 'origin', 'a')
+        self.switch('b')
+        self.assert_base('a', SURE)
+
+    def test_cut_again_from_another_branch(self) -> None:
+        self.branch('b', 'x1')
+        self.switch('main')
+        self.branch('a', 'a1', push=True)
+        self.git('switch', '-q', '-C', 'b')
+        self.commit('b1')
+        self.assert_base('a', SURE)
+
+    def test_cut_again_from_default(self) -> None:
+        self.branch('a', 'a1', push=True)
+        self.branch('b', 'x1')
+        self.git('switch', '-q', '-C', 'b', 'origin/main')
+        self.commit('b1')
+        self.assert_base('main', SURE)
+
+    def test_reset_to_default(self) -> None:
+        self.branch('a', 'a1', push=True)
+        self.branch('b', 'x1')
+        self.git('reset', '-q', '--hard', 'origin/main')
+        self.commit('b1')
+        self.assert_base(None, UNSURE, 'a のコミットを含んでいない')
 
     def test_branch_was_renamed(self) -> None:
         self.branch('a', 'a1', push=True)
@@ -312,10 +409,42 @@ class CutFromAnotherBranchTest(GitTestCase):
         self.commit('b1')
         self.assert_base('a', SURE)
 
+    def test_worktree_without_start_and_detour(self) -> None:
+        """切った元が記録に残らない。あとの寄り道を、切った元と取り違えない。"""
+        self.branch('a', 'a1', push=True)
+        self.git('worktree', 'add', '-q', '-b', 'b', str(self.root / 'tree'))
+        self.work = self.root / 'tree'
+        self.commit('b1')
+        self.switch('main')
+        self.switch('b')
+        self.assert_base(None, UNSURE, '見分けられない')
+
     def test_long_lived_parent_at_same_place_as_default(self) -> None:
-        self.branch('develop', push=True)
+        for name in ('develop', 'development', 'dev', 'staging', 'production', 'release/1.0', 'release-2'):
+            with self.subTest(name=name):
+                self.switch('main')
+                self.branch(name, push=True)
+                self.branch(f'from-{name}', f'{name}-work'.replace('/', '-'))
+                self.assert_base(name, SURE)
+
+    def test_short_lived_name_that_starts_like_long_lived(self) -> None:
+        self.branch('dev/foo', 'a1', push=True)
         self.branch('b', 'b1')
-        self.assert_base('develop', SURE)
+        self.git('push', '-q', 'origin', 'dev/foo:main')
+        self.assert_base('main', SURE, '取り込み済み')
+
+    def test_moved_from_long_lived_onto_default(self) -> None:
+        self.branch('develop', 'd1', push=True)
+        self.branch('b', 'b1')
+        self.git('rebase', '-q', '--onto', 'main', 'develop', 'b')
+        self.assert_base('main', LIKELY, '付け替えた')
+
+    def test_main_is_not_default(self) -> None:
+        self.branch('develop', 'd1', push=True)
+        self.git('symbolic-ref', 'HEAD', 'refs/heads/develop', cwd=self.root / 'remote')
+        self.switch('main')
+        self.branch('hotfix', 'h1')
+        self.assert_base('main', SURE)
 
 
 class NoRecordTest(GitTestCase):
@@ -403,6 +532,17 @@ class ErrorTest(GitTestCase):
         self.git('switch', '-q', '--detach')
         self.assert_error('ブランチの上にいない')
 
+    def test_remote_name_is_not_an_option(self) -> None:
+        self.branch('a', 'a1')
+        trace = self.root / 'trace'
+        with self.assertRaises(FindBaseError):
+            find_base.find_base(self.work, f'--upload-pack=touch {trace};')
+        self.assertFalse(trace.exists())
+
+    def test_git_is_missing(self) -> None:
+        with mock.patch.dict(os.environ, {'PATH': str(self.root)}):
+            self.assert_error('git が見つからない')
+
     def test_unknown_remote(self) -> None:
         self.branch('a', 'a1')
         self.assert_error('リモート none から取得できない', remote='none')
@@ -452,10 +592,30 @@ class CommandTest(GitTestCase):
         self.branch('a', 'a1')
         self.branch('b', 'b1')
         code, lines = self.call('origin')
-        self.assertEqual(code, 2)
+        self.assertEqual(code, 3)
         self.assertIn('base=', lines)
         self.assertIn('candidate=main (2 コミット)', lines)
         self.assertFalse([line for line in lines if line.startswith('commits=')])
+
+    def test_other_remote_name(self) -> None:
+        self.git('remote', 'rename', 'origin', 'upstream')
+        self.git('switch', '-q', '-c', 'a')
+        self.commit('a1')
+        self.git('push', '-q', 'upstream', 'a')
+        self.git('switch', '-q', '-c', 'b', 'upstream/a')
+        self.commit('b1')
+        code, lines = self.call('upstream')
+        self.assertEqual(code, 0)
+        self.assertEqual(lines[1:3], ['remote=upstream', 'base=a'])
+
+    def test_shows_five_nearest_candidates(self) -> None:
+        for index in range(6):
+            self.branch(f'x{index}', f'c{index}', push=True)
+        self.clone_elsewhere('x5')
+        self.commit('last')
+        _, lines = self.call()
+        shown = [line.split('=')[1].split()[0] for line in lines if line.startswith('candidate=')]
+        self.assertEqual(shown, ['x4', 'x3', 'x2', 'x1', 'x0'])
 
     def test_error(self) -> None:
         code, lines = self.call()

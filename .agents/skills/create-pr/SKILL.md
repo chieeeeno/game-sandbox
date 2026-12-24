@@ -13,7 +13,7 @@ description: 今いるブランチの分岐元を自動で探し、差分を読�
 
 ### 1. 分岐元を探す
 
-リポジトリの直下で実行します。
+コマンドは、リポジトリの直下で実行します。`<>` に当てはめる名前は、`'` で囲みます。ブランチ名には、`;` や `$` も使えるためです。
 
 ```bash
 python3 .agents/skills/create-pr/scripts/find_base.py
@@ -22,27 +22,28 @@ python3 .agents/skills/create-pr/scripts/find_base.py
 | 終了コード | すること |
 |---|---|
 | 0 | `base` を分岐元として進む |
-| 2 | 決めきれない。`reason` と `candidate` を見せて、どれにするかを聞く |
+| 3 | 決めきれない。`reason` と `candidate` を見せて、どれにするかを聞く |
 | 1 | `error` の内容を伝えて止まる |
 
-`base` が既定のブランチでないときは、`gh pr list --head <base> --state merged` も見ます。すでにマージ済みなら、どこに向けるかを聞きます。
+`base` が既定のブランチでないときは、`gh pr list --head '<base>' --state merged` も見ます。すでにマージ済みなら、どこに向けるかを聞きます。
 
 ### 2. 今の状態を確かめる
 
 - `git status --short` に出る変更は、プルリクエストに入らない。勝手にコミットせず、入れなくてよいかを聞く。
-- `gh pr list --head <branch> --state open --json number,url,baseRefName` で、同じブランチのものがあれば、新しく作らない。URL を伝え、本文を書き直すかを聞く。
+- `gh pr list --head '<branch>' --state open --json number,url,baseRefName` で、同じブランチのものがあれば、新しく作らない。URL を伝え、本文を書き直すかを聞く。
 
 ### 3. 差分を読む
 
 ```bash
-git log --reverse --format='%h %s%n%b' <remote>/<base>..HEAD
-git diff --stat <remote>/<base>...HEAD
-git diff <remote>/<base>...HEAD
+git log --reverse --format='%h %s%n%b' '<remote>/<base>..HEAD'
+git diff --stat '<remote>/<base>...HEAD'
+git diff '<remote>/<base>...HEAD'
+git log -p '<remote>/<base>..HEAD'   # 秘密の確認用。途中で消した物も出る
 ```
 
 - コミットの説明だけで要約しない。差分そのものを読む。大きいときは、フォルダーごとに分けて全部読む。
 - `pnpm-lock.yaml` やフォントなど、自動で作られるファイルは、変わったことだけ分かればよい。
-- 鍵、パスワード、個人情報が混ざっていたら、プッシュせずに止まって伝える。
+- 鍵、パスワード、個人情報がないかを、`git log -p` で確かめる。プッシュすると途中のコミットも送られ、あとで消した物も履歴から読める。見つけたら、プッシュせずに止まって伝える。履歴から取り除くまで進めない。
 
 ### 4. 題名と本文を書く
 
@@ -59,8 +60,8 @@ git diff <remote>/<base>...HEAD
 ### 5. 作る
 
 ```bash
-git push -u <remote> <branch>
-gh pr create --draft --base <base> --head <branch> --title '<題名>' --body-file <一時ファイル>
+git push -u '<remote>' '<branch>'
+gh pr create --draft --base '<base>' --head '<branch>' --title '<題名>' --body-file <一時ファイル>
 ```
 
 - プッシュを断られても、強制プッシュはしない。状況を伝えて止まる。

@@ -11,7 +11,7 @@ description: プランナー担当の手引き。遊びの仕様、難しさ、�
 
 1. ゲームの README と、関係するコードを読む。今ある遊びや部品を生かせないかを先に考える。
 2. 数字の根拠がほしいときは、測定の道具を使う。結果をファイルに書き込む `--write` は付けない。
-   - mochi-pon: `pnpm --filter mochi-pon solve <ステージ>`。クリア率の目安は、初めての人で 25〜75%、慣れた人で 70% 以上。1-1 のような最初のステージは、これよりやさしくてよい
+   - mochi-pon: `pnpm --filter mochi-pon solve <ステージ>`。クリア率の目安は README にある
    - tsuna-pan: `pnpm --filter tsuna-pan balance <パン>`
    - astra-lance: 測定の道具はない。`src/game/balance.ts` などの今の数字と比べて決め、遊んで確かめる条件を仕様書に書く
 3. [assets/spec.md](assets/spec.md) のひな形を使って、引き継ぎの場所に `spec.md` を書く。

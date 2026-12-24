@@ -7,7 +7,8 @@ Git は「どのブランチから分かれたか」を記録しない。履歴�
 
 使い方: python3 find_base.py [リモート名]
 出力:   branch / remote / base / commits / certainty / reason / candidate
-終了コード: 0 = 決まった、2 = 決めきれない（candidate から選ぶ）、1 = 調べられない
+終了コード: 0 = 決まった、3 = 決めきれない（candidate から選ぶ）、1 = 調べられない
+            （2 は、呼び方の間違いやファイルがないときに Python が返すので使わない）
 
 Python 3.9 以上で動く。標準ライブラリのほかは使わない。
 """
@@ -28,12 +29,15 @@ UNSURE = '要確認'
 
 EXIT_FOUND = 0
 EXIT_ERROR = 1
-EXIT_UNSURE = 2
+EXIT_UNSURE = 3
 
 # 作業が終わっても残り続けるブランチ。既定のブランチと同じ位置にあっても、取り込み済みとはみなさない
-LONG_LIVED = re.compile(r'develop|development|dev|staging|release|release[/-].+')
+LONG_LIVED = re.compile(
+    r'main|master|trunk|develop|development|dev|staging|stable|production|prod|release|release[/-].+'
+)
 
-CREATED_FROM = 'branch: Created from '
+# ブランチを切った記録。すでにある名前で切り直すと（switch -C など）、後ろの形になる
+CUT_FROM = ('branch: Created from ', 'branch: Reset to ')
 CHECKOUT_FROM = 'checkout: moving from '
 
 
@@ -123,30 +127,37 @@ def past_names(branch: str, log: Sequence[LogEntry]) -> list[str]:
     return names
 
 
-def left_from(log: Sequence[LogEntry], names: Sequence[str], since: int) -> Optional[str]:
-    """names のどれかへ初めて移ったときに、いた場所。
+def left_from(log: Sequence[LogEntry], names: Sequence[str], cut_at: int) -> Optional[str]:
+    """切ると同時に names のどれかへ移ったときに、いた場所。
 
-    同じ名前のブランチを消して切り直していることがあるので、切った時刻より前の記録は見ない。
+    switch -c などは、切った記録と移った記録を同じ時刻で残す。時刻の違う移動は、
+    前にあった同じ名前のブランチの物か、あとの寄り道なので、切った元の手がかりにならない。
     """
-    source = None
     for entry in log:
-        if entry.time < since or not entry.message.startswith(CHECKOUT_FROM):
+        if entry.time != cut_at or not entry.message.startswith(CHECKOUT_FROM):
             continue
         for name in names:
             tail = f' to {name}'
             if entry.message.endswith(tail):
-                source = entry.message[len(CHECKOUT_FROM) : -len(tail)]
-    return source
+                return entry.message[len(CHECKOUT_FROM) : -len(tail)]
+    return None
+
+
+def last_cut(log: Sequence[LogEntry]) -> Optional[int]:
+    """最後にブランチを切った記録の位置。"""
+    return next((i for i, entry in enumerate(log) if entry.message.startswith(CUT_FROM)), None)
 
 
 def find_parent(
     branch: str, remote: str, branch_log: Sequence[LogEntry], head_log: Sequence[LogEntry]
 ) -> Optional[str]:
     """操作の記録から、ブランチを切った元の名前を探す。分からなければ None。"""
-    if not branch_log or not branch_log[-1].message.startswith(CREATED_FROM):
+    index = last_cut(branch_log)
+    if index is None:
         return None
-    made = branch_log[-1]
-    source: Optional[str] = strip_position(made.message[len(CREATED_FROM) :])
+    made = branch_log[index]
+    mark = next(each for each in CUT_FROM if made.message.startswith(each))
+    source: Optional[str] = strip_position(made.message[len(mark) :])
     if source == 'HEAD':
         source = left_from(head_log, past_names(branch, branch_log), made.time)
     if not source:
@@ -162,8 +173,13 @@ def strip_position(name: str) -> str:
 
 
 def was_rebased(log: Sequence[LogEntry]) -> bool:
-    """別の場所へ付け替えた跡があるか。"""
-    return any(re.search(r'rebase.*finish', entry.message) for entry in log)
+    """切ったあとに、rebase で別の場所へ付け替えた跡があるか。"""
+    return any(re.search(r'rebase.*finish', entry.message) for entry in log[: last_cut(log)])
+
+
+def was_reset(log: Sequence[LogEntry]) -> bool:
+    """切ったあとに、reset で別のコミットへ移した跡があるか。"""
+    return any(entry.message.startswith('reset: moving to ') for entry in log[: last_cut(log)])
 
 
 # ---- Git に尋ねる ----
@@ -232,9 +248,9 @@ class BaseFinder:
         self.branch = repo.read('symbolic-ref', '--quiet', '--short', 'HEAD')
         if not self.branch:
             raise FindBaseError('ブランチの上にいない')
-        repo.require(f'リモート {remote} から取得できない', 'fetch', '--quiet', remote)
+        repo.require(f'リモート {remote} から取得できない', 'fetch', '--quiet', '--', remote)
         refs = parse_remote_refs(
-            repo.require(f'リモート {remote} を調べられない', 'ls-remote', '--symref', remote)
+            repo.require(f'リモート {remote} を調べられない', 'ls-remote', '--symref', '--', remote)
         )
         if not refs.default:
             raise FindBaseError('リモートの既定のブランチが分からない')
@@ -244,11 +260,21 @@ class BaseFinder:
                 f'既定のブランチ {self.default} の上にいる。先に作業用のブランチを切る'
             )
         # 消されたブランチの控えが手元に残っていることがあるので、今リモートにある物だけを使う
-        self.heads = [name for name in refs.heads if repo.has(repo.remote_ref(name))]
+        present = self.tracked()
+        self.heads = [name for name in refs.heads if name in present]
         if self.default not in self.heads:
             raise FindBaseError(f'{remote}/{self.default} が手元にない')
         if self.commits_since(self.default) == 0:
             raise FindBaseError(f'{self.default} に対して、新しいコミットがない')
+
+    def tracked(self, *conditions: str) -> set[str]:
+        """手元に控えがあるリモートのブランチのうち、条件に合う物。
+
+        1 本ずつ尋ねると、ブランチの多いリポジトリで遅いので、まとめて調べる。
+        """
+        prefix = self.repo.remote_ref('')
+        listed = self.repo.read('for-each-ref', '--format=%(refname)', *conditions, prefix)
+        return {each.removeprefix(prefix) for each in listed.splitlines()}
 
     def commits_since(self, name: str) -> int:
         """name にはなくて、今のブランチにあるコミットの数。"""
@@ -265,25 +291,28 @@ class BaseFinder:
 
     def candidates(self) -> list[Candidate]:
         """履歴が近い順の候補。今のブランチを丸ごと含む物と、取り込み済みの物は外す。"""
-        found = []
-        for name in self.heads:
-            ref = self.repo.remote_ref(name)
-            if name == self.branch:
-                continue
-            if name != self.default and (self.repo.is_ancestor('HEAD', ref) or self.in_default(ref)):
-                continue
-            found.append(Candidate(name, self.commits_since(name)))
+        apart = self.tracked(
+            '--no-contains=HEAD', f'--no-merged={self.repo.remote_ref(self.default)}'
+        )
+        found = [
+            Candidate(name, self.commits_since(name))
+            for name in self.heads
+            if name != self.branch and (name == self.default or name in apart)
+        ]
         # 同じ近さなら、既定のブランチを先にする
         return sorted(found, key=lambda each: (each.commits, each.name != self.default, each.name))
 
     def find(self) -> Report:
         candidates = self.candidates()
         decision = self.decide(candidates[0].name)
+        commits = None if decision.base is None else self.commits_since(decision.base)
+        if commits == 0:
+            raise FindBaseError(f'{decision.base} に対して、新しいコミットがない')
         return Report(
             branch=self.branch,
             remote=self.repo.remote,
             decision=decision,
-            commits=None if decision.base is None else self.commits_since(decision.base),
+            commits=commits,
             candidates=tuple(candidates),
         )
 
@@ -296,7 +325,7 @@ class BaseFinder:
         log = self.repo.reflog(f'refs/heads/{self.branch}')
         parent = find_parent(self.branch, self.repo.remote, log, self.repo.reflog('HEAD'))
         if parent in self.heads:
-            return self.decide_by_parent(parent, nearest, was_rebased(log))
+            return self.decide_by_parent(parent, nearest, was_rebased(log), was_reset(log))
         return self.decide_by_history(parent, nearest)
 
     def decide_by_config(self, fixed: str) -> Decision:
@@ -305,26 +334,30 @@ class BaseFinder:
             return Decision(fixed, SURE, '設定 gh-merge-base で指定されている')
         return Decision(None, UNSURE, f'設定 gh-merge-base の {fixed} が、リモートにない')
 
-    def decide_by_parent(self, parent: str, nearest: str, rebased: bool) -> Decision:
+    def decide_by_parent(self, parent: str, nearest: str, rebased: bool, reset: bool) -> Decision:
         """切った元が分かっていて、リモートにもある場合。"""
         default = self.default
         straight = Decision(parent, SURE, f'操作の記録では、{parent} から切っている')
         if parent == default:
-            if rebased and nearest != default:
+            if (rebased or reset) and nearest != default:
                 return Decision(
-                    None, UNSURE, f'{default} から切ったあと、別の場所へ付け替えた（rebase）跡がある'
+                    None, UNSURE, f'{default} から切ったあと、別の場所へ付け替えた跡がある'
                 )
-            return straight
-        if LONG_LIVED.fullmatch(parent):
             return straight
         ref = self.repo.remote_ref(parent)
         if self.in_default(ref):
+            if LONG_LIVED.fullmatch(parent):
+                return straight
             return Decision(
                 default, SURE, f'{parent} から切ったが、{parent} は {default} に取り込み済み'
             )
-        if rebased and self.forked_inside_default(ref):
+        if (rebased or reset) and self.forked_inside_default(ref):
+            if rebased:
+                return Decision(
+                    default, LIKELY, f'{parent} から切ったあと、{default} へ付け替えた（rebase）跡がある'
+                )
             return Decision(
-                default, LIKELY, f'{parent} から切ったあと、{default} へ付け替えた（rebase）跡がある'
+                None, UNSURE, f'{parent} から切ったあとに reset していて、{parent} のコミットを含んでいない'
             )
         return straight
 
@@ -333,9 +366,14 @@ class BaseFinder:
         local = f'refs/heads/{parent}'
         if parent and self.repo.has(local):
             if not self.forked_inside_default(local):
-                return Decision(
-                    None, UNSURE, f'{parent} から切っているが、{parent} がまだプッシュされていない'
+                # プッシュしたことがあれば、つなぎ先の設定が残る
+                pushed = self.repo.read('config', '--get', f'branch.{parent}.merge')
+                state = (
+                    'リモートから消えている（取り込み済みかもしれない）'
+                    if pushed == local
+                    else 'まだプッシュされていない'
                 )
+                return Decision(None, UNSURE, f'{parent} から切っているが、{parent} が{state}')
         if parent and not re.fullmatch(r'[0-9a-f]{7,40}', parent):
             why = f'切った元の {parent} がリモートにない'
         else:
