@@ -31,15 +31,26 @@ pnpm --filter "...[origin/main]" test      # main から変わったゲームだ
 
 ## 秘匿情報のチェック
 
-プルリクエストと `main` への変更のたびに、GitHub Actions が、API キーやパスワード、秘密鍵、`.env` が紛れていないかを調べます。途中のコミットで消した物も見つけます。
+プルリクエストと `main` への変更のたびに、GitHub Actions が、API キー、トークン、秘密鍵、`.env` が紛れていないかを調べます。途中のコミットで消した物も見つけます。
+
+見つけるのは、決まった形の鍵が中心です。パスワードは見つからないことがあるので、チェックが通っても、書いてよいわけではありません。
 
 見つかったら、次の順で対応します。
 
 1. **その鍵を無効にして、作り直す。** このリポジトリは公開なので、プッシュした時点で漏れたものとして扱います。コードから消すだけでは足りません。
-2. コミットの履歴からも取り除く。消すコミットを足しただけでは、チェックは通りません。
-3. 本物の鍵ではないときは、その行の終わりに `gitleaks:allow` とコメントを書く。コミット済みなら、ログに出る `Fingerprint` を `.gitleaksignore` に書く。
+2. コードから消し、コミットの履歴からも取り除く。消すコミットを足しただけでは、チェックは通りません。
+3. `main` に入ったあとで見つかったときは、強制プッシュを禁じているので、履歴は書き換えません。1 で無効にしたことを確かめ、コードから消して、下の書き方で除外します。
 
-検査の決まりは [.gitleaks.toml](.gitleaks.toml)、動かし方は [secret-scan.yml](.github/workflows/secret-scan.yml) にあります。手元でも、[gitleaks](https://github.com/gitleaks/gitleaks) を入れれば `gitleaks git --redact .` で調べられます。
+本物の鍵ではない物と、3 の物は、`.gitleaksignore` に 1 行ずつ書いて除外します。ログの `Fingerprint` から**先頭のコミットの番号を除いた、`ファイル:決まり:行` の形**で書きます。番号を付けると、リベースで取り込んだときに効かなくなります。同じ場所にあとから本物の鍵が入っても見つからなくなるので、除外は必要な分だけにします。
+
+手元でも、[gitleaks](https://github.com/gitleaks/gitleaks) を入れれば、CI と同じ検査ができます。
+
+```bash
+python3 .github/scripts/secret_scan.py                  # 秘匿情報を探す
+python3 -m unittest discover -s .github/scripts         # 検査が働くことを確かめる
+```
+
+検査の決まりは [.gitleaks.toml](.gitleaks.toml) にあります。
 
 ## 決まりごと
 
